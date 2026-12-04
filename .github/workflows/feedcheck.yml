@@ -8,6 +8,7 @@ jobs:
     steps:
       - name: Probe candidate feeds
         run: |
+          set +e
           mkdir -p out
           while read -r u; do
             u=$(echo "$u" | xargs); [ -z "$u" ] && continue
