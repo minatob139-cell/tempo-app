@@ -3,6 +3,8 @@ package com.tempo.planner.reminders
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.tempo.planner.data.NewsStore
+import com.tempo.planner.data.Prefs
 import com.tempo.planner.data.Repo
 import com.tempo.planner.widget.TempoWidget
 import java.time.LocalDate
@@ -20,9 +22,26 @@ class ReminderReceiver : BroadcastReceiver() {
                     Notifications.showTest(ctx); return
                 }
                 if (intent.getBooleanExtra(Reminders.EXTRA_BRIEFING, false)) {
-                    Notifications.showBriefing(ctx)
                     Reminders.scheduleBriefing(ctx)
                     TempoWidget.refresh(ctx)
+                    if (!Prefs(ctx).newsEnabled) {
+                        Notifications.showBriefing(ctx)
+                        return
+                    }
+                    // Fetch headlines off the main thread (a few seconds at most). Whatever happens
+                    // online, the briefing itself is always shown.
+                    val pending = goAsync()
+                    Thread {
+                        try {
+                            val news = runCatching { NewsStore.refresh(ctx) }.getOrDefault(emptyList())
+                            Notifications.showBriefing(ctx)
+                            runCatching { Notifications.showHeadlines(ctx, news) }
+                        } catch (_: Throwable) {
+                            runCatching { Notifications.showBriefing(ctx) }
+                        } finally {
+                            pending.finish()
+                        }
+                    }.start()
                     return
                 }
                 val e = Repo.get(id ?: return) ?: return

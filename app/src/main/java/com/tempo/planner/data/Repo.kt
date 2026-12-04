@@ -184,6 +184,16 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("briefing", true)
         set(v) = sp.edit().putBoolean("briefing", v).apply()
 
+    /** Add top economy and world headlines to the morning briefing (downloads headline titles only). */
+    var newsEnabled: Boolean
+        get() = sp.getBoolean("news", true)
+        set(v) = sp.edit().putBoolean("news", v).apply()
+
+    /** Read the headlines aloud after the schedule. */
+    var newsSpeak: Boolean
+        get() = sp.getBoolean("newsSpeak", true)
+        set(v) = sp.edit().putBoolean("newsSpeak", v).apply()
+
     var briefingTime: LocalTime
         get() = runCatching { LocalTime.parse(sp.getString("briefingTime", "07:30")) }.getOrDefault(LocalTime.of(7, 30))
         set(v) = sp.edit().putString("briefingTime", v.toString()).apply()

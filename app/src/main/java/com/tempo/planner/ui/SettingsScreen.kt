@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.tempo.planner.core.NewsSources
 import com.tempo.planner.core.VoiceOption
 import com.tempo.planner.core.VoiceSettings
 import com.tempo.planner.core.Voices
@@ -152,6 +153,24 @@ fun SettingsScreen(
                 }
             }
 
+            Section("News in the briefing") {
+                SwitchRow(
+                    "Top headlines", "3 economy and 3 world headlines with your morning briefing. Tap one to read it in your browser.",
+                    vm.newsEnabled, vm::changeNews,
+                )
+                if (vm.newsEnabled) {
+                    RowDivider()
+                    SwitchRow("Read headlines aloud", "Tempo reads them after your schedule when you tap the briefing.", vm.newsSpeak, vm::changeNewsSpeak)
+                }
+                RowDivider()
+                Hint(
+                    "Privacy: this is the only thing Tempo does online. Once a morning it downloads public headline titles from " +
+                        NewsSources.outletNames.joinToString(", ") +
+                        " over a secure (HTTPS) connection. It sends nothing about you or your schedule, uses no account, cookies or ads, " +
+                        "and downloads text only, never apps or code. Turn this off and Tempo never goes online.",
+                )
+            }
+
             Section("Layout") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("auto" to "Automatic", "compact" to "Cover style", "full" to "Full").forEach { (m, l) ->
@@ -178,7 +197,7 @@ fun SettingsScreen(
             if (SHOW_WIDGET_HELP) CoverScreenHelp()
 
             Text(
-                "Your schedule is stored only on this phone. Speech is handled by the phone's own speech services.",
+                "Your schedule is stored only on this phone and never leaves it. Speech is handled by the phone's own speech services.",
                 style = MaterialTheme.typography.labelMedium, color = Tempo.Muted,
             )
         }

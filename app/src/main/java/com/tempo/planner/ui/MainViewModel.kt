@@ -6,17 +6,24 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.tempo.planner.core.Assistant
 import com.tempo.planner.core.Change
 import com.tempo.planner.core.ClarOption
 import com.tempo.planner.core.Draft
 import com.tempo.planner.core.Entry
+import com.tempo.planner.core.Headline
+import com.tempo.planner.core.NewsSpeech
 import com.tempo.planner.core.ParseResult
 import com.tempo.planner.core.ReadBack
 import com.tempo.planner.core.Recurrence
 import com.tempo.planner.core.Reply
 import com.tempo.planner.core.VoiceSettings
 import com.tempo.planner.core.Voices
+import com.tempo.planner.data.NewsStore
 import com.tempo.planner.data.Prefs
 import com.tempo.planner.data.Repo
 import com.tempo.planner.reminders.Reminders
@@ -54,6 +61,9 @@ data class Convo(
     val answer: Reply.Answer? = null,
     val act: Reply.Act? = null,
     val failed: Boolean = false,
+    /** Headlines shown under the briefing (tap one to open the article). */
+    val news: List<Headline> = emptyList(),
+    val newsLoading: Boolean = false,
 )
 
 data class UiMessage(val text: String, val action: String? = null, val onAction: (() -> Unit)? = null)
@@ -99,6 +109,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var briefingTime by mutableStateOf(prefs.briefingTime)
         private set
+    var newsEnabled by mutableStateOf(prefs.newsEnabled)
+        private set
+    var newsSpeak by mutableStateOf(prefs.newsSpeak)
+        private set
     var voice by mutableStateOf(prefs.voiceSettings)
         private set
 
@@ -126,6 +140,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.briefingEnabled = enabled; prefs.briefingTime = time
         Reminders.scheduleBriefing(getApplication())
     }
+    fun changeNews(b: Boolean) {
+        newsEnabled = b; prefs.newsEnabled = b
+        if (!b) NewsStore.clear(getApplication())
+    }
+    fun changeNewsSpeak(b: Boolean) { newsSpeak = b; prefs.newsSpeak = b }
 
     fun tick() {
         val n = LocalDateTime.now()
@@ -176,6 +195,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         retries = 0
+        if (NewsSpeech.isNewsRequest(text)) { news(heard = text, speak = true); return }
         val reply = Assistant.interpret(text, entries.value, LocalDateTime.now(), defaultReminder, taskReminderTime)
         when (reply) {
             is Reply.Create -> {
@@ -239,8 +259,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (reply is Reply.Answer) {
             val hello = if (greekUi) (if (LocalDateTime.now().hour < 12) "Καλημέρα. " else "Γεια σας. ")
             else (if (LocalDateTime.now().hour < 12) "Good morning. " else "Hello. ")
-            convo = Convo(heard = "", reply = hello + reply.speech, answer = reply)
-            effect = SpeakEffect(hello + reply.speech, greekUi, listenAfter = false) // briefing always speaks when asked
+            // Briefing always speaks when asked; headlines follow the schedule when News is on.
+            withNews(heard = "", base = hello + reply.speech, answer = reply, speakNews = newsSpeak)
+        }
+    }
+
+    /** Today's headlines on their own: from the headlines notification, or "what's the news?". */
+    fun news(heard: String = "", speak: Boolean = newsSpeak) {
+        if (!newsEnabled) {
+            val t = if (greekUi) "Οι ειδήσεις είναι απενεργοποιημένες. Ενεργοποιήστε τις στις Ρυθμίσεις."
+            else "News is turned off. You can turn it on in Settings."
+            convo = Convo(heard = heard, reply = t)
+            effect = SpeakEffect(t, greekUi, listenAfter = false)
+            return
+        }
+        withNews(heard = heard, base = "", answer = null, speakNews = speak)
+    }
+
+    /**
+     * Shows [base] with the headlines. Uses the ones downloaded this morning when they are recent;
+     * otherwise downloads them first (a few seconds at most). If that fails, the rest still works.
+     */
+    private fun withNews(heard: String, base: String, answer: Reply.Answer?, speakNews: Boolean) {
+        val ctx = getApplication<Application>()
+        fun show(news: List<Headline>) {
+            val greek = greekUi
+            val reply = when {
+                base.isNotBlank() -> base
+                news.isNotEmpty() -> if (greek) "Οι σημερινοί τίτλοι ειδήσεων." else "Here are today's headlines."
+                else -> if (greek) "Δεν μπόρεσα να φέρω τις ειδήσεις τώρα. Δοκιμάστε ξανά αργότερα." else "I couldn't get the headlines right now. Please try again later."
+            }
+            convo = Convo(heard = heard, reply = reply, answer = answer, news = news)
+            val newsTalk = if (speakNews) NewsSpeech.speech(news, greek) else ""
+            val talk = if (base.isBlank() && newsTalk.isNotBlank()) newsTalk else listOf(reply, newsTalk).filter { it.isNotBlank() }.joinToString(" ")
+            effect = SpeakEffect(talk, greek, listenAfter = false)
+        }
+        if (!newsEnabled) { show(emptyList()); return }
+        if (NewsStore.isFresh(ctx)) { show(NewsStore.current(ctx)); return }
+        val waiting = Convo(heard = heard, reply = base, answer = answer, newsLoading = true)
+        convo = waiting
+        viewModelScope.launch {
+            val news = withContext(Dispatchers.IO) { runCatching { NewsStore.refresh(ctx) }.getOrDefault(emptyList()) }
+            if (convo === waiting) show(news) // not if the user closed it meanwhile
         }
     }
 
