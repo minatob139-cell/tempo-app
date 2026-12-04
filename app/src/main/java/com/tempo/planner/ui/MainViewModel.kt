@@ -15,6 +15,8 @@ import com.tempo.planner.core.ParseResult
 import com.tempo.planner.core.ReadBack
 import com.tempo.planner.core.Recurrence
 import com.tempo.planner.core.Reply
+import com.tempo.planner.core.VoiceSettings
+import com.tempo.planner.core.Voices
 import com.tempo.planner.data.Prefs
 import com.tempo.planner.data.Repo
 import com.tempo.planner.reminders.Reminders
@@ -97,6 +99,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var briefingTime by mutableStateOf(prefs.briefingTime)
         private set
+    var voice by mutableStateOf(prefs.voiceSettings)
+        private set
 
     private var followUp: FollowUp? = null
     private var retries = 0
@@ -111,6 +115,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun changeNotifyAtStart(b: Boolean) {
         notifyAtStart = b; prefs.notifyAtStart = b
         Reminders.rescheduleAll(getApplication())
+    }
+    fun changeVoice(v: VoiceSettings) {
+        voice = v.copy(rate = Voices.clampRate(v.rate), pitch = Voices.clampPitch(v.pitch))
+        prefs.voiceSettings = voice
     }
     fun changeView(v: ViewMode) { view = v; prefs.view = v.name.lowercase() }
     fun changeBriefing(enabled: Boolean, time: LocalTime = briefingTime) {

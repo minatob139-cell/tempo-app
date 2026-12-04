@@ -5,6 +5,7 @@ import com.tempo.planner.core.Category
 import com.tempo.planner.core.Entry
 import com.tempo.planner.core.FLEX_REMINDER_TIME
 import com.tempo.planner.core.Recurrence
+import com.tempo.planner.core.VoiceSettings
 import com.tempo.planner.reminders.Notifications
 import com.tempo.planner.reminders.Reminders
 import com.tempo.planner.widget.TempoWidget
@@ -191,6 +192,19 @@ class Prefs(ctx: Context) {
     var view: String
         get() = sp.getString("view", "day") ?: "day"
         set(v) = sp.edit().putString("view", v).apply()
+
+    /** Chosen text-to-speech voices (engine voice names; null = phone default), speed and pitch. */
+    var voiceSettings: VoiceSettings
+        get() = VoiceSettings(
+            englishVoice = sp.getString("voiceEn", null),
+            greekVoice = sp.getString("voiceEl", null),
+            rate = sp.getFloat("voiceRate", VoiceSettings.DEFAULT_RATE),
+            pitch = sp.getFloat("voicePitch", VoiceSettings.DEFAULT_PITCH),
+        )
+        set(v) = sp.edit()
+            .putString("voiceEn", v.englishVoice).putString("voiceEl", v.greekVoice)
+            .putFloat("voiceRate", v.rate).putFloat("voicePitch", v.pitch)
+            .apply()
 
     var askedNotifications: Boolean
         get() = sp.getBoolean("askedNotif", false)
