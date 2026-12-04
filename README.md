@@ -126,6 +126,14 @@ English and Greek are detected automatically from the words; the EN/ΕΛ toggle 
 - Location is free text (no maps). The parser recognises "at the …", capitalised places ("in Thessaloniki") and Greek «στο/στη/στην …»; anything else can be typed in the card.
 - Data lives only on the phone (`entries.json` in app storage, included in normal Android backup). Uninstalling deletes it.
 
+## Backup & privacy (Settings → Backup & privacy)
+
+- **Back up now:** choose a password (8+ characters), then where to save, e.g. Google Drive or Downloads (copy to your PC). The file `Tempo-backup-<date>.tempo` holds every appointment, task and setting, encrypted with AES-256-GCM using a key made from your password (PBKDF2-SHA256, 600,000 rounds, random salt). Without the password nobody can open it, and it can't be recovered if forgotten.
+- **Restore:** pick the file, type the password, confirm. It replaces what's on the phone and re-arms all reminders. A wrong password says so; nothing changes.
+- **Monthly backup reminder** (on): a one-line note in Tempo when the last backup is over 30 days old, at most once a week.
+- **Lock with fingerprint or face** (off): asks on opening and after Tempo has been away for a minute. PIN/pattern works as a fallback, also on the cover screen. Reminders, Done/Snooze and the widget keep working while locked; the recent-apps preview is blanked.
+- **Hide details on lock screen** (off): locked phone and cover screen show "Appointment at 15:00"; the widget shows "Next appointment" and the time, because the cover screen shows widgets while locked.
+
 ## Project layout
 
 ```
