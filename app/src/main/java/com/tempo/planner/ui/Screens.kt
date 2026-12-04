@@ -158,6 +158,7 @@ fun HomeFull(vm: MainViewModel, entries: List<Entry>, snackbar: SnackbarHostStat
                     Text(greeting(vm.now.hour), style = MaterialTheme.typography.labelLarge, color = Tempo.Cyan)
                     Text(today.format(LONG_DATE), style = MaterialTheme.typography.headlineMedium, color = Color.White)
                 }
+                TextButton(onClick = { vm.screen = Screen.PROMISES }) { Text("Promises") }
                 IconButton(onClick = { vm.screen = Screen.SETTINGS }) { Icon(Icons.Filled.Settings, "Settings", tint = Tempo.Muted) }
             }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {

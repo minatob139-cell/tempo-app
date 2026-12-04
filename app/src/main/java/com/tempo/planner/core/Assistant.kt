@@ -48,6 +48,7 @@ object Assistant {
     private val QUERY = Regex(
         "^(?:hey |ok |okay |tempo,? )?(what'?s my week|how'?s my week|what does my week look like|what do i have|what have i got|what'?s on|what is on|what'?s my day|how does my day look|how'?s my day|what'?s (?:today|tomorrow)|what is my schedule|what'?s my schedule|my schedule|my agenda|show (?:me )?my|brief me|give me (?:a |my )?(?:briefing|summary|rundown)|read my (?:day|schedule|agenda)|do i have anything|anything (?:on|for)|am i free|am i busy|τι εχω|τι προγραμμα εχω|το προγραμμα μου|πεσ μου το προγραμμα|ενημερωσε με|ειμαι ελευθερ|εχω κατι|εχω τιποτα|πωσ ειναι η μερα μου)",
     )
+    private val GAME_PLAN = Regex("^(?:hey |ok |okay |so )?(?:(?:what'?s|what is|give me|read me) (?:my |the |today'?s )?(?:game ?plan|plan for (?:today|the day))|(?:my |today'?s )?game ?plan|brief me|morning brief(?:ing)?|plan my day|πλανο|το πλανο τησ ημερασ|ποιο ειναι το πλανο|τι πλανο εχουμε|ενημερωσε με)")
     private val FREE = Regex("^(?:hey |ok |okay )?(am i free|am i busy|ειμαι ελευθερ|εχω κατι)")
     private val DELETE = Regex("^(?:please )?(?:cancel|delete|remove|scrap|ακυρωσε|διεγραψε|σβησε|αφαιρεσε)$B1")
     private val DONE = Regex("^(?:please )?(?:mark|check off|tick off|ολοκληρωσε|τσεκαρε|εκανα|τελειωσα|ολοκληρωσα)$B1|${B0}(?:is |as |it'?s )?(?:done|completed|finished|ολοκληρωθηκε|ολοκληρωμεν\\p{L}*|εγινε)$")
@@ -67,6 +68,17 @@ object Assistant {
     ): Reply {
         val n = VoiceParser.normalize(text.trim()).trimEnd('?', '.', '!', ';')
         val greek = isGreek(text)
+        // Promises: "What did I promise Maria?" / "I promised Maria the numbers by Thursday"
+        if (Commitments.isQuery(n)) return Commitments.answer(text, entries, now, greek)
+        Commitments.parse(text, now, taskReminderTime)?.let { p ->
+            val speech = if (p.clarifications.isNotEmpty()) ReadBack.question(p.clarifications.first(), greek)
+            else ReadBack.summary(p.draft, now.toLocalDate(), greek)
+            return Reply.Create(p, speech)
+        }
+        if (GAME_PLAN.containsMatchIn(n)) {
+            val plan = GamePlanner.build(entries, now, greek)
+            return Reply.Answer(if (greek) "Το πλάνο της ημέρας" else "Today's game plan", plan.lines, plan.speech)
+        }
         when {
             NEXT.containsMatchIn(n) -> return next(entries, now, greek)
             FREE.containsMatchIn(n) -> return free(text, entries, now, greek)
@@ -312,6 +324,16 @@ object Assistant {
                 Regex("(\\d{1,2})").find(n)?.groupValues?.get(1)?.toIntOrNull()?.let { h -> opts.firstOrNull { it.time?.hour == h }?.let { return it } }
             }
             Clarification.Kind.DATE -> {
+                if (c.anyDate) {
+                    // A deadline: any spoken date works ("Thursday", "the 15th", "end of the week").
+                    val p = VoiceParser.parse("x $answer", now)
+                    if (!p.dateImplicit) return opts.firstOrNull { it.date == p.draft.date } ?: ClarOption(answer.trim(), date = p.draft.date)
+                    Regex("${B0}(\\d{1,2})(?:st|nd|rd|th)?$B1").find(n)?.groupValues?.get(1)?.toIntOrNull()?.let { dd ->
+                        val today = now.toLocalDate()
+                        val d = runCatching { today.withDayOfMonth(dd) }.getOrNull()?.let { if (it.isBefore(today)) it.plusMonths(1) else it }
+                        if (d != null) return ClarOption(answer.trim(), date = d)
+                    }
+                }
                 Regex("(\\d{1,2})").find(n)?.groupValues?.get(1)?.toIntOrNull()?.let { dd -> opts.firstOrNull { it.date?.dayOfMonth == dd }?.let { return it } }
                 if (Regex("${B0}(today|σημερα)").containsMatchIn(n)) opts.firstOrNull { it.date == now.toLocalDate() }?.let { return it }
                 if (Regex("${B0}(second|later|the other|following|after|next week|the next one|δευτερ|αλλη|αλλο|επομενη εβδομαδα|μεθεπομεν|την αλλη|μετα)").containsMatchIn(n)) return opts.getOrNull(1)

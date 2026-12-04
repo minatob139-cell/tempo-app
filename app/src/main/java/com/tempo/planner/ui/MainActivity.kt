@@ -271,6 +271,7 @@ fun App(vm: MainViewModel = viewModel()) {
                 onFixMic = { if (!granted(ctx, Manifest.permission.RECORD_AUDIO)) micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
             )
             Screen.TODAY_LIST -> if (compact) CoverToday(vm, entries) else HomeFull(vm, entries, snackbar, orbState, onOrb)
+            Screen.PROMISES -> PromisesScreen(vm, entries, compact)
             Screen.HOME -> if (compact) HomeCover(vm, entries, orbState, onOrb) else HomeFull(vm, entries, snackbar, orbState, onOrb)
         }
 

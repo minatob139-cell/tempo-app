@@ -17,6 +17,7 @@ import com.tempo.planner.core.Draft
 import com.tempo.planner.core.Entry
 import com.tempo.planner.core.Headline
 import com.tempo.planner.core.NewsSpeech
+import com.tempo.planner.core.GamePlanner
 import com.tempo.planner.core.ParseResult
 import com.tempo.planner.core.ReadBack
 import com.tempo.planner.core.Recurrence
@@ -33,7 +34,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-enum class Screen { HOME, TODAY_LIST, SETTINGS }
+enum class Screen { HOME, TODAY_LIST, SETTINGS, PROMISES }
 enum class ViewMode { DAY, WEEK, MONTH }
 enum class Scope { THIS, ALL }
 
@@ -231,7 +232,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             say(ReadBack.question(p.clarifications[q], greek), greek, listenAfter = true)
             return
         }
-        val clear = f.draft.time != null && !p.dateImplicit && f.draft.title.isNotBlank()
+        // A promise with its deadline settled is clear too (it has no time of day).
+        val clear = f.draft.title.isNotBlank() && ((f.draft.time != null && !p.dateImplicit) || f.draft.promise)
         if (autoSave && clear) {
             save(spokenGreek = greek)
             return
@@ -252,16 +254,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissConvo() { convo = null }
 
+    /** Spoken morning game plan: meetings, the big one, free time, tasks and promises due. */
     fun briefing() {
-        val q = if (greekUi) "τι έχω σήμερα" else "what do i have today"
-        val start = LocalDate.now().atStartOfDay().let { if (LocalDateTime.now().hour < 12) it else LocalDateTime.now() }
-        val reply = Assistant.interpret(q, entries.value, start)
-        if (reply is Reply.Answer) {
-            val hello = if (greekUi) (if (LocalDateTime.now().hour < 12) "Καλημέρα. " else "Γεια σας. ")
-            else (if (LocalDateTime.now().hour < 12) "Good morning. " else "Hello. ")
-            // Briefing always speaks when asked; headlines follow the schedule when News is on.
-            withNews(heard = "", base = hello + reply.speech, answer = reply, speakNews = newsSpeak)
-        }
+        val now = LocalDateTime.now()
+        val plan = GamePlanner.build(entries.value, now, greekUi)
+        val hello = if (greekUi) (if (now.hour < 12) "Καλημέρα." else "Γεια σας.")
+        else (if (now.hour < 12) "Good morning." else "Hello.")
+        // Spoken game plan first; headlines follow when News is on (see withNews).
+        val speech = (listOf(hello, plan.speech) + briefingExtras(greekUi)).filter { it.isNotBlank() }.joinToString(" ")
+        val answer = Reply.Answer(if (greekUi) "Το πλάνο της ημέρας" else "Today's game plan", plan.lines, speech)
+        // Briefing always speaks when asked.
+        withNews(heard = "", base = speech, answer = answer, speakNews = newsSpeak)
     }
 
     /** Today's headlines on their own: from the headlines notification, or "what's the news?". */
@@ -303,6 +306,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (convo === waiting) show(news) // not if the user closed it meanwhile
         }
     }
+
+    /** Extra spoken sections appended after the game plan (hook for e.g. news headlines). */
+    private fun briefingExtras(greek: Boolean): List<String> = emptyList()
 
     private fun apply(c: Change) {
         val ctx = getApplication<Application>()

@@ -29,6 +29,8 @@ object EntryJson {
         put("category", e.category.name)
         put("completed", JSONArray(e.completedDates.map { it.toString() }))
         put("createdAt", e.createdAt)
+        if (e.promise) put("promise", true)
+        e.promisedTo?.let { put("promisedTo", it) }
     }
 
     fun fromJson(o: JSONObject): Entry {
@@ -65,6 +67,8 @@ object EntryJson {
             category = runCatching { Category.valueOf(o.getString("category")) }.getOrDefault(Category.WORK),
             completedDates = dates("completed"),
             createdAt = o.optLong("createdAt", System.currentTimeMillis()),
+            promise = o.optBoolean("promise", false),
+            promisedTo = str("promisedTo"),
         )
     }
 
