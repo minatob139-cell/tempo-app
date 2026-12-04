@@ -39,6 +39,8 @@ object Tempo {
     val CardHigh = Color(0xFF262422)
     val Line = Color(0xFF2E2C29)
     val Muted = Color(0xFFA39E94)
+    /** Background glow behind screens. Ceramic Night is flat and matte, so it is off. */
+    val Glow = Color.Transparent
 
     /** Solid orange (a Brush so existing call sites keep working). */
     val brand: Brush get() = SolidColor(Orange)

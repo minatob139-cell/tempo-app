@@ -106,9 +106,17 @@ private fun greeting(hour: Int) = when (hour) {
 
 private fun langName(l: String) = if (l == "el") "Ελληνικά" else "English"
 
-/** The old violet glow is gone: Ceramic Night is flat, matte black. Kept as a no-op hook. */
-@Suppress("UnusedReceiverParameter")
-private fun Modifier.ambientGlow(): Modifier = this
+/** Soft violet glow in the top corner of a screen. */
+private fun Modifier.ambientGlow(): Modifier = drawBehind {
+    drawCircle(
+        Brush.radialGradient(listOf(Tempo.Glow, Color.Transparent), center = Offset(size.width, 0f), radius = size.width),
+        radius = size.width, center = Offset(size.width, 0f),
+    )
+    drawCircle(
+        Brush.radialGradient(listOf(Tempo.Glow, Color.Transparent), center = Offset(0f, size.height * 0.45f), radius = size.width * 0.8f),
+        radius = size.width * 0.8f, center = Offset(0f, size.height * 0.45f),
+    )
+}
 
 // =====================================================================
 // Main (unfolded) screen
