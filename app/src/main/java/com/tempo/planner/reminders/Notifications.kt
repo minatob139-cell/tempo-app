@@ -73,6 +73,33 @@ object Notifications {
         return PendingIntent.getActivity(ctx, if (speakBriefing) 2 else 1, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
+    /** Opens Tempo on the headlines list, where each title opens the article. */
+    private fun openNews(ctx: Context): PendingIntent {
+        val i = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .setAction(MainActivity.ACTION_NEWS)
+        return PendingIntent.getActivity(ctx, 3, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    /** Morning headlines, shown under the briefing. Tap = open Tempo with the tappable list. */
+    fun showHeadlines(ctx: Context, headlines: List<com.tempo.planner.core.Headline>) {
+        if (headlines.isEmpty()) return
+        ensureChannel(ctx)
+        val style = NotificationCompat.InboxStyle()
+        headlines.take(6).forEach { h -> style.addLine("${h.topic.label} · ${h.title}") }
+        val text = headlines.first().title
+        val n = NotificationCompat.Builder(ctx, BRIEFING_CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Top headlines")
+            .setContentText(text)
+            .setStyle(style.setSummaryText("Tap to open the list"))
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setColor(0xFFFF5A1F.toInt())
+            .setAutoCancel(true)
+            .setContentIntent(openNews(ctx))
+            .build()
+        post(ctx, 4344, n)
+    }
+
     /** Morning summary: today's appointments and open tasks. Tap = open Tempo and hear it. */
     fun showBriefing(ctx: Context) {
         ensureChannel(ctx)
@@ -90,7 +117,7 @@ object Notifications {
         else listOfNotNull(
             if (timed > 0) "$timed appointment" + (if (timed > 1) "s" else "") else null,
             if (tasks > 0) "$tasks task" + (if (tasks > 1) "s" else "") else null,
-        ).joinToString(" · ") + " · tap to hear it"
+        ).joinToString(" · ") + " · tap Read aloud to hear it"
         val style = NotificationCompat.InboxStyle()
         lines.take(7).forEach { l -> style.addLine((l.time?.format(DateTimeFormatter.ofPattern("HH:mm"))?.plus("  ") ?: "☐  ") + l.title) }
         val n = NotificationCompat.Builder(ctx, BRIEFING_CHANNEL)
@@ -103,6 +130,7 @@ object Notifications {
             .setAutoCancel(true)
             .setContentIntent(openApp(ctx, speakBriefing = true))
             .hideDetailsIfAsked(ctx, BRIEFING_CHANNEL, Privacy.briefingText(timed, tasks), title = "Your day")
+            .addAction(0, "Read aloud", openApp(ctx, speakBriefing = true))
             .build()
         post(ctx, 4343, n)
     }

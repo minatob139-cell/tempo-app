@@ -66,6 +66,7 @@ object LaunchSignals {
     var voice by mutableStateOf(false)
     var briefing by mutableStateOf(false)
     var backupNudge by mutableStateOf(false)
+    var news by mutableStateOf(false)
 }
 
 // FragmentActivity (a ComponentActivity) is needed for the fingerprint prompt.
@@ -89,6 +90,7 @@ class MainActivity : FragmentActivity() {
         when (i?.action) {
             ACTION_VOICE -> LaunchSignals.voice = true
             ACTION_BRIEFING -> LaunchSignals.briefing = true
+            ACTION_NEWS -> LaunchSignals.news = true
         }
     }
 
@@ -113,6 +115,7 @@ class MainActivity : FragmentActivity() {
     companion object {
         const val ACTION_VOICE = "com.tempo.planner.VOICE"
         const val ACTION_BRIEFING = "com.tempo.planner.BRIEFING"
+        const val ACTION_NEWS = "com.tempo.planner.NEWS"
     }
 }
 
@@ -210,6 +213,9 @@ fun App(vm: MainViewModel = viewModel()) {
     }
     LaunchedEffect(LaunchSignals.briefing) {
         if (LaunchSignals.briefing) { LaunchSignals.briefing = false; delay(300); vm.briefing() }
+    }
+    LaunchedEffect(LaunchSignals.news) {
+        if (LaunchSignals.news) { LaunchSignals.news = false; delay(300); vm.news() }
     }
 
     val ds = dictation.state

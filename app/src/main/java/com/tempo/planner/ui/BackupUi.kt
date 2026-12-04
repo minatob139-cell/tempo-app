@@ -309,7 +309,7 @@ private fun SecSwitch(title: String, sub: String, checked: Boolean, onChange: (B
         }
         Switch(
             checked = checked, onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF6D4AE0), checkedThumbColor = Color.White),
+            colors = SwitchDefaults.colors(checkedTrackColor = Tempo.Orange, checkedThumbColor = Tempo.OnAccent),
         )
     }
 }

@@ -493,6 +493,7 @@ fun AssistantOverlay(
                         }
                     }
                 }
+                if (convo != null && dictation !is Dictation.State.Listening) NewsCard(convo.news, convo.newsLoading, language == "el")
             }
             val status = when (orbState) {
                 OrbState.LISTENING -> "Listening · ${langName(language)}"

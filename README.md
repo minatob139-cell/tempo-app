@@ -118,6 +118,20 @@ English and Greek are detected automatically from the words; the EN/ΕΛ toggle 
 - Editing an entry re-arms its alarm; deleting cancels it and clears its notification.
 - Times are stored as local wall-clock times and follow the phone's current time zone.
 
+## 5b. Morning headlines (the only thing Tempo does online)
+
+With **Settings → News in the briefing** on (default), the morning briefing also brings **3 economy and 3 world headlines**, one per outlet so no single source dominates: BBC, Financial Times, CNBC, The Guardian, DW (economy) and BBC, Al Jazeera, DW, France 24, NPR (world). They appear as a second notification and in the briefing screen; tap one to read it in your browser. Tempo reads them after your schedule (switch: *Read headlines aloud*). You can also ask "What's the news?" / «Τι νέα;».
+
+How it stays safe:
+- **Only these feeds**, hardcoded in `core/News.kt` (`NewsSources`). Any other address, including after a redirect, is refused.
+- **HTTPS only**: unencrypted traffic is blocked for the whole app (`res/xml/network_security_config.xml`), and only the phone's built-in certificates are trusted.
+- **Text only**: just titles and https links are kept, markup is stripped. Feeds with DTD/ENTITY declarations are refused before parsing (blocks XML attacks). 1 MB, 40-item and 200-character limits.
+- **Nothing about you is sent**: no account, cookies, trackers or ads; the request is identical for everyone. Your schedule never leaves the phone.
+- **Never blocks the briefing**: 5–6 s timeouts and a 9 s overall limit; if the internet is down you get the briefing without news (or this morning's saved headlines).
+- Turn the switch off and Tempo never goes online.
+
+To check the feeds still work: `TEMPO_LIVE_FEEDS=1 ./gradlew testDebugUnitTest --tests '*LiveFeedsTest*'`.
+
 ## 6. Known limitations of v0.1
 
 - **Not compiled here.** The core logic was compiled and tested (24/24), but the Android/Compose layer could not be built without the SDK. If Android Studio reports a compile error on first build, send me the message and I'll fix it.

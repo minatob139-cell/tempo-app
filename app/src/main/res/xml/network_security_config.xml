@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Tempo only goes online for the morning headlines.
+  - No unencrypted (http) traffic at all.
+  - Only the phone's built-in certificate authorities are trusted (not user-added ones).
+  The list of news sites Tempo may contact is fixed in core/News.kt (NewsSources).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
