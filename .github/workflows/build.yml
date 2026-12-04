@@ -45,7 +45,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Tempo (build ${{ github.run_number }})
+          name: Vektor (build ${{ github.run_number }})
           files: app/build/outputs/apk/release/app-release.apk
           body: |
             On your phone: tap **app-release.apk** below, then Install.

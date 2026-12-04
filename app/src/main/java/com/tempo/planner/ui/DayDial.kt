@@ -86,12 +86,16 @@ fun DayDial(timed: List<Entry>, day: LocalDate, now: LocalDateTime, modifier: Mo
             }
             if (isToday) {
                 val a = Math.toRadians(Dial.angle(now.toLocalTime()).toDouble() - 90.0)
+                // A short hand on the ring only, so it never crosses the date and time in the middle.
+                val from = ringR * 0.62f
                 val len = ringR + ringW / 2f
                 drawLine(
-                    Tempo.Paper, c, Offset(c.x + len * cos(a).toFloat(), c.y + len * sin(a).toFloat()),
+                    Tempo.Paper,
+                    Offset(c.x + from * cos(a).toFloat(), c.y + from * sin(a).toFloat()),
+                    Offset(c.x + len * cos(a).toFloat(), c.y + len * sin(a).toFloat()),
                     strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round,
                 )
-                drawCircle(Tempo.Orange, radius = 5.dp.toPx(), center = c)
+                drawCircle(Tempo.Orange, radius = 4.dp.toPx(), center = Offset(c.x + from * cos(a).toFloat(), c.y + from * sin(a).toFloat()))
             }
         }
         // The dial has a fixed size, so its labels grow at most 30 % with the phone's font size
@@ -99,14 +103,13 @@ fun DayDial(timed: List<Entry>, day: LocalDate, now: LocalDateTime, modifier: Mo
         val d = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.3f))) {
             if (isToday) {
-                // Date above the centre pin, time below it, so the pin and hand never cover them.
                 Text(
                     day.format(DIAL_DATE).uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted,
-                    maxLines = 1, modifier = Modifier.align(Alignment.Center).offset(y = -size * 0.13f),
+                    maxLines = 1, modifier = Modifier.align(Alignment.Center).offset(y = -size * 0.09f),
                 )
                 Text(
                     now.format(DIAL_TIME), fontSize = 26.sp, style = MaterialTheme.typography.headlineSmall, color = Tempo.Paper,
-                    maxLines = 1, modifier = Modifier.align(Alignment.Center).offset(y = size * 0.15f),
+                    maxLines = 1, modifier = Modifier.align(Alignment.Center).offset(y = size * 0.05f),
                 )
             } else {
                 Text(day.format(DIAL_DATE).uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted, maxLines = 1)

@@ -82,6 +82,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -412,7 +414,12 @@ fun HomeCover(vm: MainViewModel, entries: List<Entry>, orbState: OrbState, onOrb
                     modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                 ) {
                     Icon(Icons.Filled.List, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp))
-                    Text("Today · $openToday", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // With large phone fonts "Today · 9" no longer fits next to the mic: show just the count.
+                    val big = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f
+                    Text(
+                        if (big) "$openToday" else "Today · $openToday", maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { contentDescription = "Today, $openToday open" },
+                    )
                 }
             }
             Spacer(Modifier.height(4.dp))
