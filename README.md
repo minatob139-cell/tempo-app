@@ -1,140 +1,157 @@
-# Tempo — personal voice scheduler for Galaxy Z Flip6
+# Vektor: personal voice scheduler for the Galaxy Z Flip6
 
-Version 0.1.0 · Kotlin + Jetpack Compose · Android 8.0+ (built for Android 14–16 / One UI 6.1.1–8)
+Version 0.3.0 · Kotlin + Jetpack Compose · Android 8.0+ (made for Android 14–16 / One UI 6.1–8)
 
-Tempo keeps its **own local schedule** (no Google/Outlook/Samsung Calendar sync). It has two layouts over the same data:
+Vektor (called Tempo until v0.2) is a private, voice-first planner. You talk to it in English or Greek, it writes the appointment or task, reminds you on time and reads your day back to you. It keeps its **own schedule on the phone** (no Google, Outlook or Samsung Calendar sync, no account) and is built for one person's daily use, not for sale.
 
-| Unfolded (main screen) | Folded (cover screen) |
-|## What's new in 0.2: the assistant
-
-- **Talks back** (English/Greek): reads back what it understood, asks follow-up questions out loud and listens for your answer, no tapping needed.
-- **Auto-save** (Settings → Assistant): a spoken date + time with nothing unclear is saved at once, with **Undo**.
-- **Ask it:** "What's next?", "What do I have tomorrow?", "What's my week?", "Am I free tomorrow at 3?", «Τι έχω αύριο;»
-- **Tell it:** "Cancel the call with Visa", "Move the call with Visa to 5 pm", "Mark the partner follow-up as done", «Μετέφερε την κλήση με τη Visa για την Πέμπτη». Every change has Undo. For a repeating entry it changes only the next occurrence.
-- **Smarter repeats & reminders:** monthly ("every first Monday", "on the 5th of every month"), several reminders ("a day before and 30 minutes before"), your own task reminder time, and "only this one / all in series" when editing.
-- **Morning briefing** at the time you choose; tap it and Tempo reads your day.
-- **Dark premium design:** assistant orb, timeline, swipe right = done / left = delete, haptics, **Day / Week / Month** views.
-- **Widget** (home screen, and cover screen where One UI allows): next appointment + a mic that opens Tempo listening.
-
-Greek speech output needs a Greek text-to-speech voice: Settings → General management → Text-to-speech → Preferred engine → Install voice data → Ελληνικά.
-
----|---|
-| Greeting + date, 3-week day strip, **Next up** card, timed **Schedule** in order, **Tasks** checklist, **Carried over** tasks with Today/Tomorrow/Pick chips, bottom bar with **Quick add**, big **mic**, **EN/ΕΛ** toggle | Date + EN/ΕΛ, compact **Next up** card, large **mic**, two big buttons: **Type** (manual quick add) and **Today · n** (list) |
-
-Voice flow: tap mic → in-app listening panel (live transcript, no system pop-up, so it works folded) → **"Here's what I understood"** editable card → answer any question (e.g. *Which Tuesday?*) → **Save** → real Android alarm + notification.
+The app's internal id stays `com.tempo.planner`, so every new version installs over the old one and keeps your data.
 
 ---
 
-## 1. Build and install
+## 1. Install and update
 
-The Android SDK could not be downloaded in the environment where this was written, so **no APK is included**. Build it once on your computer (about 10 minutes, mostly downloads):
+Every change that reaches the `main` branch is built automatically by GitHub Actions and published as a **Release**.
 
-### Option A: Android Studio (easiest)
-1. Install **Android Studio** (current stable) from developer.android.com/studio.
-2. **File → Open** → select the `Tempo` folder. Let Gradle sync finish (it downloads the Android plugin and SDK 35). If Studio offers to upgrade the Android Gradle Plugin, you can accept.
-3. On the phone: **Settings → About phone → Software information → tap "Build number" 7×** → back to Settings → **Developer options → USB debugging: on**. Connect USB and accept the prompt on the phone.
-4. Pick the phone in the device menu and press **Run ▶**. Tempo installs and opens.
+1. On the phone, open **github.com/minatob139-cell/tempo-app/releases** and take the newest *Vektor (build N)*.
+2. Tap **app-release.apk**, then **Install**. The first time, Android asks you to allow "Install unknown apps" for your browser or My Files.
+3. To update later, do the same with the newer release. It installs over the current app; your schedule and settings stay.
 
-### Option B: APK file to copy to the phone
-1. In Android Studio: **Build → Build App Bundle(s) / APK(s) → Build APK(s)**.
-   *(Command line: `./gradlew assembleDebug`; needs `sdk.dir` in `local.properties` or `ANDROID_HOME`.)*
-2. File: `app/build/outputs/apk/debug/app-debug.apk`. Copy it to the phone (USB, Quick Share, Drive).
-3. Open it in **My Files** → allow **Install unknown apps** for My Files → Install.
-
-`./gradlew assembleRelease` makes a smaller, optimized APK (signed with the debug key so it installs the same way).
-
-### Run the tests
-`./gradlew test` (or right-click `app/src/test` → Run). 24 tests cover the English/Greek parser, clarifications, recurrence and reminder timing.
+Updates install over each other only because every release is signed with the same permanent key (see section 8). Never uninstall to "fix" an update: uninstalling deletes the schedule. Make a backup first (section 5).
 
 ---
 
 ## 2. First-run setup on the Flip6 (2 minutes)
 
-1. Open Tempo → **Allow notifications**.
-2. Tap the mic → **Allow microphone**.
-3. Tempo **⚙ Settings → Reminder readiness** should show all green. Tap **Fix** on anything amber:
-   - **Battery: unrestricted** → allow. Also recommended on Samsung: **Settings → Battery → Background usage limits → Never sleeping apps → add Tempo**. (Samsung's battery saver is the #1 cause of late reminders.)
-   - **Exact alarm timing** is granted automatically (`USE_EXACT_ALARM`).
-4. **Speech:** Tempo uses the phone's speech service (Google). For Greek: **Google app → Settings → Voice → Languages** and add Ελληνικά; optionally download offline speech for English and Greek.
+1. Open Vektor → **Allow notifications**.
+2. Tap the orange mic → **Allow microphone**.
+3. **Settings → Phone setup** should be all green. Tap **Fix** / **Allow** on anything amber. **Battery: unrestricted** matters most on Samsung; also add Vektor under **Settings → Battery → Background usage limits → Never sleeping apps**.
+4. **Speech:** Vektor uses the phone's speech service. For Greek: **Google app → Settings → Voice → Languages** → add Ελληνικά. Offline speech packs for English and Greek make it faster.
+5. **Greek voice for read-backs:** Settings → **Voice** → *Get voices* → install the Ελληνικά voice data, come back and pick it.
+6. Test it: Settings → Phone setup → **Test a real reminder → In 10 s**, then lock the phone.
 
-### Cover-screen access (Good Lock → MultiStar → Launcher Widget)
-1. **Galaxy Store** → install **Good Lock** → open it → install **MultiStar** (on One UI 7+ there's also a *Get MultiStar* button in Settings → Advanced features → Labs).
-2. **MultiStar → I ♡ Galaxy Foldable → Launcher Widget** → add **Tempo** to the list and enable the launcher widget.
-3. **Settings → Cover screen → Widgets → MultiStar → Launcher** (turn it on; drag to order).
-4. Folded: swipe to the Launcher widget → tap **Tempo**. It opens in the compact layout automatically.
-5. Notifications on the cover/locked screen: **Settings → Notifications → Lock screen notifications → Show content**, and make sure cover-screen notifications are on.
-
-> Reported on One UI 8 for Flip6: apps launched via MultiStar may open as a small pop-up window. Tempo's layout adapts to small windows; check MultiStar's full-screen / aspect-ratio options if it looks cramped. If automatic detection ever picks the wrong layout, use **Settings → Layout → Cover style / Full**.
+### Cover screen
+- **Widget:** Settings → Cover screen → Widgets → Vektor. If it is not listed, add it on the home screen (long-press → Widgets → Vektor). It shows the next appointment, today's count and a mic button.
+- **Whole app on the cover:** Galaxy Store → Good Lock → MultiStar → *I ♡ Galaxy Foldable* → Launcher Widget → add Vektor; then Settings → Cover screen → Widgets → MultiStar → Launcher. Folded, Vektor opens in its compact layout: Next up card, then **Type · mic · Today** along the bottom.
+- If the automatic layout ever picks wrong, use **Settings → Layout → Cover style / Full**.
 
 ---
 
-## 3. The verification test (please run on your Flip6)
+## 3. What it does
 
-Do these in order and note pass/fail:
+### Look: "Ceramic Night"
+Matte black, warm off-white text and one safety-orange signal colour, used only for what matters now: the mic, today, the next event and your selections. The Day view has a **24-hour dial**: done entries dim, the next one orange, later ones white, with a hand at the current time.
 
-| # | Step | Expected |
-|---|---|---|
-| 1 | Unfolded: Settings → **Test a real reminder → In 10 s**, lock the phone | Notification with sound + vibration on the lock screen |
-| 2 | Settings → **In 1 min**, **fold** the phone and lock | Notification appears on the **cover screen** |
-| 3 | Folded: open Tempo from the MultiStar launcher | Compact layout: Next up, big mic, Type / Today |
-| 4 | Folded: tap mic, say *"Remind me in 3 minutes to call the office"* | Live transcript, then the confirmation card **without unfolding** |
-| 5 | Check fields (title "Call the office", time = now+3, reminder "At start") → **Save** | Snackbar "Saved · reminder …" |
-| 6 | Lock the phone, keep it folded, wait | Notification on the cover screen at that time; **Done** / **Snooze 10 min** work |
-| 7 | Say a Greek command (ΕΛ): *«Θύμισέ μου αύριο στις εννέα το πρωί να καλέσω τον πελάτη»* | Title "Καλέσω τον πελάτη", tomorrow 09:00 |
-| 8 | Say *"…next Tuesday at 3 pm…"* | A **Which Tuesday?** question; Save stays disabled until you pick |
-| 9 | Create a reminder 5 min ahead, then **reboot** the phone | It still fires (restored after restart) |
-| 10 | Edit that entry's time / delete it | The reminder moves / disappears |
+### Talk to it (English and Greek)
+- **Tell it:** "Call with Visa next Tuesday at 3 pm, remind me 30 minutes before", "Add a task to follow up with the partner on Friday", «Θύμισέ μου αύριο στις 9 να καλέσω τον πελάτη».
+- **Ask it:** "What's next?", "What do I have tomorrow?", "Am I free tomorrow at 3?", «Τι έχω αύριο;», "What's the news?", «Τι νέα;».
+- **Change things:** "Cancel the call with Visa", "Move the call with Visa to 5 pm", "Mark the partner follow-up as done". Every change has **Undo**. For a repeating entry, only the next occurrence changes.
+- **Talks back** and asks follow-up questions out loud when something is unclear ("Which Tuesday?", "Morning or evening?").
+- **Auto-save** (Settings → Assistant): a command with a clear date and time is saved at once, with Undo.
+- **Voice picker** (Settings → Voice): choose the English and the Greek voice from the phone's own free voices, with speed, pitch and preview.
 
-**If step 4 can't run folded** (some speech setups force a system dialog that asks you to unfold): use **Type** on the cover. The quick-add form has big date/time steppers, and typing a natural sentence then tapping **Read date & time from this text** gives the same result as voice. Tell me what you saw and on which One UI version (Settings → About phone → Software information) and I'll adjust.
+### Your day
+- **Day / Week / Month** views. Swipe right = done, left = delete.
+- Busy days stay short: lists show the first few items and a **Show N more** button; today starts at the first appointment that has not finished.
+- **Repeats:** daily, chosen weekdays, monthly ("every first Monday", "on the 5th of every month").
+- **Several reminders** per appointment, plus an optional **"Starting now"** notification for every appointment (Settings → Reminders, on by default).
+- Reminders fire on time with sound and vibration, also on the cover screen, with **Done** and **Snooze 10 min**. They survive restarts, updates and time-zone changes.
+
+### Morning game plan
+At the time you choose, a notification with today's plan. Tap **Read aloud** (or say "What's my game plan?", "Brief me", «Ενημέρωσέ με») and Vektor speaks a short plan: how many meetings, the big one, your free hours, tasks, and promises due today or tomorrow. With **News in the briefing** on, 3 economy and 3 world headlines follow (see section 6).
+
+### Promises
+Say "I promised Maria the numbers by Thursday", "I owe the client a proposal by Monday" or «Υποσχέθηκα στη Μαρία τα νούμερα μέχρι την Πέμπτη». Vektor saves a promise due that day and reminds you the day before and on the day; with no deadline it asks "By when?". Ask "What did I promise (Maria)?" / «Τι υποσχέθηκα;», or tap **Promises** at the top of the main screen.
+
+### End of the day
+At 19:00 (Settings, on) a "What's still open?" notification lists unfinished tasks, with **Move all to tomorrow** or **Review**. Vektor reads the list and asks whether to move them; you can answer by voice. Any time: "what's still open", "move everything to tomorrow", «τι έμεινε».
+
+### Smart modes
+- **Cover screen "next move":** folded, Vektor shows the next appointment with a live countdown. The widget counts down too (within 24 hours).
+- **Quiet mode** (off): reminders arrive silently while another appointment is on and/or at night (default 22:00–07:00).
+- **Car mode** (off): pick your car from paired Bluetooth devices. When the phone connects, a notification offers to read the day's plan through the car, at most once every 2 hours.
+
+### Birthdays and personal dates
+"Maria's birthday is on 12 March" / «Τα γενέθλια της Μαρίας είναι στις 12 Μαρτίου» repeats every year, with an early reminder 3 days before (Settings; "remind me a week before" changes it). Ask "Whose birthday is coming up?" / «Ποιος έχει γενέθλια;».
+
+### Backup and privacy (Settings → Backup & privacy)
+- **Back up now:** pick a password (8+ characters) and where to save (Google Drive, Downloads, ...). One encrypted `.tempo` file with every appointment, task and setting.
+- **Restore:** pick the file, type the password. It replaces what is on the phone and re-arms all reminders. A wrong password changes nothing.
+- **Monthly backup reminder** (on).
+- **Lock with fingerprint or face** (off): asks when you open Vektor; PIN works too. Reminders and the widget keep working while locked.
+- **Hide details on lock screen** (off): the locked phone, cover screen and widget show "Appointment at 15:00" instead of the title.
 
 ---
 
-## 4. What you can say
+## 4. Screens and sizes
 
-English and Greek are detected automatically from the words; the EN/ΕΛ toggle picks the speech recognizer.
+The layout is checked on the Flip6's tall main screen (about 393 × 960 dp) and the small cover screen (about 360 × 374 dp), with display zoom in and out, font size 100 %, 130 % and 200 %, landscape, long Greek titles and the widget at several sizes. Every pull request renders all screens in these setups (Paparazzi screenshot tests in `app/src/test/.../ui/LayoutSnapshots.kt`) and uploads them as the `layout-screenshots` artifact.
 
-- *Schedule a call with Visa next Tuesday at 3 p.m. and remind me 30 minutes before.*
-- *Add a task to follow up with the partner this Friday.* → checklist task (no time)
-- *Walk the dog every day at 6 pm* → daily, Personal
-- *Gym every Monday and Thursday at 7 in the morning* → weekly on Mon + Thu
-- *Lunch with the CFO at the Hilton on Monday at 1 pm* → location "Hilton"
-- *Remind me in 20 minutes to check the contract* / *in 2 hours*
-- *Board prep on 12 December at 17:30* · *dentist on 10/12 at 5:30 pm* (day/month)
-- *Θύμισέ μου αύριο στις εννέα το πρωί να καλέσω τον πελάτη*
-- *Κάθε Δευτέρα στις 10 και μισή σύσκεψη ομάδας στο γραφείο*
-- *Ραντεβού με τον λογιστή στις 15 Δεκεμβρίου στις 4 το απόγευμα, θύμισέ μου μισή ώρα πριν*
-
-**When it asks you:** "next <weekday>" (this week's or the following), a weekday that is today (today or in a week), and clock hours **5, 6 or 7** without am/pm or a part of day (*"walk the dog at 6"*). Other bare hours use a business-day reading: 8–11 = morning, 12–4 = afternoon, and the confirmation card always shows the chosen time so you can change it.
-
-**Defaults:** timed entries get a 15-minute reminder (change in Settings); "remind me" with a time = reminder at that time; tasks have no reminder unless you pick "09:00 that day"; a time that already passed today with no date goes to tomorrow.
+- Times and weekday labels never break onto two lines; long titles end with "…".
+- On the cover screen the Type, mic and Today buttons always stay on screen; with very large fonts, Today shows just the count.
+- In landscape the dial is left out so the schedule stays visible.
+- Half-folded (Flex mode), the screen keeps its normal layout; the mic and the Add / EN-ΕΛ bar sit on the lower half, within thumb reach.
 
 ---
 
-## 5. How reminders work
+## 5. Your data
 
-- One exact alarm per entry (`AlarmManager.setExactAndAllowWhileIdle`) for its **next** reminder; when it fires, the notification is posted and the following occurrence is armed (daily/weekly).
-- High-importance channel "Reminders": sound + vibration, public on lock screen, category *reminder*; **Done** and **Snooze 10 min** actions. Your phone's sound/vibration/Do-Not-Disturb settings still apply.
-- Restored after **reboot, app update, time or time-zone change**, and whenever you open the app.
-- Editing an entry re-arms its alarm; deleting cancels it and clears its notification.
-- Times are stored as local wall-clock times and follow the phone's current time zone.
+- Everything lives only on the phone, in the app's private storage, separate from other calendars. Uninstalling deletes it, so back up first.
+- Speech is handled by the phone's own speech services.
+- The only thing Vektor ever does online is fetch the morning headlines, and only if that switch is on.
+- Permissions: notifications, microphone, exact alarms, internet (headlines only), and Bluetooth only if you turn on Car mode.
 
-## 6. Known limitations of v0.1
+---
 
-- **Not compiled here.** The core logic was compiled and tested (24/24), but the Android/Compose layer could not be built without the SDK. If Android Studio reports a compile error on first build, send me the message and I'll fix it.
-- Voice needs a speech service (Google); with no network and no offline language pack, recognition fails. Quick add always works.
-- Rescheduling a recurring entry moves the whole series (no single-occurrence exceptions yet). Weekly = specific weekdays; no monthly yet.
-- Location is free text (no maps). The parser recognises "at the …", capitalised places ("in Thessaloniki") and Greek «στο/στη/στην …»; anything else can be typed in the card.
-- Data lives only on the phone (`entries.json` in app storage, included in normal Android backup). Uninstalling deletes it.
+## 6. Morning headlines (the only online feature)
 
-## Project layout
+With **Settings → News in the briefing** on (default), the briefing brings **3 economy and 3 world headlines**, one per outlet: BBC, Financial Times, CNBC, The Guardian, DW (economy) and BBC, Al Jazeera, DW, France 24, NPR (world). Tap one to read it in your browser.
 
+How it stays safe:
+- **Only these feeds**, hardcoded in `core/News.kt` (`NewsSources`). Any other address, also after a redirect, is refused.
+- **HTTPS only**: unencrypted traffic is blocked for the whole app (`res/xml/network_security_config.xml`), and only the phone's built-in certificates are trusted.
+- **Text only**: just titles and https links are kept. Feeds with DTD/ENTITY declarations are refused before parsing. 1 MB, 40-item and 200-character limits.
+- **Nothing about you is sent**: no account, cookies, trackers or ads.
+- **Never blocks the briefing**: short timeouts; without internet you get the briefing without news (or this morning's saved headlines).
+- Switch it off and Vektor never goes online.
+
+Check that the feeds still work: `TEMPO_LIVE_FEEDS=1 ./gradlew testDebugUnitTest --tests '*LiveFeedsTest*'`.
+
+---
+
+## 7. How reminders work
+
+- One exact alarm per entry for its **next** reminder; when it fires, the notification is posted and the following occurrence is armed.
+- High-importance "Reminders" channel: sound + vibration, shown on the lock and cover screens, with **Done** and **Snooze 10 min**. Your sound, vibration and Do-Not-Disturb settings still apply.
+- Restored after a restart, app update, time or time-zone change, and whenever you open the app.
+
+---
+
+## 8. For developers
+
+### Build and release
+- **Pull requests into `main`** run `.github/workflows/check.yml`: unit tests, a debug build and the layout screenshots. No release.
+- **Every push to `main`** runs `.github/workflows/build.yml`: unit tests, a signed release APK and a new GitHub Release *Vektor (build N)*. So only merge to `main` when you want a new version on the phone.
+- Local build: `./gradlew testDebugUnitTest assembleDebug` (needs the Android SDK). Layout screenshots: add `-PlayoutShots`; the images land in `app/build/reports/paparazzi/`.
+
+### Signing key (never commit it)
+Releases are signed with a permanent key so updates install over each other. It is stored only as two GitHub secrets (Settings → Secrets and variables → Actions):
+- `TEMPO_KEYSTORE_BASE64`: the keystore file, base64-encoded.
+- `TEMPO_KEY_PASSWORD`: its password (alias `tempo`).
+
+The workflow restores it to `keystore/tempo.jks` during the build only. Without the secrets the APK is signed with a debug key, which will not install over the current app. Keep a private copy of the keystore and password outside GitHub: if they are lost, the next version cannot update the installed app.
+
+### Code layout
 ```
 app/src/main/java/com/tempo/planner/
-  core/        Model.kt (entries, recurrence, next reminder), VoiceParser.kt (EN/EL parser)
-  data/        Repo.kt (JSON storage + settings)
-  reminders/   Reminders.kt (alarms), Receivers.kt (fire / done / snooze / boot), Notifications.kt
-  speech/      Dictation.kt (in-app SpeechRecognizer, Greek + English)
-  ui/          MainActivity.kt, MainViewModel.kt, Screens.kt (main, cover, listening, settings),
-               EntryForm.kt (confirm/edit), Components.kt, Theme.kt
-app/src/test/  ParserTest.kt
+  core/       Pure Kotlin, unit-tested: Model (entries, repeats, Schedule), VoiceParser (EN/EL),
+              Assistant, ReadBack, GamePlan, Commitments (promises), DayModes (wrap, quiet, countdown, birthdays), Fold,
+              Dial, Voices, News/NewsFetcher, BackupCrypto, Privacy
+  data/       Repo (JSON storage + settings), EntryJson, BackupFile, SecurityPrefs, NewsStore
+  reminders/  Reminders (alarms), Receivers, Notifications
+  speech/     Dictation (in-app speech recognition), Speaker (text-to-speech)
+  ui/         MainActivity, MainViewModel, Screens (main, cover, assistant), SettingsScreen,
+              EntryForm, Components, DayDial, NewsCard, PromisesScreen, SmartModesUi, BackupUi, AppLock, Theme
+  widget/     TempoWidget (next appointment + mic)
+app/src/test/ Unit tests for core and data, plus LayoutSnapshots (screens at Flip6 sizes)
 ```
+Rule of thumb: new behaviour goes into `core/` with tests in `app/src/test`.

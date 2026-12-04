@@ -8,8 +8,10 @@ import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
 import com.tempo.planner.R
+import com.tempo.planner.core.Privacy
 import com.tempo.planner.core.Schedule
 import com.tempo.planner.data.Repo
+import com.tempo.planner.data.SecurityPrefs
 import com.tempo.planner.ui.MainActivity
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -41,6 +43,16 @@ class TempoWidget : AppWidgetProvider() {
             val open = a.timed.count { !it.isDoneOn(today) && LocalDateTime.of(today, it.time).isAfter(now) } +
                 a.tasks.count { !it.isDoneOn(today) } + a.carriedOver.size
             val v = RemoteViews(ctx.packageName, R.layout.widget_next)
+            // "Next move" countdown, ticking on the widget itself (cover screen too)
+            val untilMs = next?.let { java.time.Duration.between(now, it.second).toMillis() } ?: -1L
+            if (untilMs in 1 until 24 * 3600_000L) {
+                v.setChronometer(R.id.widget_countdown, android.os.SystemClock.elapsedRealtime() + untilMs, "in %s", true)
+                v.setChronometerCountDown(R.id.widget_countdown, true)
+                v.setViewVisibility(R.id.widget_countdown, android.view.View.VISIBLE)
+            } else {
+                v.setChronometer(R.id.widget_countdown, android.os.SystemClock.elapsedRealtime(), null, false)
+                v.setViewVisibility(R.id.widget_countdown, android.view.View.GONE)
+            }
             if (next == null) {
                 v.setTextViewText(R.id.widget_title, "Nothing scheduled")
                 v.setTextViewText(R.id.widget_when, "Tap the mic to add something")
@@ -51,8 +63,13 @@ class TempoWidget : AppWidgetProvider() {
                     today.plusDays(1) -> "Tomorrow"
                     else -> at.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH))
                 }
-                v.setTextViewText(R.id.widget_title, e.title)
-                v.setTextViewText(R.id.widget_when, "$day · ${at.format(DateTimeFormatter.ofPattern("HH:mm"))}" + (e.location?.let { " · $it" } ?: ""))
+                // The cover screen shows widgets while the phone is locked, so "Hide details" applies here too.
+                val hide = SecurityPrefs(ctx).hideOnLockScreen
+                v.setTextViewText(R.id.widget_title, if (hide) Privacy.WIDGET_TITLE else e.title)
+                v.setTextViewText(
+                    R.id.widget_when,
+                    "$day · ${at.format(DateTimeFormatter.ofPattern("HH:mm"))}" + (e.location?.takeIf { !hide }?.let { " · $it" } ?: ""),
+                )
             }
             v.setTextViewText(R.id.widget_today, if (open == 0) "All clear today" else "Today · $open open")
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE

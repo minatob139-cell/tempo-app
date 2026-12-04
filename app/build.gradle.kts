@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("app.cash.paparazzi")
 }
 
 android {
@@ -12,8 +13,8 @@ android {
         applicationId = "com.tempo.planner"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.2.1"
+        versionCode = 4
+        versionName = "0.3.0"
     }
 
     // Optional fixed signing key, supplied by CI from GitHub secrets (never stored in the repo).
@@ -56,6 +57,19 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.ui:ui-tooling-preview")
+    // Fingerprint / face / screen-lock prompt (app lock)
+    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
+    // Real JSON library for unit tests (Android's own is only available on the phone)
+    testImplementation("org.json:json:20240303")
+}
+
+// Layout screenshots (Paparazzi) run only when asked: ./gradlew testDebugUnitTest -PlayoutShots
+// The PR check asks for them; the release build skips them.
+tasks.withType<Test>().configureEach {
+    maxHeapSize = "3g"
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+    if (!project.hasProperty("layoutShots")) exclude("**/LayoutSnapshots*")
 }

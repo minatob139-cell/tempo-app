@@ -3,7 +3,10 @@ package com.tempo.planner.reminders
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.tempo.planner.data.NewsStore
+import com.tempo.planner.data.Prefs
 import com.tempo.planner.data.Repo
+import com.tempo.planner.core.Wrap
 import com.tempo.planner.widget.TempoWidget
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -19,10 +22,33 @@ class ReminderReceiver : BroadcastReceiver() {
                 if (intent.getBooleanExtra(Reminders.EXTRA_TEST, false)) {
                     Notifications.showTest(ctx); return
                 }
+                if (intent.getBooleanExtra(Reminders.EXTRA_WRAP, false)) {
+                    Reminders.scheduleWrap(ctx)
+                    val items = Wrap.openItems(Repo.entries.value, LocalDate.now())
+                    if (items.isNotEmpty()) Notifications.showWrap(ctx, items)
+                    return
+                }
                 if (intent.getBooleanExtra(Reminders.EXTRA_BRIEFING, false)) {
-                    Notifications.showBriefing(ctx)
                     Reminders.scheduleBriefing(ctx)
                     TempoWidget.refresh(ctx)
+                    if (!Prefs(ctx).newsEnabled) {
+                        Notifications.showBriefing(ctx)
+                        return
+                    }
+                    // Fetch headlines off the main thread (a few seconds at most). Whatever happens
+                    // online, the briefing itself is always shown.
+                    val pending = goAsync()
+                    Thread {
+                        try {
+                            val news = runCatching { NewsStore.refresh(ctx) }.getOrDefault(emptyList())
+                            Notifications.showBriefing(ctx)
+                            runCatching { Notifications.showHeadlines(ctx, news) }
+                        } catch (_: Throwable) {
+                            runCatching { Notifications.showBriefing(ctx) }
+                        } finally {
+                            pending.finish()
+                        }
+                    }.start()
                     return
                 }
                 val e = Repo.get(id ?: return) ?: return
@@ -39,6 +65,13 @@ class ReminderReceiver : BroadcastReceiver() {
             Reminders.ACTION_DONE -> {
                 if (id != null) Repo.setDone(ctx, id, date, true)
                 if (id != null) Notifications.cancel(ctx, id, date)
+            }
+            Reminders.ACTION_WRAP_MOVE -> {
+                val today = LocalDate.now()
+                val items = Wrap.openItems(Repo.entries.value, today)
+                val (change, _) = Wrap.moveAllToTomorrow(items, today)
+                change.upserts.forEach { Repo.upsert(ctx, it) }
+                Notifications.showWrapDone(ctx, items.size)
             }
             Reminders.ACTION_SNOOZE -> {
                 if (id != null) {

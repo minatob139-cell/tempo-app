@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -41,6 +42,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
@@ -60,6 +63,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -131,6 +135,8 @@ fun recurrenceLabel(e: Entry): String? = when (e.recurrence) {
     Recurrence.WEEKLY -> "Weekly · " + e.effectiveWeekDays.sorted().joinToString(" ") { it.getDisplayName(TextStyle.SHORT, Locale.ENGLISH) }
     Recurrence.MONTHLY -> "Monthly · " + (e.monthlyWeek?.let { ordinal(it) + " " + e.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH) }
         ?: "day ${e.date.dayOfMonth}")
+    Recurrence.YEARLY -> "Yearly · " + e.date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)) +
+        (if (e.advanceDays > 0) " · ${e.advanceDays} d before" else "")
 }
 
 // =====================================================================
@@ -151,43 +157,34 @@ fun AssistantOrb(size: Dp, state: OrbState, level: Float, onClick: () -> Unit, m
         label = "breathe",
     )
     val lvl by animateFloatAsState(if (state == OrbState.LISTENING) level else 0f, label = "lvl")
-    val scale = if (state == OrbState.LISTENING) 1f + 0.2f * lvl else breathe
-    val glow = when (state) { OrbState.IDLE -> 0.55f; OrbState.THINKING -> 0.75f; else -> 1f }
+    val scale = if (state == OrbState.LISTENING) 1f + 0.08f * lvl else 1f
     Box(
         modifier.size(size * 1.6f)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-            .semantics { contentDescription = if (state == OrbState.LISTENING) "Stop listening" else "Talk to Tempo" },
+            .semantics { contentDescription = if (state == OrbState.LISTENING) "Stop listening" else "Talk to Vektor" },
         contentAlignment = Alignment.Center,
     ) {
+        // A solid orange button. A thin ring shows it's alive: it grows with your voice while
+        // listening, spins as a short arc while thinking and pulses while speaking. No glow.
         Canvas(Modifier.fillMaxSize()) {
             val r = size.toPx() / 2f
             val c = center
-            drawCircle(
-                Brush.radialGradient(
-                    listOf(Tempo.Violet.copy(alpha = 0.5f * glow), Tempo.Indigo.copy(alpha = 0.22f * glow), Color.Transparent),
-                    center = c, radius = r * 1.6f * scale,
-                ),
-                radius = r * 1.6f * scale, center = c,
-            )
-            rotate(rot, c) {
-                drawCircle(
-                    Brush.sweepGradient(listOf(Tempo.Cyan, Tempo.Indigo, Tempo.Violet, Tempo.Pink, Tempo.Cyan), center = c),
-                    radius = r * scale, center = c, style = Stroke(width = r * 0.09f),
-                )
+            val ringR = r * (if (state == OrbState.LISTENING) 1.12f + 0.25f * lvl else 1.14f)
+            val ringW = r * 0.05f
+            when (state) {
+                OrbState.IDLE -> drawCircle(Tempo.Line, radius = ringR, center = c, style = Stroke(width = ringW))
+                OrbState.THINKING -> {
+                    drawCircle(Tempo.Line, radius = ringR, center = c, style = Stroke(width = ringW))
+                    drawArc(
+                        Tempo.Orange, startAngle = rot - 90f, sweepAngle = 70f, useCenter = false,
+                        topLeft = Offset(c.x - ringR, c.y - ringR), size = Size(ringR * 2, ringR * 2), style = Stroke(width = ringW * 1.4f),
+                    )
+                }
+                else -> drawCircle(Tempo.Orange.copy(alpha = if (state == OrbState.SPEAKING) 0.35f + 0.4f * (breathe - 0.94f) / 0.11f else 0.6f), radius = ringR, center = c, style = Stroke(width = ringW))
             }
-            drawCircle(
-                Brush.radialGradient(listOf(Color(0xFF2C1F66), Color(0xFF0D0B1E)), center = c, radius = r * 0.9f * scale),
-                radius = r * 0.9f * scale, center = c,
-            )
-            drawCircle(
-                Brush.radialGradient(
-                    listOf(Tempo.Violet.copy(alpha = 0.5f), Color.Transparent),
-                    center = Offset(c.x - r * 0.25f, c.y - r * 0.3f), radius = r * 0.75f,
-                ),
-                radius = r * 0.88f * scale, center = c,
-            )
+            drawCircle(Tempo.Orange, radius = r * scale, center = c)
         }
-        Icon(painterResource(R.drawable.ic_mic), null, tint = Color.White, modifier = Modifier.size(size * 0.36f))
+        Icon(painterResource(R.drawable.ic_mic), null, tint = Tempo.OnAccent, modifier = Modifier.size(size * 0.36f))
     }
 }
 
@@ -209,7 +206,7 @@ fun LangToggle(lang: String, onChange: (String) -> Unit, compact: Boolean = fals
                         .semantics { contentDescription = if (code == "el") "Speak Greek" else "Speak English" },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, color = if (sel) Color.White else Tempo.Muted)
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = if (sel) Tempo.OnAccent else Tempo.Muted)
                 }
             }
         }
@@ -252,12 +249,6 @@ fun NextUpCard(next: Pair<Entry, LocalDateTime>?, now: LocalDateTime, compact: B
     val shape = RoundedCornerShape(if (compact) 22.dp else 26.dp)
     Box(
         modifier.fillMaxWidth()
-            .drawBehind {
-                drawCircle(
-                    Brush.radialGradient(listOf(Tempo.Violet.copy(alpha = 0.28f), Color.Transparent), center = Offset(size.width * 0.85f, 0f), radius = size.width * 0.7f),
-                    radius = size.width * 0.7f, center = Offset(size.width * 0.85f, 0f),
-                )
-            }
             .clip(shape)
             .background(Tempo.brandSoft)
             .border(1.dp, Tempo.edge, shape)
@@ -278,7 +269,7 @@ fun NextUpCard(next: Pair<Entry, LocalDateTime>?, now: LocalDateTime, compact: B
                     Text("NEXT UP", style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan)
                     Spacer(Modifier.weight(1f))
                     Box(Modifier.clip(RoundedCornerShape(50)).background(Tempo.brand).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                        Text(relative(now, at), color = Color.White, style = MaterialTheme.typography.labelLarge)
+                        Text(relative(now, at), color = Tempo.OnAccent, style = MaterialTheme.typography.labelLarge)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -288,7 +279,7 @@ fun NextUpCard(next: Pair<Entry, LocalDateTime>?, now: LocalDateTime, compact: B
                 )
                 Spacer(Modifier.height(4.dp))
                 val day = if (at.toLocalDate() == now.toLocalDate()) "" else dayLabel(at.toLocalDate(), now.toLocalDate()) + " · "
-                Text(day + at.format(HHMM), color = Color(0xFFD9D4F5), style = MaterialTheme.typography.titleMedium)
+                Text(day + at.format(HHMM), color = Tempo.Paper, style = MaterialTheme.typography.titleMedium)
                 e.location?.let {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
                         Icon(Icons.Filled.LocationOn, null, tint = Tempo.Muted, modifier = Modifier.size(15.dp))
@@ -312,23 +303,24 @@ fun DayStrip(selected: LocalDate, today: LocalDate, hasEntries: (LocalDate) -> B
         items(days) { d ->
             val sel = d == selected
             Column(
-                Modifier.width(50.dp).clip(RoundedCornerShape(18.dp))
+                Modifier.widthIn(min = 50.dp).clip(RoundedCornerShape(18.dp))
                     .background(if (sel) Tempo.brand else Brush.linearGradient(listOf(Tempo.Card, Tempo.Card)))
                     .border(1.dp, if (d == today && !sel) Tempo.Violet.copy(alpha = 0.6f) else Color.Transparent, RoundedCornerShape(18.dp))
                     .clickable { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelect(d) }
-                    .padding(vertical = 10.dp),
+                    .padding(vertical = 10.dp, horizontal = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
                     d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).uppercase(),
-                    style = MaterialTheme.typography.labelSmall, color = if (sel) Color.White.copy(alpha = 0.85f) else Tempo.Muted,
+                    style = MaterialTheme.typography.labelSmall, color = if (sel) Tempo.OnAccent else Tempo.Muted,
+                    maxLines = 1, softWrap = false,
                 )
-                Text("${d.dayOfMonth}", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                Text("${d.dayOfMonth}", style = MaterialTheme.typography.titleLarge, color = if (sel) Tempo.OnAccent else Color.White)
                 Box(
                     Modifier.size(5.dp).clip(CircleShape).background(
                         when {
                             !hasEntries(d) -> Color.Transparent
-                            sel -> Color.White
+                            sel -> Tempo.OnAccent
                             else -> Tempo.Cyan
                         },
                     ),
@@ -393,8 +385,8 @@ fun TimelineRow(e: Entry, date: LocalDate, now: LocalDateTime, compact: Boolean,
         Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = if (compact) 8.dp else 16.dp)
             .alpha(if (past || done) 0.5f else 1f),
     ) {
-        Column(Modifier.width(if (compact) 46.dp else 52.dp).padding(top = 16.dp)) {
-            Text(e.time!!.format(HHMM), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = if (live) Tempo.Cyan else Color.White)
+        Column(Modifier.widthIn(min = if (compact) 46.dp else 52.dp).padding(top = 16.dp)) {
+            Text(e.time!!.format(HHMM), maxLines = 1, softWrap = false, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = if (live) Tempo.Cyan else Color.White)
         }
         Box(Modifier.width(22.dp).fillMaxHeight()) {
             Box(Modifier.width(2.dp).fillMaxHeight(if (isLast) 0.3f else 1f).align(Alignment.TopCenter).background(Tempo.Line))
@@ -463,7 +455,7 @@ fun RoundCheck(checked: Boolean, onToggle: (Boolean) -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             AnimatedVisibility(visible = checked, enter = scaleIn(), exit = scaleOut()) {
-                Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                Icon(Icons.Filled.Check, null, tint = Tempo.OnAccent, modifier = Modifier.size(16.dp))
             }
         }
     }
@@ -510,11 +502,53 @@ fun MiniRow(e: Entry, date: LocalDate, onClick: () -> Unit) {
     ) {
         Box(Modifier.size(7.dp).clip(CircleShape).background(categoryColor(e.category)))
         Spacer(Modifier.width(10.dp))
-        Text(e.time?.format(HHMM) ?: "Task", style = MaterialTheme.typography.labelLarge, color = if (e.time != null) Color.White else Tempo.Muted, modifier = Modifier.width(48.dp))
+        Text(e.time?.format(HHMM) ?: "Task", style = MaterialTheme.typography.labelLarge, color = if (e.time != null) Color.White else Tempo.Muted, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 48.dp).padding(end = 6.dp))
         Text(
             e.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
             textDecoration = if (done) TextDecoration.LineThrough else null, color = if (done) Tempo.Muted else Color.White,
             modifier = Modifier.weight(1f),
         )
+    }
+}
+
+/**
+ * Small "Show 12 more ⌄" / "Show less ⌃" control for folded lists.
+ * [up] points the arrow up (used for "Show N earlier" above a list and for "Show less").
+ */
+@Composable
+fun ShowMoreRow(label: String, up: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val haptics = LocalHapticFeedback.current
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .clickable { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            Modifier.clip(RoundedCornerShape(50)).background(Tempo.CardHigh)
+                .border(1.dp, Tempo.Line, RoundedCornerShape(50)).padding(start = 14.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = MaterialTheme.typography.labelLarge, color = Tempo.Cyan)
+                Spacer(Modifier.width(2.dp))
+                Icon(if (up) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, Modifier.size(18.dp), tint = Tempo.Cyan)
+            }
+        }
+    }
+}
+
+/** "Show N earlier" above a folded list. Shows nothing when nothing is hidden above. */
+@Composable
+fun <T> FoldTop(fold: com.tempo.planner.core.Fold<T>, onExpand: () -> Unit) {
+    if (fold.hiddenBefore > 0) ShowMoreRow("Show ${fold.hiddenBefore} earlier", up = true, onClick = onExpand)
+}
+
+/** "Show N more" below a folded list, or "Show less" once it is open. */
+@Composable
+fun <T> FoldBottom(fold: com.tempo.planner.core.Fold<T>, expanded: Boolean, canFold: Boolean, onToggle: () -> Unit) {
+    when {
+        fold.hiddenAfter > 0 -> ShowMoreRow("Show ${fold.hiddenAfter} more", up = false, onClick = onToggle)
+        expanded && canFold -> ShowMoreRow("Show less", up = true, onClick = onToggle)
     }
 }

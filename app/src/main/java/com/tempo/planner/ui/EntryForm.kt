@@ -71,6 +71,7 @@ import com.tempo.planner.core.ClarOption
 import com.tempo.planner.core.Draft
 import com.tempo.planner.core.Entry
 import com.tempo.planner.core.Recurrence
+import com.tempo.planner.core.FLEX_REMINDER_TIME
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -125,7 +126,7 @@ fun EntryForm(
 
             // ----- clarifications -----
             state.parse?.clarifications?.forEachIndexed { i, c ->
-                Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF221A3D)) {
+                Surface(shape = RoundedCornerShape(18.dp), color = Tempo.CardHigh) {
                     Column(Modifier.fillMaxWidth().padding(14.dp)) {
                         Text(c.question, style = MaterialTheme.typography.titleSmall, color = Color.White)
                         Text(if (state.answered[i] == null) "Tap, or just say it" else "✓ " + state.answered[i], style = MaterialTheme.typography.labelMedium, color = Tempo.Cyan)
@@ -242,7 +243,7 @@ fun EntryForm(
             if (more) {
                 Label("Repeat")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf(Recurrence.NONE to "Once", Recurrence.DAILY to "Daily", Recurrence.WEEKLY to "Weekly", Recurrence.MONTHLY to "Monthly").forEach { (r, l) ->
+                    listOf(Recurrence.NONE to "Once", Recurrence.DAILY to "Daily", Recurrence.WEEKLY to "Weekly", Recurrence.MONTHLY to "Monthly", Recurrence.YEARLY to "Yearly").forEach { (r, l) ->
                         PillChip(l, d.recurrence == r, compact) {
                             onUpdate { it.copy(recurrence = r, weekDays = if (r == Recurrence.WEEKLY && it.weekDays.isEmpty()) setOf(it.date.dayOfWeek) else it.weekDays) }
                         }
@@ -257,6 +258,17 @@ fun EntryForm(
                         PillChip("On day ${d.date.dayOfMonth}", d.monthlyWeek == null, compact) { onUpdate { it.copy(monthlyWeek = null) } }
                         if (wk <= 4) PillChip("${ordinal(wk)} $dow", d.monthlyWeek == wk, compact) { onUpdate { it.copy(monthlyWeek = wk) } }
                         if (isLast) PillChip("Last $dow", d.monthlyWeek == -1, compact) { onUpdate { it.copy(monthlyWeek = -1) } }
+                    }
+                }
+
+                if (d.recurrence == Recurrence.YEARLY || d.advanceDays > 0) {
+                    Label("Early reminder")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(0 to "Off", 1 to "1 day before", 3 to "3 days before", 7 to "1 week before").forEach { (n, l) ->
+                            PillChip(l, d.advanceDays == n, compact) {
+                                onUpdate { it.copy(advanceDays = n, taskReminderTime = if (n > 0 && it.time == null) it.taskReminderTime ?: FLEX_REMINDER_TIME else it.taskReminderTime) }
+                            }
+                        }
                     }
                 }
 
@@ -357,9 +369,9 @@ fun PillChip(label: String, selected: Boolean, compact: Boolean, onClick: () -> 
         shape = RoundedCornerShape(50),
         colors = FilterChipDefaults.filterChipColors(
             containerColor = Tempo.Card,
-            labelColor = Color(0xFFD9D6E8),
-            selectedContainerColor = Color(0xFF3B2A7A),
-            selectedLabelColor = Color.White,
+            labelColor = Tempo.Paper,
+            selectedContainerColor = Tempo.Orange,
+            selectedLabelColor = Tempo.OnAccent,
         ),
     )
 }
@@ -378,7 +390,7 @@ private fun WeekdayPicker(selected: Set<DayOfWeek>, onChange: (Set<DayOfWeek>) -
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(dow.getDisplayName(TextStyle.NARROW, Locale.ENGLISH), style = MaterialTheme.typography.labelLarge, color = if (on) Color.White else Tempo.Muted)
+                Text(dow.getDisplayName(TextStyle.NARROW, Locale.ENGLISH), style = MaterialTheme.typography.labelLarge, color = if (on) Tempo.OnAccent else Tempo.Muted)
             }
         }
     }
