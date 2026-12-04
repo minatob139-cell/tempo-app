@@ -13,7 +13,6 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -48,6 +47,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -63,9 +63,11 @@ import kotlinx.coroutines.delay
 object LaunchSignals {
     var voice by mutableStateOf(false)
     var briefing by mutableStateOf(false)
+    var backupNudge by mutableStateOf(false)
 }
 
-class MainActivity : ComponentActivity() {
+// FragmentActivity (a ComponentActivity) is needed for the fingerprint prompt.
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -73,7 +75,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         handle(intent)
-        setContent { TempoTheme { App() } }
+        setContent { TempoTheme { if (AppLock.locked) LockScreen { AppLock.unlock(this) } else App() } }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -88,10 +90,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        AppLock.onStart(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        AppLock.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
+        AppLock.onResume(this)
         Reminders.rescheduleAll(this)
         TempoWidget.refresh(this)
+        if (BackupUi.nudgeDue(this)) LaunchSignals.backupNudge = true
     }
 
     companion object {
@@ -182,6 +196,13 @@ fun App(vm: MainViewModel = viewModel()) {
     // ---------- outside requests (widget mic, briefing tap) ----------
     LaunchedEffect(LaunchSignals.voice) {
         if (LaunchSignals.voice) { LaunchSignals.voice = false; delay(300); startVoice() }
+    }
+    LaunchedEffect(LaunchSignals.backupNudge) {
+        if (LaunchSignals.backupNudge) {
+            LaunchSignals.backupNudge = false
+            delay(1500)
+            vm.message = UiMessage("It's been a month since your last backup.", "Back up") { vm.screen = Screen.SETTINGS }
+        }
     }
     LaunchedEffect(LaunchSignals.briefing) {
         if (LaunchSignals.briefing) { LaunchSignals.briefing = false; delay(300); vm.briefing() }

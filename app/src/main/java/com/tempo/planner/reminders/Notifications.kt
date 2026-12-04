@@ -17,6 +17,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.tempo.planner.R
 import com.tempo.planner.core.Entry
+import com.tempo.planner.core.Privacy
+import com.tempo.planner.data.SecurityPrefs
 import com.tempo.planner.ui.MainActivity
 import java.time.Duration
 import java.time.LocalDate
@@ -100,6 +102,7 @@ object Notifications {
             .setColor(0xFF8B5CF6.toInt())
             .setAutoCancel(true)
             .setContentIntent(openApp(ctx, speakBriefing = true))
+            .hideDetailsIfAsked(ctx, BRIEFING_CHANNEL, Privacy.briefingText(timed, tasks), title = "Your day")
             .build()
         post(ctx, 4343, n)
     }
@@ -144,6 +147,7 @@ object Notifications {
             .setContentIntent(openApp(ctx))
             .addAction(0, "Done", action(ctx, Reminders.ACTION_DONE, e.id, date))
             .addAction(0, "Snooze 10 min", action(ctx, Reminders.ACTION_SNOOZE, e.id, date))
+            .hideDetailsIfAsked(ctx, CHANNEL, Privacy.reminderText(e.time, date, LocalDate.now(), startingNow))
             .build()
         post(ctx, notifId(e.id, date), n)
     }
@@ -163,6 +167,23 @@ object Notifications {
             .setContentIntent(openApp(ctx))
             .build()
         post(ctx, 4242, n)
+    }
+
+    /**
+     * "Hide details on lock screen": the locked phone and the cover screen show only [publicText]
+     * (e.g. "Appointment at 15:00"); the full notification appears once the phone is unlocked.
+     */
+    private fun NotificationCompat.Builder.hideDetailsIfAsked(
+        ctx: Context, channel: String, publicText: String, title: String = "Tempo",
+    ): NotificationCompat.Builder {
+        if (!SecurityPrefs(ctx).hideOnLockScreen) return this
+        val public = NotificationCompat.Builder(ctx, channel)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(publicText)
+            .setColor(0xFF4F46E5.toInt())
+            .build()
+        return setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public)
     }
 
     private fun post(ctx: Context, id: Int, n: Notification) {

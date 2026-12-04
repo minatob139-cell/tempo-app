@@ -590,6 +590,7 @@ fun SettingsScreen(
                     }
                 }
             }
+            PrivacyBackupSettings(vm)
             Card("Reminder readiness") {
                 StatusRow("Notifications allowed", status.notifications, "Allow", onFixNotifications)
                 StatusRow("Exact alarm timing", status.exactAlarms, "Allow", onFixExact)
