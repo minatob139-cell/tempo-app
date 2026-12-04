@@ -130,6 +130,13 @@ class LayoutSnapshots(private val c: Cfg) {
         return MainViewModel(app).apply { now = NOW; selectedDate = TODAY }
     }
 
+    /** Sets the Day/Week/Month view without saving it (preferences are read-only in the renderer). */
+    @Suppress("UNCHECKED_CAST")
+    private fun MainViewModel.withView(mode: ViewMode) = apply {
+        (MainViewModel::class.java.getDeclaredField("view\$delegate").apply { isAccessible = true }.get(this)
+            as androidx.compose.runtime.MutableState<ViewMode>).value = mode
+    }
+
     private val noResults = object : ActivityResultRegistryOwner {
         override val activityResultRegistry = object : ActivityResultRegistry() {
             override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) = Unit
@@ -158,10 +165,10 @@ class LayoutSnapshots(private val c: Cfg) {
             shot("cover_today") { CoverToday(vm(), e) }
         } else {
             ViewMode.values().forEach { mode ->
-                val m = vm().apply { changeView(mode) }
+                val m = vm().withView(mode)
                 shot("home_${mode.name.lowercase()}") { HomeFull(m, e, SnackbarHostState(), OrbState.IDLE) {} }
             }
-            shot("home_empty") { HomeFull(vm().apply { changeView(ViewMode.DAY) }, emptyList(), SnackbarHostState(), OrbState.IDLE) {} }
+            shot("home_empty") { HomeFull(vm().withView(ViewMode.DAY), emptyList(), SnackbarHostState(), OrbState.IDLE) {} }
         }
     }
 
@@ -175,8 +182,8 @@ class LayoutSnapshots(private val c: Cfg) {
         if (c.cover) {
             shot("cover_today_all") { CoverToday(vm(), e) }
         } else {
-            shot("home_day_all") { HomeFull(vm().apply { changeView(ViewMode.DAY) }, e, SnackbarHostState(), OrbState.IDLE) {} }
-            shot("home_week_all") { HomeFull(vm().apply { changeView(ViewMode.WEEK) }, e, SnackbarHostState(), OrbState.IDLE) {} }
+            shot("home_day_all") { HomeFull(vm().withView(ViewMode.DAY), e, SnackbarHostState(), OrbState.IDLE) {} }
+            shot("home_week_all") { HomeFull(vm().withView(ViewMode.WEEK), e, SnackbarHostState(), OrbState.IDLE) {} }
         }
     }
 

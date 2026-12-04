@@ -70,5 +70,6 @@ dependencies {
 // The PR check asks for them; the release build skips them.
 tasks.withType<Test>().configureEach {
     maxHeapSize = "3g"
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
     if (!project.hasProperty("layoutShots")) exclude("**/LayoutSnapshots*")
 }
