@@ -155,10 +155,13 @@ fun HomeFull(vm: MainViewModel, entries: List<Entry>, snackbar: SnackbarHostStat
         ) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(greeting(vm.now.hour), style = MaterialTheme.typography.labelLarge, color = Tempo.Cyan)
+                    // Promises sits on the greeting line so the date keeps the full width.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(greeting(vm.now.hour), style = MaterialTheme.typography.labelLarge, color = Tempo.Cyan, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { vm.screen = Screen.PROMISES }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Promises") }
+                    }
                     Text(today.format(LONG_DATE), style = MaterialTheme.typography.headlineMedium, color = Color.White)
                 }
-                TextButton(onClick = { vm.screen = Screen.PROMISES }) { Text("Promises") }
                 IconButton(onClick = { vm.screen = Screen.SETTINGS }) { Icon(Icons.Filled.Settings, "Settings", tint = Tempo.Muted) }
             }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {

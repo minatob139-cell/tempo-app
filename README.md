@@ -56,8 +56,22 @@ Matte black, warm off-white text and one safety-orange signal colour, used only 
 - **Several reminders** per appointment, plus an optional **"Starting now"** notification for every appointment (Settings → Reminders, on by default).
 - Reminders fire on time with sound and vibration, also on the cover screen, with **Done** and **Snooze 10 min**. They survive restarts, updates and time-zone changes.
 
-### Morning briefing
-At the time you choose, a notification with today's plan. Tap **Read aloud** and Vektor reads your day. With **News in the briefing** on, it adds 3 economy and 3 world headlines (see section 6).
+### Morning game plan
+At the time you choose, a notification with today's plan. Tap **Read aloud** (or say "What's my game plan?", "Brief me", «Ενημέρωσέ με») and Vektor speaks a short plan: how many meetings, the big one, your free hours, tasks, and promises due today or tomorrow. With **News in the briefing** on, 3 economy and 3 world headlines follow (see section 6).
+
+### Promises
+Say "I promised Maria the numbers by Thursday", "I owe the client a proposal by Monday" or «Υποσχέθηκα στη Μαρία τα νούμερα μέχρι την Πέμπτη». Vektor saves a promise due that day and reminds you the day before and on the day; with no deadline it asks "By when?". Ask "What did I promise (Maria)?" / «Τι υποσχέθηκα;», or tap **Promises** at the top of the main screen.
+
+### End of the day
+At 19:00 (Settings, on) a "What's still open?" notification lists unfinished tasks, with **Move all to tomorrow** or **Review**. Vektor reads the list and asks whether to move them; you can answer by voice. Any time: "what's still open", "move everything to tomorrow", «τι έμεινε».
+
+### Smart modes
+- **Cover screen "next move":** folded, Vektor shows the next appointment with a live countdown. The widget counts down too (within 24 hours).
+- **Quiet mode** (off): reminders arrive silently while another appointment is on and/or at night (default 22:00–07:00).
+- **Car mode** (off): pick your car from paired Bluetooth devices. When the phone connects, a notification offers to read the day's plan through the car, at most once every 2 hours.
+
+### Birthdays and personal dates
+"Maria's birthday is on 12 March" / «Τα γενέθλια της Μαρίας είναι στις 12 Μαρτίου» repeats every year, with an early reminder 3 days before (Settings; "remind me a week before" changes it). Ask "Whose birthday is coming up?" / «Ποιος έχει γενέθλια;».
 
 ### Backup and privacy (Settings → Backup & privacy)
 - **Back up now:** pick a password (8+ characters) and where to save (Google Drive, Downloads, ...). One encrypted `.tempo` file with every appointment, task and setting.
@@ -84,6 +98,7 @@ The layout is checked on the Flip6's tall main screen (about 393 × 960 dp) and 
 - Everything lives only on the phone, in the app's private storage, separate from other calendars. Uninstalling deletes it, so back up first.
 - Speech is handled by the phone's own speech services.
 - The only thing Vektor ever does online is fetch the morning headlines, and only if that switch is on.
+- Permissions: notifications, microphone, exact alarms, internet (headlines only), and Bluetooth only if you turn on Car mode.
 
 ---
 
@@ -129,13 +144,13 @@ The workflow restores it to `keystore/tempo.jks` during the build only. Without 
 ```
 app/src/main/java/com/tempo/planner/
   core/       Pure Kotlin, unit-tested: Model (entries, repeats, Schedule), VoiceParser (EN/EL),
-              Assistant, ReadBack, Fold,
+              Assistant, ReadBack, GamePlan, Commitments (promises), DayModes (wrap, quiet, countdown, birthdays), Fold,
               Dial, Voices, News/NewsFetcher, BackupCrypto, Privacy
   data/       Repo (JSON storage + settings), EntryJson, BackupFile, SecurityPrefs, NewsStore
   reminders/  Reminders (alarms), Receivers, Notifications
   speech/     Dictation (in-app speech recognition), Speaker (text-to-speech)
   ui/         MainActivity, MainViewModel, Screens (main, cover, assistant), SettingsScreen,
-              EntryForm, Components, DayDial, NewsCard, BackupUi, AppLock, Theme
+              EntryForm, Components, DayDial, NewsCard, PromisesScreen, SmartModesUi, BackupUi, AppLock, Theme
   widget/     TempoWidget (next appointment + mic)
 app/src/test/ Unit tests for core and data, plus LayoutSnapshots (screens at Flip6 sizes)
 ```

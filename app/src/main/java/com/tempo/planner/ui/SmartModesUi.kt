@@ -270,13 +270,14 @@ fun WrapDialog(vm: MainViewModel, entries: List<Entry>) {
                     Text(if (greek) "Όλα έγιναν για σήμερα. 🎉" else "Everything's done for today. 🎉", style = MaterialTheme.typography.bodyLarge)
                 }
                 items.forEach { item ->
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.weight(1f)) {
-                            Text(item.entry.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            if (item.date != today) Text(dayLabel(item.date, today), style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
+                    // Title on its own line, buttons under it: fits the cover screen and large fonts.
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(item.entry.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (item.date != today) Text(dayLabel(item.date, today), style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = { vm.setDone(item.entry, item.date, true) }) { Text(if (greek) "Έγινε" else "Done") }
+                            TextButton(onClick = { vm.moveTo(item.entry, today.plusDays(1)) }) { Text(if (greek) "Αύριο" else "Tomorrow") }
                         }
-                        TextButton(onClick = { vm.setDone(item.entry, item.date, true) }) { Text(if (greek) "Έγινε" else "Done") }
-                        TextButton(onClick = { vm.moveTo(item.entry, today.plusDays(1)) }) { Text(if (greek) "Αύριο" else "Tomorrow") }
                     }
                 }
             }
