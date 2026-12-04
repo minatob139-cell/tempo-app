@@ -1,0 +1,49 @@
+name: Temporary news feed check
+on:
+  push:
+    branches: [claude/project-thread-7auygv]
+jobs:
+  feeds:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe candidate feeds
+        run: |
+          mkdir -p out
+          while read -r u; do
+            u=$(echo "$u" | xargs); [ -z "$u" ] && continue
+            f=out/$(echo "$u" | md5sum | cut -c1-8).xml
+            r=$(curl -sS -m 20 -A "Tempo/0.3 (Android; news headlines)" -o "$f" -w "%{http_code} redirects=%{num_redirects} final=%{url_effective} type=%{content_type} bytes=%{size_download}" "$u" 2>&1)
+            items=$(grep -o '<item[ >]\|<entry[ >]' "$f" 2>/dev/null | wc -l)
+            dt=$(grep -ci '<!DOCTYPE\|<!ENTITY' "$f" 2>/dev/null)
+            echo "RESULT | $u | $r | items=$items | doctype=$dt | $(basename $f)"
+          done <<'LIST'
+          https://feeds.bbci.co.uk/news/business/rss.xml
+          https://feeds.bbci.co.uk/news/world/rss.xml
+          https://www.cnbc.com/id/20910258/device/rss/rss.html
+          https://www.cnbc.com/id/100727362/device/rss/rss.html
+          https://www.cnbc.com/id/10001147/device/rss/rss.html
+          https://www.ft.com/global-economy?format=rss
+          https://www.ft.com/world?format=rss
+          https://www.theguardian.com/business/economics/rss
+          https://www.theguardian.com/uk/business/rss
+          https://www.theguardian.com/world/rss
+          https://www.aljazeera.com/xml/rss/all.xml
+          https://feeds.npr.org/1004/rss.xml
+          https://feeds.npr.org/1006/rss.xml
+          https://rss.dw.com/rdf/rss-en-world
+          https://rss.dw.com/rdf/rss-en-bus
+          https://www.ekathimerini.com/feed/
+          https://www.ekathimerini.com/economy/feed/
+          https://feeds.bloomberg.com/economics/news.rss
+          https://feeds.bloomberg.com/markets/news.rss
+          https://feeds.content.dowjones.io/public/rss/mw_topstories
+          https://www.france24.com/en/rss
+          https://www.euronews.com/rss
+          https://www.economist.com/finance-and-economics/rss.xml
+          https://www.economist.com/international/rss.xml
+          LIST
+          for f in out/*.xml; do echo "== $f"; head -c 1500 "$f" | tr '\n' ' '; echo; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: feeds
+          path: out/
