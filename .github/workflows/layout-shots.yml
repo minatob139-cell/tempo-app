@@ -34,7 +34,7 @@ jobs:
         run: |
           src=$(git rev-parse --short HEAD)
           mkdir -p /tmp/shots
-          find app/build/reports/paparazzi -name '*.png' -exec cp {} /tmp/shots/ \; || true
+          cp -r app/build/reports/paparazzi /tmp/shots/report || true
           cp render-failed.txt /tmp/shots/ 2>/dev/null || true
           find app/build/test-results -name '*.xml' -exec cp {} /tmp/shots/ \; || true
           cd /tmp/shots
