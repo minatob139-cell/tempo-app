@@ -215,7 +215,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         retries = 0
-        if (NewsSpeech.isNewsRequest(text)) { news(heard = text, speak = true); return }
+        if (NewsSpeech.isNewsRequest(text) || NewsSpeech.isMoreNews(text, afterNews = lastWasNews)) { news(heard = text, speak = true); return }
+        lastWasNews = false
         val reply = Assistant.interpret(text, entries.value, LocalDateTime.now(), defaultReminder, taskReminderTime, smart.personalLeadDays)
         when (reply) {
             is Reply.Create -> {
@@ -312,43 +313,68 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         withNews(heard = "", base = speech, answer = answer, speakNews = newsSpeak)
     }
 
-    /** Today's headlines on their own: from the headlines notification, or "what's the news?". */
+    /**
+     * Headlines on their own: from the headlines notification, "what's the news?" or "more news".
+     * Each time gives the next 3 + 3 you haven't heard yet (downloaded fresh), and says when there are none.
+     */
     fun news(heard: String = "", speak: Boolean = newsSpeak) {
+        val greek = greekUi
         if (!newsEnabled) {
-            val t = if (greekUi) "Οι ειδήσεις είναι απενεργοποιημένες. Ενεργοποιήστε τις στις Ρυθμίσεις."
+            val t = if (greek) "Οι ειδήσεις είναι απενεργοποιημένες. Ενεργοποιήστε τις στις Ρυθμίσεις."
             else "News is turned off. You can turn it on in Settings."
             convo = Convo(heard = heard, reply = t)
-            effect = SpeakEffect(t, greekUi, listenAfter = false)
+            effect = SpeakEffect(t, greek, listenAfter = false)
             return
         }
-        withNews(heard = heard, base = "", answer = null, speakNews = speak)
+        val again = lastWasNews
+        val ctx = getApplication<Application>()
+        val waiting = Convo(heard = heard, newsLoading = true)
+        convo = waiting
+        viewModelScope.launch {
+            val page = withContext(Dispatchers.IO) { runCatching { NewsStore.next(ctx) }.getOrNull() }
+            if (convo !== waiting) return@launch // closed meanwhile
+            val reply = when {
+                page == null || page.offline ->
+                    if (greek) "Δεν μπόρεσα να φέρω ειδήσεις τώρα. Ελέγξτε τη σύνδεση και δοκιμάστε ξανά."
+                    else "I couldn't get the headlines right now. Please check your connection and try again."
+                page.nothingNew ->
+                    if (greek) "Δεν υπάρχουν νέοι τίτλοι από την τελευταία φορά. Δοκιμάστε ξανά αργότερα."
+                    else "No new headlines since last time. Try again a bit later."
+                again -> if (greek) "Οι επόμενοι τίτλοι." else "Here are the next headlines."
+                else -> if (greek) "Οι τελευταίοι τίτλοι ειδήσεων." else "Here are the latest headlines."
+            }
+            val news = page?.headlines.orEmpty()
+            convo = Convo(heard = heard, reply = reply, news = news)
+            lastWasNews = news.isNotEmpty() || page?.nothingNew == true
+            val newsTalk = if (speak) NewsSpeech.speech(news, greek).removePrefix("Here are the headlines. ") else ""
+            effect = SpeakEffect(listOf(reply, newsTalk).filter { it.isNotBlank() }.joinToString(" "), greek, listenAfter = false)
+        }
     }
 
+    /** The last thing shown was headlines, so a bare "more" means more news. */
+    private var lastWasNews = false
+
     /**
-     * Shows [base] with the headlines. Uses the ones downloaded this morning when they are recent;
-     * otherwise downloads them first (a few seconds at most). If that fails, the rest still works.
+     * The briefing: [base] (your day) plus this morning's 3 + 3 headlines, downloaded if needed
+     * (a few seconds at most). If that fails, the rest still works.
      */
     private fun withNews(heard: String, base: String, answer: Reply.Answer?, speakNews: Boolean) {
-        val ctx = getApplication<Application>()
-        fun show(news: List<Headline>) {
-            val greek = greekUi
-            val reply = when {
-                base.isNotBlank() -> base
-                news.isNotEmpty() -> if (greek) "Οι σημερινοί τίτλοι ειδήσεων." else "Here are today's headlines."
-                else -> if (greek) "Δεν μπόρεσα να φέρω τις ειδήσεις τώρα. Δοκιμάστε ξανά αργότερα." else "I couldn't get the headlines right now. Please try again later."
-            }
-            convo = Convo(heard = heard, reply = reply, answer = answer, news = news)
-            val newsTalk = if (speakNews) NewsSpeech.speech(news, greek) else ""
-            val talk = if (base.isBlank() && newsTalk.isNotBlank()) newsTalk else listOf(reply, newsTalk).filter { it.isNotBlank() }.joinToString(" ")
-            effect = SpeakEffect(talk, greek, listenAfter = false)
+        val greek = greekUi
+        if (!newsEnabled) {
+            convo = Convo(heard = heard, reply = base, answer = answer)
+            effect = SpeakEffect(base, greek, listenAfter = false)
+            return
         }
-        if (!newsEnabled) { show(emptyList()); return }
-        if (NewsStore.isFresh(ctx)) { show(NewsStore.current(ctx)); return }
+        val ctx = getApplication<Application>()
         val waiting = Convo(heard = heard, reply = base, answer = answer, newsLoading = true)
         convo = waiting
         viewModelScope.launch {
-            val news = withContext(Dispatchers.IO) { runCatching { NewsStore.refresh(ctx) }.getOrDefault(emptyList()) }
-            if (convo === waiting) show(news) // not if the user closed it meanwhile
+            val news = withContext(Dispatchers.IO) { runCatching { NewsStore.briefing(ctx) }.getOrDefault(emptyList()) }
+            if (convo !== waiting) return@launch // closed meanwhile
+            convo = Convo(heard = heard, reply = base, answer = answer, news = news)
+            lastWasNews = news.isNotEmpty()
+            val newsTalk = if (speakNews) NewsSpeech.speech(news, greek) else ""
+            effect = SpeakEffect(listOf(base, newsTalk).filter { it.isNotBlank() }.joinToString(" "), greek, listenAfter = false)
         }
     }
 

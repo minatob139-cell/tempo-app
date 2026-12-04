@@ -22,10 +22,11 @@ object NewsFetcher {
     private const val MAX_REDIRECTS = 3
     const val USER_AGENT = "Tempo/0.3 (personal briefing; headlines only)"
 
-    /** Fetches all feeds in parallel and returns the picked headlines (empty if nothing arrived in time). */
+    /** Fetches all feeds in parallel and returns up to [perTopic] picked headlines per topic (empty if nothing arrived in time). */
     fun fetchHeadlines(
         sources: List<NewsSource> = NewsSources.all,
         deadlineMs: Long = 9_000,
+        perTopic: Int = 3,
         loader: (String) -> ByteArray? = NewsFetcher::download,
     ): List<Headline> {
         val pool = Executors.newFixedThreadPool(minOf(5, sources.size.coerceAtLeast(1)))
@@ -36,7 +37,7 @@ object NewsFetcher {
                 val left = (end - System.currentTimeMillis()).coerceAtLeast(1)
                 runCatching { f.get(left, TimeUnit.MILLISECONDS) }.getOrElse { f.cancel(true); emptyList() }
             }
-            return NewsPicker.pick(all, Instant.now())
+            return NewsPicker.pick(all, Instant.now(), perTopic = perTopic)
         } finally {
             pool.shutdownNow()
         }
