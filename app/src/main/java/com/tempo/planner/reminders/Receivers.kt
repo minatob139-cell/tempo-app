@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.tempo.planner.data.Repo
+import com.tempo.planner.widget.TempoWidget
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -18,8 +19,15 @@ class ReminderReceiver : BroadcastReceiver() {
                 if (intent.getBooleanExtra(Reminders.EXTRA_TEST, false)) {
                     Notifications.showTest(ctx); return
                 }
+                if (intent.getBooleanExtra(Reminders.EXTRA_BRIEFING, false)) {
+                    Notifications.showBriefing(ctx)
+                    Reminders.scheduleBriefing(ctx)
+                    TempoWidget.refresh(ctx)
+                    return
+                }
                 val e = Repo.get(id ?: return) ?: return
                 if (!e.isDoneOn(date)) Notifications.showReminder(ctx, e, date)
+                TempoWidget.refresh(ctx)
                 if (!intent.getBooleanExtra(Reminders.EXTRA_SNOOZED, false)) {
                     // Chain the next occurrence (recurring entries). Never re-fire the same trigger.
                     val trig = intent.getLongExtra(Reminders.EXTRA_TRIGGER, System.currentTimeMillis())
@@ -47,5 +55,6 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Notifications.ensureChannel(ctx)
         Reminders.rescheduleAll(ctx)
+        TempoWidget.refresh(ctx)
     }
 }

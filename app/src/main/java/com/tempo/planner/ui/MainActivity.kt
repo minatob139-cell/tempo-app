@@ -14,6 +14,7 @@ import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -21,13 +22,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -36,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,19 +55,48 @@ import com.tempo.planner.data.Prefs
 import com.tempo.planner.reminders.Notifications
 import com.tempo.planner.reminders.Reminders
 import com.tempo.planner.speech.Dictation
+import com.tempo.planner.speech.Speaker
+import com.tempo.planner.widget.TempoWidget
 import kotlinx.coroutines.delay
+
+/** Requests coming from outside the UI (widget mic, briefing notification). */
+object LaunchSignals {
+    var voice by mutableStateOf(false)
+    var briefing by mutableStateOf(false)
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
+        handle(intent)
         setContent { TempoTheme { App() } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    private fun handle(i: Intent?) {
+        when (i?.action) {
+            ACTION_VOICE -> LaunchSignals.voice = true
+            ACTION_BRIEFING -> LaunchSignals.briefing = true
+        }
     }
 
     override fun onResume() {
         super.onResume()
-        // Self-heal: re-arm all reminders (e.g. after a permission was granted).
         Reminders.rescheduleAll(this)
+        TempoWidget.refresh(this)
+    }
+
+    companion object {
+        const val ACTION_VOICE = "com.tempo.planner.VOICE"
+        const val ACTION_BRIEFING = "com.tempo.planner.BRIEFING"
     }
 }
 
@@ -94,16 +127,22 @@ fun App(vm: MainViewModel = viewModel()) {
     val ctx = LocalContext.current
     val entries by vm.entries.collectAsState()
     val dictation = remember { Dictation(ctx) }
+    val speaker = remember { Speaker(ctx) }
     val snackbar = remember { SnackbarHostState() }
     val compact = isCompact(vm.layoutMode)
     var statusTick by remember { mutableIntStateOf(0) }
     val status = remember(statusTick) { readStatus(ctx) }
 
-    DisposableEffect(Unit) { onDispose { dictation.release() } }
+    DisposableEffect(Unit) { onDispose { dictation.release(); speaker.shutdown() } }
     LaunchedEffect(Unit) { while (true) { vm.tick(); delay(20_000) } }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { statusTick++; vm.tick() }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { speaker.stop() }
+
     LaunchedEffect(vm.message) {
-        vm.message?.let { snackbar.showSnackbar(it); vm.message = null }
+        val m = vm.message ?: return@LaunchedEffect
+        val r = snackbar.showSnackbar(m.text, m.action, withDismissAction = false, duration = if (m.action != null) SnackbarDuration.Long else SnackbarDuration.Short)
+        if (r == SnackbarResult.ActionPerformed) m.onAction?.invoke()
+        vm.message = null
     }
 
     // ---------- permissions ----------
@@ -115,36 +154,66 @@ fun App(vm: MainViewModel = viewModel()) {
             notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
+    val listen: () -> Unit = {
+        speaker.stop()
+        dictation.start(vm.language, vm::onUtterance)
+    }
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         statusTick++
-        if (ok) dictation.start(vm.language, vm::onTranscript)
-        else vm.message = "Microphone permission is needed for voice input. You can still type."
+        if (ok) listen() else vm.message = UiMessage("Microphone permission is needed for voice. You can still type.")
     }
     val systemVoice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(vm::onTranscript)
+        res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(vm::onUtterance)
     }
     val startVoice: () -> Unit = {
-        if (granted(ctx, Manifest.permission.RECORD_AUDIO)) dictation.start(vm.language, vm::onTranscript)
-        else micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        if (granted(ctx, Manifest.permission.RECORD_AUDIO)) listen() else micLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
 
-    // ---------- back navigation ----------
-    // Last registered wins: listening > form > sub-screen.
+    // ---------- speak requests from the assistant ----------
+    LaunchedEffect(vm.effect) {
+        val e = vm.effect ?: return@LaunchedEffect
+        vm.effect = null
+        speaker.speak(e.text, e.greek) { if (e.listenAfter) startVoice() }
+    }
+    LaunchedEffect(dictation.state) {
+        if (dictation.state is Dictation.State.Failed) vm.onListeningFailed()
+    }
+
+    // ---------- outside requests (widget mic, briefing tap) ----------
+    LaunchedEffect(LaunchSignals.voice) {
+        if (LaunchSignals.voice) { LaunchSignals.voice = false; delay(300); startVoice() }
+    }
+    LaunchedEffect(LaunchSignals.briefing) {
+        if (LaunchSignals.briefing) { LaunchSignals.briefing = false; delay(300); vm.briefing() }
+    }
+
+    val ds = dictation.state
+    val orbState = when {
+        ds is Dictation.State.Listening -> OrbState.LISTENING
+        ds is Dictation.State.Processing -> OrbState.THINKING
+        speaker.speaking -> OrbState.SPEAKING
+        else -> OrbState.IDLE
+    }
+    val onOrb: () -> Unit = {
+        when (ds) {
+            is Dictation.State.Listening -> dictation.finish()
+            else -> { dictation.dismissError(); startVoice() }
+        }
+    }
+
+    // ---------- back navigation (last registered wins) ----------
     BackHandler(enabled = vm.screen != Screen.HOME && vm.form == null) { vm.screen = Screen.HOME }
-    BackHandler(enabled = vm.form != null && compact) { vm.dismissForm() }
-    BackHandler(enabled = dictation.state != Dictation.State.Idle) { dictation.cancel() }
+    BackHandler(enabled = vm.form != null && compact) { vm.dismissForm(); speaker.stop(); dictation.cancel() }
+    BackHandler(enabled = vm.convo != null || ds != Dictation.State.Idle) { dictation.cancel(); speaker.stop(); vm.dismissConvo() }
 
     val today = vm.now.toLocalDate()
-    val onParseText: (String) -> Unit = { text -> vm.onTranscript(text) }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(Modifier.fillMaxSize().background(Tempo.Ink)) {
         when (vm.screen) {
             Screen.SETTINGS -> SettingsScreen(
                 vm, compact, status,
                 onFixNotifications = {
-                    ctx.startActivity(
-                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName),
-                    )
+                    ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
                 },
                 onFixExact = {
                     if (Build.VERSION.SDK_INT >= 31) {
@@ -156,60 +225,70 @@ fun App(vm: MainViewModel = viewModel()) {
                         ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")))
                     }.onFailure { ctx.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
                 },
-                onFixMic = {
-                    if (!granted(ctx, Manifest.permission.RECORD_AUDIO)) micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                onFixMic = { if (!granted(ctx, Manifest.permission.RECORD_AUDIO)) micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                onTestVoice = {
+                    val greek = vm.language == "el"
+                    speaker.speak(
+                        if (greek) "Γεια σας. Είμαι το Tempo. Πείτε μου τι έχετε σήμερα." else "Hello. I'm Tempo. Tell me what's on your mind today.",
+                        greek,
+                    )
+                    if (greek && !speaker.isGreekAvailable()) vm.message = UiMessage("No Greek voice installed — see the note above.")
                 },
             )
-            Screen.TODAY_LIST -> if (compact) CoverToday(vm, entries) else HomeFull(vm, entries, snackbar, startVoice)
-            Screen.HOME -> if (compact) HomeCover(vm, entries, startVoice) else HomeFull(vm, entries, snackbar, startVoice)
+            Screen.TODAY_LIST -> if (compact) CoverToday(vm, entries) else HomeFull(vm, entries, snackbar, orbState, onOrb)
+            Screen.HOME -> if (compact) HomeCover(vm, entries, orbState, onOrb) else HomeFull(vm, entries, snackbar, orbState, onOrb)
         }
 
         // ---------- confirm / edit ----------
         val form = vm.form
-        if (form != null && compact) {
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                EntryForm(
-                    state = form, compact = true, today = today,
-                    onUpdate = vm::updateDraft, onAnswer = vm::answer, onParseText = onParseText,
-                    onSave = vm::save, onCancel = vm::dismissForm,
-                    onDelete = if (form.existing != null) vm::delete else null,
-                    modifier = Modifier.safeDrawingPadding(),
-                )
+        val partial = (ds as? Dictation.State.Listening)?.partial.orEmpty()
+        val level = (ds as? Dictation.State.Listening)?.level ?: 0f
+        val formContent: @Composable (Boolean, Modifier) -> Unit = { isCompact, mod ->
+            if (form != null) {
+                Column(mod) {
+                    VoiceBar(orbState, partial, level, onOrb)
+                    EntryForm(
+                        state = form, compact = isCompact, today = today,
+                        onUpdate = vm::updateDraft, onAnswer = vm::answer, onParseText = vm::parseTyped,
+                        onScope = vm::setScope,
+                        onSave = { speaker.stop(); dictation.cancel(); vm.save() },
+                        onCancel = { speaker.stop(); dictation.cancel(); vm.dismissForm() },
+                        onDelete = if (form.existing != null) ({ vm.delete() }) else null,
+                    )
+                }
             }
+        }
+        if (form != null && compact) {
+            Surface(Modifier.fillMaxSize(), color = Tempo.Ink) { formContent(true, Modifier.safeDrawingPadding()) }
         }
         if (form != null && !compact) {
             ModalBottomSheet(
-                onDismissRequest = vm::dismissForm,
+                onDismissRequest = { speaker.stop(); dictation.cancel(); vm.dismissForm() },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ) {
-                EntryForm(
-                    state = form, compact = false, today = today,
-                    onUpdate = vm::updateDraft, onAnswer = vm::answer, onParseText = onParseText,
-                    onSave = vm::save, onCancel = vm::dismissForm,
-                    onDelete = if (form.existing != null) vm::delete else null,
-                )
-            }
+                containerColor = Tempo.Card,
+            ) { formContent(false, Modifier) }
         }
 
-        // ---------- listening ----------
-        if (dictation.state != Dictation.State.Idle) {
-            ListeningOverlay(
-                state = dictation.state, language = vm.language, compact = compact,
-                onFinish = dictation::finish,
-                onCancel = dictation::cancel,
-                onRetry = startVoice,
-                onType = { dictation.cancel(); vm.newManual() },
+        // ---------- assistant overlay (questions, actions, listening) ----------
+        val showOverlay = form == null && (vm.convo != null || ds != Dictation.State.Idle)
+        if (showOverlay) {
+            val act = vm.convo?.act
+            AssistantOverlay(
+                dictation = ds, orbState = orbState, convo = vm.convo, language = vm.language, compact = compact,
+                onOrb = onOrb,
+                onClose = { dictation.cancel(); speaker.stop(); vm.dismissConvo() },
+                onUndo = act?.let { a -> { vm.undo(a); speaker.stop() } },
+                onType = { dictation.cancel(); vm.dismissConvo(); vm.newManual() },
                 onSystemDialog = {
                     dictation.cancel()
                     runCatching { systemVoice.launch(Dictation.systemDialogIntent(vm.language)) }
-                        .onFailure { vm.message = "No system voice input available" }
+                        .onFailure { vm.message = UiMessage("No system voice input available") }
                 },
+                onOpenEntry = { id, date -> vm.entries.value.find { it.id == id }?.let { vm.edit(it, date) } },
             )
         }
 
-        // Snackbar for the compact layout (the full layout has its own in the Scaffold).
-        if (compact || vm.screen != Screen.HOME) {
+        if (compact || vm.screen != Screen.HOME || showOverlay) {
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(8.dp))
         }
     }

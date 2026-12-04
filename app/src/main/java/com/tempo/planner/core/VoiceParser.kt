@@ -15,9 +15,11 @@ data class Draft(
     val title: String = "",
     val date: LocalDate = LocalDate.now(),
     val time: LocalTime? = null,
-    val reminderMinutesBefore: Int? = null,
+    val reminders: List<Int> = emptyList(),
+    val taskReminderTime: LocalTime? = null,
     val recurrence: Recurrence = Recurrence.NONE,
     val weekDays: Set<DayOfWeek> = emptySet(),
+    val monthlyWeek: Int? = null,
     val location: String? = null,
     val notes: String? = null,
     val category: Category = Category.WORK,
@@ -28,9 +30,11 @@ data class Draft(
             title = title.trim(),
             date = date,
             time = time,
-            reminderMinutesBefore = reminderMinutesBefore,
+            reminders = if (time != null) reminders.distinct().sortedDescending() else emptyList(),
+            taskReminderTime = if (time == null) taskReminderTime else null,
             recurrence = recurrence,
             weekDays = if (recurrence == Recurrence.WEEKLY) weekDays else emptySet(),
+            monthlyWeek = if (recurrence == Recurrence.MONTHLY) monthlyWeek else null,
             location = location?.trim()?.takeIf { it.isNotEmpty() },
             notes = notes?.trim()?.takeIf { it.isNotEmpty() },
             category = category,
@@ -38,9 +42,10 @@ data class Draft(
     }
 
     companion object {
-        fun from(e: Entry) = Draft(
-            e.title, e.date, e.time, e.reminderMinutesBefore, e.recurrence, e.weekDays,
-            e.location, e.notes, e.category,
+        fun from(e: Entry, occurrence: LocalDate? = null) = Draft(
+            title = e.title, date = occurrence ?: e.date, time = e.time, reminders = e.reminders,
+            taskReminderTime = e.taskReminderTime, recurrence = e.recurrence, weekDays = e.weekDays,
+            monthlyWeek = e.monthlyWeek, location = e.location, notes = e.notes, category = e.category,
         )
     }
 }
@@ -58,7 +63,10 @@ data class ParseResult(
     val greek: Boolean,
     /** True when no date was spoken (so the date may roll to tomorrow once a time is chosen). */
     val dateImplicit: Boolean,
-)
+) {
+    /** A spoken date and time, nothing ambiguous: safe to save without confirmation. */
+    val isComplete: Boolean get() = clarifications.isEmpty() && draft.time != null && !dateImplicit && draft.title.isNotBlank()
+}
 
 /**
  * Rule-based parser for English and Greek scheduling commands.
@@ -162,6 +170,7 @@ object VoiceParser {
         input: String,
         now: LocalDateTime = LocalDateTime.now(),
         defaultReminder: Int = 15,
+        taskReminderDefault: LocalTime = FLEX_REMINDER_TIME,
     ): ParseResult {
         val text = input.trim()
         val b = Buf(text)
@@ -172,9 +181,12 @@ object VoiceParser {
         var date: LocalDate? = null
         var time: LocalTime? = null
         var dayPart: DayPart? = null
-        var reminder: Int? = null
+        val reminders = mutableListOf<Int>()
         var recurrence = Recurrence.NONE
         var weekDays = emptySet<DayOfWeek>()
+        var monthlyWeek: Int? = null
+        var monthlyAnchor: DayOfWeek? = null
+        var monthlyDay: Int? = null
         var location: String? = null
 
         // ---------- recurrence ----------
@@ -182,6 +194,28 @@ object VoiceParser {
             val weekdaysAll = setOf(
                 DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY,
             )
+            val ordEn = mapOf("first" to 1, "1st" to 1, "second" to 2, "2nd" to 2, "third" to 3, "3rd" to 3, "fourth" to 4, "4th" to 4, "last" to -1)
+            val ordGr = mapOf("πρωτη" to 1, "πρωτο" to 1, "δευτερη" to 2, "δευτερο" to 2, "τριτη" to 3, "τριτο" to 3, "τεταρτη" to 4, "τεταρτο" to 4, "τελευταια" to -1, "τελευταιο" to -1)
+            b.find(rx("${B0}(?:on )?(?:the |every )?(first|1st|second|2nd|third|3rd|fourth|4th|last) $WD_EN(?: of (?:the |each |every )?month| (?:of )?every month| monthly)$B1"))?.let { m ->
+                recurrence = Recurrence.MONTHLY; monthlyWeek = ordEn[m.groupValues[1]]
+                monthlyAnchor = EN_WD[m.groupValues[2]]; b.consume(m); return@run
+            }
+            b.find(rx("${B0}(?:every|each) (first|1st|second|2nd|third|3rd|fourth|4th|last) $WD_EN$B1"))?.let { m ->
+                recurrence = Recurrence.MONTHLY; monthlyWeek = ordEn[m.groupValues[1]]
+                monthlyAnchor = EN_WD[m.groupValues[2]]; b.consume(m); return@run
+            }
+            b.find(rx("${B0}(?:καθε )?(πρωτη|πρωτο|δευτερη|δευτερο|τριτη|τριτο|τεταρτη|τεταρτο|τελευταια|τελευταιο) $WD_GR (?:του |καθε )?μηνα$B1|${B0}καθε (πρωτη|πρωτο|δευτερη|δευτερο|τριτη|τριτο|τεταρτη|τεταρτο|τελευταια|τελευταιο) $WD_GR$B1"))?.let { m ->
+                val ord = m.groupValues[1].ifEmpty { m.groupValues[3] }
+                val wd = m.groupValues[2].ifEmpty { m.groupValues[4] }
+                recurrence = Recurrence.MONTHLY; monthlyWeek = ordGr[ord]
+                monthlyAnchor = GR_WD[wd]; b.consume(m); return@run
+            }
+            b.find(rx("${B0}(?:on the |every )?(\\d{1,2})(?:st|nd|rd|th)? (?:of )?(?:every|each) month$B1|${B0}(?:every|each) month on the (\\d{1,2})(?:st|nd|rd|th)?$B1|${B0}(?:στισ |καθε )?(\\d{1,2}) (?:του |καθε )μηνα$B1"))?.let { m ->
+                val dom = (m.groupValues[1].ifEmpty { m.groupValues[2] }.ifEmpty { m.groupValues[3] }).toInt()
+                recurrence = Recurrence.MONTHLY; monthlyDay = dom; b.consume(m); return@run
+            }
+            b.find(rx("${B0}(?:every month|each month|monthly|καθε μηνα|μηνιαια)$B1"))
+                ?.let { recurrence = Recurrence.MONTHLY; b.consume(it); return@run }
             b.find(rx("${B0}(?:every|each|on) (?:weekday|working day|work day|business day)s?$B1|${B0}καθε εργασιμη(?: μερα)?$B1|${B0}τισ καθημερινεσ$B1"))
                 ?.let { recurrence = Recurrence.WEEKLY; weekDays = weekdaysAll; b.consume(it); return@run }
             b.find(rx("${B0}(?:every|each) ($WD_EN(?:\\s*(?:,|and|&)\\s*$WD_EN)*)"))?.let { m ->
@@ -205,30 +239,39 @@ object VoiceParser {
                 ?.let { recurrence = Recurrence.WEEKLY; b.consume(it); return@run }
         }
 
-        // ---------- reminder offset ----------
+        // ---------- reminder offsets (several allowed: "a day before and 30 minutes before") ----------
         val remindVerb = rx("${B0}(?:remind me|reminder|ping me|alert me|notify me|θυμισε μου|θυμησε μου|υπενθυμισε μου|υπενθυμιση|ειδοποιησε με)$B1")
         val wantsReminder = b.find(remindVerb) != null
         run {
             val before = "(?:before|beforehand|earlier|ahead|in advance|prior)"
-            b.find(rx("${B0}(?:and )?(?:(?:remind me|ping me|alert me|notify me|with a reminder) )?half an hour $before$B1"))
-                ?.let { reminder = 30; b.consume(it); return@run }
-            b.find(rx("${B0}(?:and )?(?:(?:remind me|ping me|alert me|notify me|with a reminder) )?(?:a )?quarter of an hour $before$B1"))
-                ?.let { reminder = 15; b.consume(it); return@run }
-            b.find(rx("${B0}(?:and )?(?:(?:remind me|ping me|alert me|notify me|with a reminder) )?(an|a|$NUMX_EN) (minutes?|mins?|hours?|hrs?|days?) $before$B1"))?.let { m ->
-                val n = if (m.groupValues[1] == "a" || m.groupValues[1] == "an") 1 else num(m.groupValues[1]) ?: 0
-                val u = m.groupValues[2]
-                reminder = n * when { u.startsWith("h") -> 60; u.startsWith("d") -> 1440; else -> 1 }
-                b.consume(m); return@run
-            }
-            b.find(rx("${B0}(?:και )?(?:(?:θυμισε μου|θυμησε μου|υπενθυμισε μου|ειδοποιησε με) )?μιση ωρα (?:πριν|νωριτερα|νωριτερα)$B1"))
-                ?.let { reminder = 30; b.consume(it); return@run }
-            b.find(rx("${B0}(?:και )?(?:(?:θυμισε μου|θυμησε μου|υπενθυμισε μου|ειδοποιησε με) )?(?:ενα )?τεταρτο (?:πριν|νωριτερα)$B1"))
-                ?.let { reminder = 15; b.consume(it); return@run }
-            b.find(rx("${B0}(?:και )?(?:(?:θυμισε μου|θυμησε μου|υπενθυμισε μου|ειδοποιησε με) )?$NUM_GR (λεπτα|λεπτο|ωρεσ|ωρα|μερεσ|μερα|ημερεσ|ημερα) (?:πριν|νωριτερα)$B1"))?.let { m ->
-                val n = num(m.groupValues[1]) ?: 0
-                val u = m.groupValues[2]
-                reminder = n * when { u.startsWith("ωρ") -> 60; u.startsWith("μερ") || u.startsWith("ημερ") -> 1440; else -> 1 }
-                b.consume(m); return@run
+            val lead = "(?:(?:and|also|plus) )?(?:(?:remind me|ping me|alert me|notify me|with a reminder|and) )?"
+            val leadGr = "(?:(?:και|επισησ) )?(?:(?:θυμισε μου|θυμησε μου|υπενθυμισε μου|ειδοποιησε με) )?"
+            val patterns: List<Pair<Regex, (MatchResult) -> Int>> = listOf(
+                rx("${B0}$lead(?:an? )?hour and a half $before$B1") to { _ -> 90 },
+                rx("${B0}$lead(?:a )?half an hour $before$B1") to { _ -> 30 },
+                rx("${B0}$lead(?:a )?quarter of an hour $before$B1") to { _ -> 15 },
+                rx("${B0}$lead(an|a|$NUMX_EN) (minutes?|mins?|hours?|hrs?|days?|weeks?) $before$B1") to { m ->
+                    val n = if (m.groupValues[1] == "a" || m.groupValues[1] == "an") 1 else num(m.groupValues[1]) ?: 0
+                    val u = m.groupValues[2]
+                    n * when { u.startsWith("h") -> 60; u.startsWith("d") -> 1440; u.startsWith("w") -> 10080; else -> 1 }
+                },
+                rx("${B0}$leadGr(?:μια )?μιση ωρα (?:πριν|νωριτερα)$B1") to { _ -> 30 },
+                rx("${B0}$leadGr(?:μιαμιση|μια και μιση) ωρα (?:πριν|νωριτερα)$B1") to { _ -> 90 },
+                rx("${B0}$leadGr(?:ενα )?τεταρτο (?:πριν|νωριτερα)$B1") to { _ -> 15 },
+                rx("${B0}$leadGr$NUM_GR (λεπτα|λεπτο|ωρεσ|ωρα|μερεσ|μερα|ημερεσ|ημερα|εβδομαδα|εβδομαδεσ) (?:πριν|νωριτερα)$B1") to { m ->
+                    val n = num(m.groupValues[1]) ?: 0
+                    val u = m.groupValues[2]
+                    n * when { u.startsWith("ωρ") -> 60; u.startsWith("μερ") || u.startsWith("ημερ") -> 1440; u.startsWith("εβδ") -> 10080; else -> 1 }
+                },
+                rx("${B0}(?:the )?day before$B1|${B0}την προηγουμενη(?: μερα)?$B1") to { _ -> 1440 },
+            )
+            var found = true
+            while (found) {
+                found = false
+                for ((r, f) in patterns) {
+                    val m = b.find(r) ?: continue
+                    reminders += f(m); b.consume(m); found = true; break
+                }
             }
         }
 
@@ -481,20 +524,39 @@ object VoiceParser {
         if (recurrence == Recurrence.WEEKLY && weekDays.isNotEmpty() && d.dayOfWeek !in weekDays) {
             while (d.dayOfWeek !in weekDays) d = d.plusDays(1)
         }
-        if (reminder == null) reminder = when {
-            wantsReminder && time != null -> 0
-            wantsReminder -> 0 // flexible task: reminder at 09:00 that day
-            time != null -> defaultReminder
-            else -> null
+        // monthly anchor: "every first Monday" -> start on the next such day
+        if (recurrence == Recurrence.MONTHLY) {
+            val anchor = monthlyAnchor
+            val wk = monthlyWeek
+            val dom = monthlyDay
+            if (anchor != null && wk != null) {
+                var c = d
+                var guard = 0
+                while (!(c.dayOfWeek == anchor && (if (wk == -1) c.plusDays(7).month != c.month else Entry.weekOfMonth(c) == wk)) && guard < 400) { c = c.plusDays(1); guard++ }
+                d = c
+            } else if (dom != null) {
+                var c = d
+                var guard = 0
+                while (c.dayOfMonth != minOf(dom, c.lengthOfMonth()) && guard < 62) { c = c.plusDays(1); guard++ }
+                d = c
+            }
         }
+        val finalReminders: List<Int> = when {
+            time == null -> emptyList()
+            reminders.isNotEmpty() -> reminders.distinct().sortedDescending()
+            wantsReminder -> listOf(0)
+            defaultReminder >= 0 -> listOf(defaultReminder)
+            else -> emptyList()
+        }
+        val taskReminder: LocalTime? = if (time == null && (wantsReminder || reminders.isNotEmpty())) taskReminderDefault else null
 
         val lowerAll = b.norm
         val category = if (PERSONAL_WORDS.any { lowerAll.contains(it) }) Category.PERSONAL else Category.WORK
 
         return ParseResult(
             draft = Draft(
-                title = title, date = d, time = time, reminderMinutesBefore = reminder,
-                recurrence = recurrence, weekDays = weekDays, location = location, category = category,
+                title = title, date = d, time = time, reminders = finalReminders, taskReminderTime = taskReminder,
+                recurrence = recurrence, weekDays = weekDays, monthlyWeek = monthlyWeek, location = location, category = category,
             ),
             clarifications = clar,
             transcript = text,
@@ -517,19 +579,24 @@ object VoiceParser {
         return d
     }
 
+    /** Lower-case, accent-free, final-sigma-folded copy (same length as the input). */
+    fun normalize(s: String): String = norm(s)
+
     fun fmtTime(t: LocalTime): String = t.format(DateTimeFormatter.ofPattern("HH:mm"))
 
     // ---------- title cleanup ----------
     private val PREFIXES = listOf(
         // English
         "please", "hey", "ok", "okay", "can you", "could you", "would you", "i want to", "i need to", "i have to",
-        "i must", "don't forget to", "dont forget to", "remember to", "remind me to", "remind me that",
+        "i must", "make me", "book me", "set me up", "set me", "schedule me", "get me",
+        "don't forget to", "dont forget to", "remember to", "remind me to", "remind me that",
         "remind me about", "remind me", "set a reminder to", "set a reminder for", "set a reminder", "set up",
         "schedule", "add", "create", "put", "book", "make", "new", "a task to", "a task for", "a task", "task to",
         "task", "a to-do to", "a todo to", "to-do", "todo", "a reminder to", "a reminder for", "a reminder",
-        "reminder to", "reminder", "an appointment", "to", "a", "an", "for", "that",
+        "reminder to", "reminder", "to", "a", "an", "for", "that",
         // Greek (normalised)
-        "παρακαλω", "θυμισε μου να", "θυμισε μου οτι", "θυμισε μου για", "θυμισε μου", "θυμησε μου να",
+        "παρακαλω", "κλεισε μου", "βαλε μου",
+        "κανε μου", "φτιαξε μου", "θυμισε μου να", "θυμισε μου οτι", "θυμισε μου για", "θυμισε μου", "θυμησε μου να",
         "θυμησε μου", "υπενθυμισε μου να", "υπενθυμισε μου", "προγραμματισε", "προσθεσε", "βαλε", "κλεισε",
         "φτιαξε", "καταχωρησε", "σημειωσε", "μια εργασια να", "μια εργασια για", "μια εργασια", "εργασια να",
         "εργασια", "μια υπενθυμιση να", "μια υπενθυμιση για", "μια υπενθυμιση", "υπενθυμιση να",

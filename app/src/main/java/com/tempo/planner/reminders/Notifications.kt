@@ -25,10 +25,12 @@ import java.time.format.DateTimeFormatter
 
 object Notifications {
     const val CHANNEL = "reminders_v1"
+    const val BRIEFING_CHANNEL = "briefing_v1"
+    const val EXTRA_SPEAK_BRIEFING = "speak_briefing"
 
     fun ensureChannel(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CHANNEL) != null) return
+        if (nm.getNotificationChannel(CHANNEL) != null && nm.getNotificationChannel(BRIEFING_CHANNEL) != null) return
         val ch = NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "Appointment and task reminders"
             enableVibration(true)
@@ -44,6 +46,14 @@ object Notifications {
             )
         }
         nm.createNotificationChannel(ch)
+        if (nm.getNotificationChannel(BRIEFING_CHANNEL) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(BRIEFING_CHANNEL, "Daily briefing", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "Morning summary of your day"
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                },
+            )
+        }
     }
 
     fun canPost(ctx: Context): Boolean {
@@ -55,9 +65,43 @@ object Notifications {
 
     private fun notifId(id: String, date: LocalDate) = (id + date).hashCode()
 
-    private fun openApp(ctx: Context): PendingIntent {
+    private fun openApp(ctx: Context, speakBriefing: Boolean = false): PendingIntent {
         val i = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        return PendingIntent.getActivity(ctx, 1, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        if (speakBriefing) i.action = MainActivity.ACTION_BRIEFING
+        return PendingIntent.getActivity(ctx, if (speakBriefing) 2 else 1, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    /** Morning summary: today's appointments and open tasks. Tap = open Tempo and hear it. */
+    fun showBriefing(ctx: Context) {
+        ensureChannel(ctx)
+        val now = LocalDateTime.now()
+        val reply = com.tempo.planner.core.Assistant.interpret("what do i have today", com.tempo.planner.data.Repo.entries.value, now.toLocalDate().atStartOfDay())
+        val lines = (reply as? com.tempo.planner.core.Reply.Answer)?.lines ?: emptyList()
+        val title = when {
+            now.hour < 12 -> "Good morning"
+            now.hour < 18 -> "Good afternoon"
+            else -> "Good evening"
+        } + " — your day"
+        val timed = lines.count { it.time != null }
+        val tasks = lines.size - timed
+        val text = if (lines.isEmpty()) "Nothing scheduled today. Enjoy it."
+        else listOfNotNull(
+            if (timed > 0) "$timed appointment" + (if (timed > 1) "s" else "") else null,
+            if (tasks > 0) "$tasks task" + (if (tasks > 1) "s" else "") else null,
+        ).joinToString(" · ") + " · tap to hear it"
+        val style = NotificationCompat.InboxStyle()
+        lines.take(7).forEach { l -> style.addLine((l.time?.format(DateTimeFormatter.ofPattern("HH:mm"))?.plus("  ") ?: "☐  ") + l.title) }
+        val n = NotificationCompat.Builder(ctx, BRIEFING_CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(style.setSummaryText(text))
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setColor(0xFF8B5CF6.toInt())
+            .setAutoCancel(true)
+            .setContentIntent(openApp(ctx, speakBriefing = true))
+            .build()
+        post(ctx, 4343, n)
     }
 
     private fun action(ctx: Context, action: String, id: String, date: LocalDate): PendingIntent {

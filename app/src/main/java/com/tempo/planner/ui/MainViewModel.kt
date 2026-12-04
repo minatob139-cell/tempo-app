@@ -6,30 +6,62 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import com.tempo.planner.core.Assistant
+import com.tempo.planner.core.Change
 import com.tempo.planner.core.ClarOption
 import com.tempo.planner.core.Draft
 import com.tempo.planner.core.Entry
 import com.tempo.planner.core.ParseResult
-import com.tempo.planner.core.VoiceParser
+import com.tempo.planner.core.ReadBack
+import com.tempo.planner.core.Recurrence
+import com.tempo.planner.core.Reply
 import com.tempo.planner.data.Prefs
 import com.tempo.planner.data.Repo
 import com.tempo.planner.reminders.Reminders
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 enum class Screen { HOME, TODAY_LIST, SETTINGS }
+enum class ViewMode { DAY, WEEK, MONTH }
+enum class Scope { THIS, ALL }
 
 /** The entry being confirmed (after voice / quick add) or edited. */
 data class FormState(
     val draft: Draft,
     val parse: ParseResult? = null,
     val existing: Entry? = null,
+    /** For recurring entries opened from a specific day. */
+    val occurrence: LocalDate? = null,
+    val scope: Scope = Scope.THIS,
     /** clarification index -> chosen option label */
     val answered: Map<Int, String> = emptyMap(),
 ) {
     val pendingQuestions: Int get() = (parse?.clarifications?.size ?: 0) - answered.size
     val canSave: Boolean get() = pendingQuestions <= 0 && draft.title.isNotBlank()
+    val isRecurringEdit: Boolean get() = existing?.isRecurring == true && occurrence != null
+    fun firstOpenQuestion(): Int? = parse?.clarifications?.indices?.firstOrNull { it !in answered }
+}
+
+/** What the assistant overlay shows after you speak. */
+data class Convo(
+    val heard: String = "",
+    val reply: String = "",
+    val answer: Reply.Answer? = null,
+    val act: Reply.Act? = null,
+    val failed: Boolean = false,
+)
+
+data class UiMessage(val text: String, val action: String? = null, val onAction: (() -> Unit)? = null)
+
+/** One-shot request to the activity: speak text, optionally listen afterwards. */
+data class SpeakEffect(val text: String, val greek: Boolean, val listenAfter: Boolean, val id: Long = System.nanoTime())
+
+private sealed interface FollowUp {
+    data class Clarify(val index: Int) : FollowUp
+    data object ConfirmSave : FollowUp
 }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -37,11 +69,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val entries = Repo.entries
 
     var screen by mutableStateOf(Screen.HOME)
+    var view by mutableStateOf(runCatching { ViewMode.valueOf(prefs.view.uppercase()) }.getOrDefault(ViewMode.DAY))
+        private set
     var selectedDate by mutableStateOf(LocalDate.now())
     var now by mutableStateOf(LocalDateTime.now())
     var form by mutableStateOf<FormState?>(null)
         private set
-    var message by mutableStateOf<String?>(null)
+    var convo by mutableStateOf<Convo?>(null)
+    var message by mutableStateOf<UiMessage?>(null)
+    var effect by mutableStateOf<SpeakEffect?>(null)
 
     var language by mutableStateOf(prefs.language)
         private set
@@ -49,10 +85,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var defaultReminder by mutableIntStateOf(prefs.defaultReminder)
         private set
+    var taskReminderTime by mutableStateOf(prefs.taskReminderTime)
+        private set
+    var autoSave by mutableStateOf(prefs.autoSave)
+        private set
+    var readBack by mutableStateOf(prefs.readBack)
+        private set
+    var briefingEnabled by mutableStateOf(prefs.briefingEnabled)
+        private set
+    var briefingTime by mutableStateOf(prefs.briefingTime)
+        private set
 
+    private var followUp: FollowUp? = null
+    private var retries = 0
+
+    // ----- settings -----
     fun changeLanguage(l: String) { language = l; prefs.language = l }
     fun changeLayout(m: String) { layoutMode = m; prefs.layoutMode = m }
     fun changeDefaultReminder(m: Int) { defaultReminder = m; prefs.defaultReminder = m }
+    fun changeTaskReminderTime(t: LocalTime) { taskReminderTime = t; prefs.taskReminderTime = t }
+    fun changeAutoSave(b: Boolean) { autoSave = b; prefs.autoSave = b }
+    fun changeReadBack(b: Boolean) { readBack = b; prefs.readBack = b }
+    fun changeView(v: ViewMode) { view = v; prefs.view = v.name.lowercase() }
+    fun changeBriefing(enabled: Boolean, time: LocalTime = briefingTime) {
+        briefingEnabled = enabled; briefingTime = time
+        prefs.briefingEnabled = enabled; prefs.briefingTime = time
+        Reminders.scheduleBriefing(getApplication())
+    }
 
     fun tick() {
         val n = LocalDateTime.now()
@@ -60,60 +119,226 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         now = n
     }
 
-    // ----- entry flows -----
-    fun onTranscript(text: String) {
-        val r = VoiceParser.parse(text, LocalDateTime.now(), defaultReminder)
-        form = FormState(draft = r.draft, parse = r)
+    private val greekUi: Boolean get() = language == "el"
+
+    private fun say(text: String, greek: Boolean, listenAfter: Boolean = false) {
+        if (!readBack) return
+        effect = SpeakEffect(text, greek, listenAfter)
     }
 
-    fun newManual() {
-        form = FormState(draft = Draft(date = selectedDate))
+    // =====================================================================
+    // Voice conversation
+    // =====================================================================
+    /** Called with every recognised utterance. */
+    fun onUtterance(text: String) {
+        val greek = Assistant.isGreek(text) || greekUi
+        val fu = followUp
+        followUp = null
+        val f = form
+        if (fu != null && f != null) {
+            when (fu) {
+                is FollowUp.Clarify -> {
+                    val c = f.parse?.clarifications?.getOrNull(fu.index)
+                    val opt = c?.let { Assistant.resolve(text, it, LocalDateTime.now()) }
+                    when {
+                        opt != null -> { retries = 0; answer(fu.index, opt); nextStep(greek); return }
+                        Assistant.isNo(text) -> { dismissForm(); say(if (greek) "Εντάξει, ακυρώθηκε." else "Okay, cancelled.", greek); return }
+                        retries < 1 && c != null -> {
+                            retries++
+                            followUp = fu
+                            say((if (greek) "Συγγνώμη, δεν κατάλαβα. " else "Sorry, I didn't catch that. ") + ReadBack.question(c, greek), greek, listenAfter = true)
+                            return
+                        }
+                        else -> { retries = 0; return } // leave the card open for tapping
+                    }
+                }
+                FollowUp.ConfirmSave -> {
+                    when {
+                        Assistant.isYes(text) -> { save(); return }
+                        Assistant.isNo(text) -> { say(if (greek) "Εντάξει. Αλλάξτε ό,τι θέλετε." else "Okay. Change anything you like.", greek); return }
+                        else -> { dismissForm() } // a new command: fall through
+                    }
+                }
+            }
+        }
+        retries = 0
+        val reply = Assistant.interpret(text, entries.value, LocalDateTime.now(), defaultReminder, taskReminderTime)
+        when (reply) {
+            is Reply.Create -> {
+                convo = null
+                form = FormState(draft = reply.parse.draft, parse = reply.parse)
+                nextStep(reply.parse.greek || greekUi)
+            }
+            is Reply.Answer -> {
+                convo = Convo(heard = text, reply = reply.speech, answer = reply)
+                say(reply.speech, greek)
+            }
+            is Reply.Act -> {
+                apply(reply.change)
+                convo = Convo(heard = text, reply = reply.speech, act = reply)
+                message = UiMessage(reply.speech, "Undo") { apply(reply.undo) }
+                say(reply.speech, greek)
+            }
+            is Reply.NotFound -> {
+                convo = Convo(heard = text, reply = reply.speech, failed = true)
+                say(reply.speech, greek)
+            }
+        }
     }
 
-    fun edit(e: Entry) { form = FormState(draft = Draft.from(e), existing = e) }
+    /** After a create or an answered question: ask the next question, auto-save, or ask to save. */
+    private fun nextStep(greek: Boolean) {
+        val f = form ?: return
+        val p = f.parse ?: return
+        val today = LocalDate.now()
+        val q = f.firstOpenQuestion()
+        if (q != null) {
+            followUp = FollowUp.Clarify(q)
+            say(ReadBack.question(p.clarifications[q], greek), greek, listenAfter = true)
+            return
+        }
+        val clear = f.draft.time != null && !p.dateImplicit && f.draft.title.isNotBlank()
+        if (autoSave && clear) {
+            save(spokenGreek = greek)
+            return
+        }
+        if (readBack) {
+            followUp = FollowUp.ConfirmSave
+            say(ReadBack.summary(f.draft, today, greek) + (if (greek) " Να το αποθηκεύσω;" else " Shall I save it?"), greek, listenAfter = true)
+        }
+    }
+
+    fun onListeningFailed() { followUp = null }
+
+    fun undo(a: Reply.Act) {
+        apply(a.undo)
+        convo = null
+        message = UiMessage("Undone")
+    }
+
+    fun dismissConvo() { convo = null }
+
+    fun briefing() {
+        val q = if (greekUi) "τι έχω σήμερα" else "what do i have today"
+        val start = LocalDate.now().atStartOfDay().let { if (LocalDateTime.now().hour < 12) it else LocalDateTime.now() }
+        val reply = Assistant.interpret(q, entries.value, start)
+        if (reply is Reply.Answer) {
+            val hello = if (greekUi) (if (LocalDateTime.now().hour < 12) "Καλημέρα. " else "Γεια σας. ")
+            else (if (LocalDateTime.now().hour < 12) "Good morning. " else "Hello. ")
+            convo = Convo(heard = "", reply = hello + reply.speech, answer = reply)
+            effect = SpeakEffect(hello + reply.speech, greekUi, listenAfter = false) // briefing always speaks when asked
+        }
+    }
+
+    private fun apply(c: Change) {
+        val ctx = getApplication<Application>()
+        c.deletes.forEach { Repo.delete(ctx, it) }
+        c.upserts.forEach { Repo.upsert(ctx, it) }
+    }
+
+    // =====================================================================
+    // Forms
+    // =====================================================================
+    fun newManual() { convo = null; form = FormState(draft = Draft(date = selectedDate, taskReminderTime = null)) }
+
+    /** Typed text in quick add: same understanding as voice, but no speaking. */
+    fun parseTyped(text: String) {
+        val r = Assistant.interpret(text, entries.value, LocalDateTime.now(), defaultReminder, taskReminderTime)
+        if (r is Reply.Create) form = FormState(draft = r.parse.draft, parse = r.parse)
+        else { form = null; onUtterance(text) }
+    }
+
+    fun edit(e: Entry, occurrence: LocalDate? = null) {
+        convo = null
+        val occ = if (e.isRecurring) occurrence else null
+        form = FormState(draft = Draft.from(e, occ), existing = e, occurrence = occ)
+    }
+
+    fun setScope(s: Scope) { form = form?.copy(scope = s) }
 
     fun updateDraft(f: (Draft) -> Draft) { form = form?.let { it.copy(draft = f(it.draft)) } }
 
     fun answer(index: Int, option: ClarOption) {
         val f = form ?: return
         val p = f.parse ?: return
-        form = f.copy(draft = VoiceParser.apply(p, f.draft, option), answered = f.answered + (index to option.label))
+        form = f.copy(draft = com.tempo.planner.core.VoiceParser.apply(p, f.draft, option), answered = f.answered + (index to option.label))
     }
 
-    fun dismissForm() { form = null }
+    fun dismissForm() { form = null; followUp = null }
 
-    fun save() {
+    fun save(spokenGreek: Boolean? = null) {
         val f = form ?: return
         if (!f.canSave) return
-        val e = f.draft.toEntry(f.existing)
-        Repo.upsert(getApplication(), e)
+        followUp = null
+        val ctx = getApplication<Application>()
+        val ex = f.existing
+        val occ = f.occurrence
+        val saved: Entry
+        val undo: Change
+        if (ex != null && f.isRecurringEdit && f.scope == Scope.THIS && occ != null) {
+            // Change only this occurrence: skip it in the series, add a one-off copy.
+            val single = f.draft.copy(recurrence = Recurrence.NONE).toEntry().copy(completedDates = if (ex.isDoneOn(occ)) setOf(f.draft.date) else emptySet())
+            Repo.upsert(ctx, ex.copy(skippedDates = ex.skippedDates + occ))
+            Repo.upsert(ctx, single)
+            saved = single
+            undo = Change(upserts = listOf(ex), deletes = listOf(single.id))
+        } else {
+            val base = if (ex != null && f.isRecurringEdit && occ != null && f.draft.date == occ) f.draft.copy(date = ex.date) else f.draft
+            saved = base.toEntry(ex)
+            Repo.upsert(ctx, saved)
+            undo = if (ex != null) Change(upserts = listOf(ex)) else Change(deletes = listOf(saved.id))
+        }
         form = null
-        selectedDate = e.nextOccurrence(LocalDate.now()) ?: e.date
-        val next = e.nextReminder(LocalDateTime.now())
-        val fmt = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm")
-        message = when {
+        selectedDate = saved.nextOccurrence(LocalDate.now()) ?: saved.date
+        val next = saved.nextReminder(LocalDateTime.now())
+        val fmt = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.ENGLISH)
+        val text = when {
             next != null -> "Saved · reminder ${next.second.format(fmt)}"
-            e.reminderMinutesBefore != null -> "Saved · reminder time has already passed"
+            saved.hasReminder -> "Saved · reminder time has already passed"
             else -> "Saved"
         }
+        message = UiMessage(text, "Undo") { apply(undo) }
+        if (spokenGreek != null) say(ReadBack.saved(Draft.from(saved), LocalDate.now(), spokenGreek), spokenGreek)
     }
 
     fun delete() {
-        val e = form?.existing ?: return
-        Repo.delete(getApplication(), e.id)
+        val f = form ?: return
+        val e = f.existing ?: return
+        val occ = f.occurrence
+        if (e.isRecurring && f.scope == Scope.THIS && occ != null) {
+            Repo.upsert(getApplication(), e.copy(skippedDates = e.skippedDates + occ))
+        } else {
+            Repo.delete(getApplication(), e.id)
+        }
         form = null
-        message = "Deleted"
+        message = UiMessage("Deleted", "Undo") { Repo.upsert(getApplication(), e) }
     }
 
-    fun setDone(e: Entry, date: LocalDate, done: Boolean) = Repo.setDone(getApplication(), e.id, date, done)
+    // ----- list gestures -----
+    fun setDone(e: Entry, date: LocalDate, done: Boolean) {
+        Repo.setDone(getApplication(), e.id, date, done)
+        if (done) message = UiMessage("Completed · ${e.title}", "Undo") { Repo.setDone(getApplication(), e.id, date, false) }
+    }
+
+    fun swipeDelete(e: Entry, date: LocalDate) {
+        if (e.isRecurring) {
+            Repo.upsert(getApplication(), e.copy(skippedDates = e.skippedDates + date))
+            message = UiMessage("Removed this occurrence", "Undo") { Repo.upsert(getApplication(), e) }
+        } else {
+            Repo.delete(getApplication(), e.id)
+            message = UiMessage("Deleted · ${e.title}", "Undo") { Repo.upsert(getApplication(), e) }
+        }
+    }
 
     fun moveTo(e: Entry, date: LocalDate) {
         Repo.upsert(getApplication(), e.copy(date = date))
-        message = "Moved to ${date.format(DateTimeFormatter.ofPattern("EEE d MMM"))}"
+        message = UiMessage("Moved to ${date.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH))}", "Undo") {
+            Repo.upsert(getApplication(), e)
+        }
     }
 
     fun testReminder(seconds: Int) {
         Reminders.scheduleTest(getApplication(), seconds)
-        message = if (seconds < 60) "Test reminder in $seconds s — lock the phone now" else "Test reminder in ${seconds / 60} min — fold & lock the phone"
+        message = UiMessage(if (seconds < 60) "Test reminder in $seconds s — lock the phone now" else "Test reminder in ${seconds / 60} min — fold & lock the phone")
     }
 }

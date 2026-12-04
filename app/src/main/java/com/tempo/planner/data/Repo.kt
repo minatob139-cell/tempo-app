@@ -3,9 +3,11 @@ package com.tempo.planner.data
 import android.content.Context
 import com.tempo.planner.core.Category
 import com.tempo.planner.core.Entry
+import com.tempo.planner.core.FLEX_REMINDER_TIME
 import com.tempo.planner.core.Recurrence
 import com.tempo.planner.reminders.Notifications
 import com.tempo.planner.reminders.Reminders
+import com.tempo.planner.widget.TempoWidget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
@@ -17,7 +19,7 @@ import java.time.LocalTime
 
 /**
  * Local-only storage: one JSON file in the app's private storage.
- * Every change re-schedules (or cancels) the matching Android alarm.
+ * Every change re-schedules (or cancels) the matching Android alarm and refreshes the widget.
  */
 object Repo {
     private var file: File? = null
@@ -38,6 +40,7 @@ object Repo {
         init(ctx)
         update { list -> if (list.any { it.id == e.id }) list.map { if (it.id == e.id) e else it } else list + e }
         Reminders.schedule(ctx, e)
+        TempoWidget.refresh(ctx)
     }
 
     fun delete(ctx: Context, id: String) {
@@ -45,6 +48,7 @@ object Repo {
         Reminders.cancel(ctx, id)
         Notifications.cancelAllFor(ctx, id)
         update { list -> list.filterNot { it.id == id } }
+        TempoWidget.refresh(ctx)
     }
 
     fun setDone(ctx: Context, id: String, date: LocalDate, done: Boolean) {
@@ -81,15 +85,19 @@ object Repo {
     }
 
     private fun toJson(e: Entry) = JSONObject().apply {
+        put("v", 2)
         put("id", e.id)
         put("title", e.title)
         put("date", e.date.toString())
         e.time?.let { put("time", it.toString()) }
         e.location?.let { put("location", it) }
         e.notes?.let { put("notes", it) }
-        e.reminderMinutesBefore?.let { put("reminder", it) }
+        put("reminders", JSONArray(e.reminders))
+        e.taskReminderTime?.let { put("taskReminderTime", it.toString()) }
         put("recurrence", e.recurrence.name)
         put("weekDays", JSONArray(e.weekDays.map { it.name }))
+        e.monthlyWeek?.let { put("monthlyWeek", it) }
+        put("skipped", JSONArray(e.skippedDates.map { it.toString() }))
         put("category", e.category.name)
         put("completed", JSONArray(e.completedDates.map { it.toString() }))
         put("createdAt", e.createdAt)
@@ -97,20 +105,37 @@ object Repo {
 
     private fun fromJson(o: JSONObject): Entry {
         fun str(k: String) = if (o.has(k) && !o.isNull(k)) o.getString(k) else null
+        fun dates(k: String): Set<LocalDate> {
+            val a = o.optJSONArray(k) ?: return emptySet()
+            return (0 until a.length()).map { LocalDate.parse(a.getString(it)) }.toSet()
+        }
+        val time = str("time")?.let { LocalTime.parse(it) }
+        // v1 stored a single "reminder" Int; v2 stores a list (+ task reminder time).
+        val remArr = o.optJSONArray("reminders")
+        val legacy = if (o.has("reminder")) o.getInt("reminder") else null
+        val reminders = when {
+            remArr != null -> (0 until remArr.length()).map { remArr.getInt(it) }
+            legacy != null && time != null -> listOf(legacy)
+            else -> emptyList()
+        }
+        val taskTime = str("taskReminderTime")?.let { LocalTime.parse(it) }
+            ?: if (legacy != null && time == null) FLEX_REMINDER_TIME else null
         val wd = o.optJSONArray("weekDays")
-        val done = o.optJSONArray("completed")
         return Entry(
             id = o.getString("id"),
             title = o.getString("title"),
             date = LocalDate.parse(o.getString("date")),
-            time = str("time")?.let { LocalTime.parse(it) },
+            time = time,
             location = str("location"),
             notes = str("notes"),
-            reminderMinutesBefore = if (o.has("reminder")) o.getInt("reminder") else null,
+            reminders = reminders,
+            taskReminderTime = taskTime,
             recurrence = runCatching { Recurrence.valueOf(o.getString("recurrence")) }.getOrDefault(Recurrence.NONE),
             weekDays = if (wd == null) emptySet() else (0 until wd.length()).map { DayOfWeek.valueOf(wd.getString(it)) }.toSet(),
+            monthlyWeek = if (o.has("monthlyWeek") && !o.isNull("monthlyWeek")) o.getInt("monthlyWeek") else null,
+            skippedDates = dates("skipped"),
             category = runCatching { Category.valueOf(o.getString("category")) }.getOrDefault(Category.WORK),
-            completedDates = if (done == null) emptySet() else (0 until done.length()).map { LocalDate.parse(done.getString(it)) }.toSet(),
+            completedDates = dates("completed"),
             createdAt = o.optLong("createdAt", System.currentTimeMillis()),
         )
     }
@@ -124,14 +149,43 @@ class Prefs(ctx: Context) {
         get() = sp.getString("lang", "en") ?: "en"
         set(v) = sp.edit().putString("lang", v).apply()
 
+    /** Minutes before for new timed entries; -1 = none. */
     var defaultReminder: Int
         get() = sp.getInt("defaultReminder", 15)
         set(v) = sp.edit().putInt("defaultReminder", v).apply()
+
+    /** Default time for task reminders ("HH:mm"). */
+    var taskReminderTime: LocalTime
+        get() = runCatching { LocalTime.parse(sp.getString("taskReminderTime", "09:00")) }.getOrDefault(FLEX_REMINDER_TIME)
+        set(v) = sp.edit().putString("taskReminderTime", v.toString()).apply()
 
     /** "auto", "compact" (cover layout) or "full". */
     var layoutMode: String
         get() = sp.getString("layout", "auto") ?: "auto"
         set(v) = sp.edit().putString("layout", v).apply()
+
+    /** Save clear voice commands (date + time, nothing ambiguous) without confirmation. */
+    var autoSave: Boolean
+        get() = sp.getBoolean("autoSave", true)
+        set(v) = sp.edit().putBoolean("autoSave", v).apply()
+
+    /** Speak back what was understood. */
+    var readBack: Boolean
+        get() = sp.getBoolean("readBack", true)
+        set(v) = sp.edit().putBoolean("readBack", v).apply()
+
+    var briefingEnabled: Boolean
+        get() = sp.getBoolean("briefing", true)
+        set(v) = sp.edit().putBoolean("briefing", v).apply()
+
+    var briefingTime: LocalTime
+        get() = runCatching { LocalTime.parse(sp.getString("briefingTime", "07:30")) }.getOrDefault(LocalTime.of(7, 30))
+        set(v) = sp.edit().putString("briefingTime", v.toString()).apply()
+
+    /** "day", "week" or "month" — last used main-screen view. */
+    var view: String
+        get() = sp.getString("view", "day") ?: "day"
+        set(v) = sp.edit().putString("view", v).apply()
 
     var askedNotifications: Boolean
         get() = sp.getBoolean("askedNotif", false)

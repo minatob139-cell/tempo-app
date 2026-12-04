@@ -1,66 +1,71 @@
 package com.tempo.planner.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.tempo.planner.core.Category
 
-private val Light = lightColorScheme(
-    primary = Color(0xFF4F46E5), onPrimary = Color.White,
-    primaryContainer = Color(0xFFE0E7FF), onPrimaryContainer = Color(0xFF1E1B4B),
-    secondary = Color(0xFF0F766E), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFCCFBF1), onSecondaryContainer = Color(0xFF042F2E),
-    tertiary = Color(0xFFD97706), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFEF3C7), onTertiaryContainer = Color(0xFF451A03),
-    background = Color(0xFFF6F7FB), onBackground = Color(0xFF111322),
-    surface = Color(0xFFF6F7FB), onSurface = Color(0xFF111322),
-    surfaceVariant = Color(0xFFE9ECF4), onSurfaceVariant = Color(0xFF545A6E),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFBFBFE),
-    surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFEFF1F7),
-    surfaceContainerHighest = Color(0xFFE6E9F2),
-    outline = Color(0xFFC5CAD8), outlineVariant = Color(0xFFE1E4EE),
-)
+/** Dark & premium: near-black surfaces, violet/indigo glow, cyan and amber accents. */
+object Tempo {
+    val Indigo = Color(0xFF6366F1)
+    val Violet = Color(0xFFA855F7)
+    val Pink = Color(0xFFEC4899)
+    val Cyan = Color(0xFF22D3EE)
+    val Amber = Color(0xFFFBBF24)
+    val Green = Color(0xFF34D399)
+    val Red = Color(0xFFF87171)
+    val Ink = Color(0xFF050508)
+    val Card = Color(0xFF101018)
+    val CardHigh = Color(0xFF171722)
+    val Line = Color(0xFF262636)
+    val Muted = Color(0xFF9A98AE)
 
-private val Dark = darkColorScheme(
-    primary = Color(0xFFA5B4FC), onPrimary = Color(0xFF1E1B4B),
-    primaryContainer = Color(0xFF3730A3), onPrimaryContainer = Color(0xFFE0E7FF),
-    secondary = Color(0xFF5EEAD4), onSecondary = Color(0xFF042F2E),
-    secondaryContainer = Color(0xFF134E4A), onSecondaryContainer = Color(0xFFCCFBF1),
-    tertiary = Color(0xFFFBBF24), onTertiary = Color(0xFF451A03),
-    tertiaryContainer = Color(0xFF6B3A0A), onTertiaryContainer = Color(0xFFFEF3C7),
-    background = Color(0xFF0A0B12), onBackground = Color(0xFFE8EAF2),
-    surface = Color(0xFF0A0B12), onSurface = Color(0xFFE8EAF2),
-    surfaceVariant = Color(0xFF1C1F2C), onSurfaceVariant = Color(0xFFAEB3C4),
-    surfaceContainerLowest = Color(0xFF07080D), surfaceContainerLow = Color(0xFF11131C),
-    surfaceContainer = Color(0xFF151824), surfaceContainerHigh = Color(0xFF1C1F2C),
-    surfaceContainerHighest = Color(0xFF242838),
-    outline = Color(0xFF3A3F55), outlineVariant = Color(0xFF262A3A),
+    val brand: Brush get() = Brush.linearGradient(listOf(Indigo, Violet, Pink))
+    val brandSoft: Brush get() = Brush.linearGradient(listOf(Color(0xFF1E1A4A), Color(0xFF2A1545), Color(0xFF14101F)))
+    val edge: Brush get() = Brush.linearGradient(listOf(Violet.copy(alpha = 0.55f), Indigo.copy(alpha = 0.15f), Cyan.copy(alpha = 0.35f)))
+}
+
+private val Scheme = darkColorScheme(
+    primary = Color(0xFFB9A6FF), onPrimary = Color(0xFF160B33),
+    primaryContainer = Color(0xFF2E1F5E), onPrimaryContainer = Color(0xFFE9E3FF),
+    secondary = Tempo.Cyan, onSecondary = Color(0xFF032830),
+    secondaryContainer = Color(0xFF0E3A44), onSecondaryContainer = Color(0xFFCFF7FF),
+    tertiary = Tempo.Amber, onTertiary = Color(0xFF3B2600),
+    tertiaryContainer = Color(0xFF4A3410), onTertiaryContainer = Color(0xFFFFEFC7),
+    error = Tempo.Red, onError = Color(0xFF3A0A0A),
+    background = Tempo.Ink, onBackground = Color(0xFFF1F0F7),
+    surface = Tempo.Ink, onSurface = Color(0xFFF1F0F7),
+    surfaceVariant = Color(0xFF1A1A26), onSurfaceVariant = Tempo.Muted,
+    surfaceContainerLowest = Color.Black, surfaceContainerLow = Color(0xFF0C0C13),
+    surfaceContainer = Tempo.Card, surfaceContainerHigh = Tempo.CardHigh,
+    surfaceContainerHighest = Color(0xFF1F1F2C),
+    outline = Color(0xFF34344A), outlineVariant = Tempo.Line,
+    inverseSurface = Color(0xFFEDEBFA), inverseOnSurface = Color(0xFF15131F), inversePrimary = Color(0xFF5B45C9),
 )
 
 private val Type = Typography(
-    headlineMedium = TextStyle(fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp),
-    headlineSmall = TextStyle(fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp),
-    titleLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp),
+    displaySmall = TextStyle(fontWeight = FontWeight.Bold, fontSize = 34.sp, lineHeight = 40.sp, letterSpacing = (-0.8).sp),
+    headlineMedium = TextStyle(fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.6).sp),
+    headlineSmall = TextStyle(fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.3).sp),
+    titleLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp, letterSpacing = (-0.2).sp),
     titleMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp),
     titleSmall = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
-    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 22.sp),
+    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 23.sp),
     bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
     labelLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
-    labelMedium = TextStyle(fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.4.sp),
+    labelMedium = TextStyle(fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.3.sp),
+    labelSmall = TextStyle(fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 1.2.sp),
 )
 
 @Composable
 fun TempoTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, typography = Type, content = content)
+    MaterialTheme(colorScheme = Scheme, typography = Type, content = content)
 }
 
-@Composable
-fun categoryColor(c: Category): Color =
-    if (c == Category.PERSONAL) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+fun categoryColor(c: Category): Color = if (c == Category.PERSONAL) Tempo.Amber else Color(0xFFB9A6FF)

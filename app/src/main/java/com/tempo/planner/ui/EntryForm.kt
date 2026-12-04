@@ -10,18 +10,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +36,7 @@ import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -62,12 +60,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.tempo.planner.core.Category
 import com.tempo.planner.core.ClarOption
 import com.tempo.planner.core.Draft
+import com.tempo.planner.core.Entry
 import com.tempo.planner.core.Recurrence
 import java.time.DayOfWeek
 import java.time.Instant
@@ -75,6 +77,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.util.Locale
 
 private val FULL_DATE = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
@@ -87,6 +90,7 @@ fun EntryForm(
     onUpdate: ((Draft) -> Draft) -> Unit,
     onAnswer: (Int, ClarOption) -> Unit,
     onParseText: (String) -> Unit,
+    onScope: (Scope) -> Unit,
     onSave: () -> Unit,
     onCancel: () -> Unit,
     onDelete: (() -> Unit)?,
@@ -95,8 +99,10 @@ fun EntryForm(
     val d = state.draft
     var showDate by remember { mutableStateOf(false) }
     var showTime by remember { mutableStateOf(false) }
+    var showTaskTime by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(!compact) }
     val hPad = if (compact) 12.dp else 20.dp
+    val haptic = LocalHapticFeedback.current
 
     Column(modifier.fillMaxWidth().imePadding()) {
         Column(
@@ -108,33 +114,39 @@ fun EntryForm(
                 when {
                     state.existing != null -> "Edit"
                     state.parse != null -> "Here's what I understood"
-                    else -> "Quick add"
+                    else -> "New entry"
                 },
                 style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.padding(top = if (compact) 8.dp else 0.dp),
             )
             state.parse?.let {
-                Text(
-                    "“${it.transcript}”", style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text("“${it.transcript}”", style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic, color = Tempo.Muted)
             }
 
             // ----- clarifications -----
             state.parse?.clarifications?.forEachIndexed { i, c ->
-                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.tertiaryContainer) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Text(c.question, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF221A3D)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Text(c.question, style = MaterialTheme.typography.titleSmall, color = Color.White)
+                        Text(if (state.answered[i] == null) "Tap, or just say it" else "✓ " + state.answered[i], style = MaterialTheme.typography.labelMedium, color = Tempo.Cyan)
                         Spacer(Modifier.height(6.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             c.options.forEach { o ->
-                                FilterChip(
-                                    selected = state.answered[i] == o.label,
-                                    onClick = { onAnswer(i, o) },
-                                    label = { Text(o.label, modifier = Modifier.padding(vertical = if (compact) 8.dp else 4.dp)) },
-                                )
+                                PillChip(o.label, state.answered[i] == o.label, compact) { onAnswer(i, o) }
                             }
                         }
+                    }
+                }
+            }
+
+            // ----- recurring scope -----
+            if (state.isRecurringEdit) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SegmentedButton(selected = state.scope == Scope.THIS, onClick = { onScope(Scope.THIS) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) {
+                        Text("Only this one")
+                    }
+                    SegmentedButton(selected = state.scope == Scope.ALL, onClick = { onScope(Scope.ALL) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) {
+                        Text("All in series")
                     }
                 }
             }
@@ -149,26 +161,19 @@ fun EntryForm(
                 modifier = Modifier.fillMaxWidth(),
             )
             if (state.parse == null && state.existing == null && d.title.isNotBlank()) {
-                TextButton(onClick = { onParseText(d.title) }) {
-                    Text("Read date & time from this text")
-                }
+                TextButton(onClick = { onParseText(d.title) }) { Text("✨ Understand this sentence (date, time, repeat…)") }
             }
 
             // ----- timed vs task -----
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 SegmentedButton(
                     selected = d.time != null,
-                    onClick = {
-                        onUpdate {
-                            if (it.time != null) it
-                            else it.copy(time = nextHalfHour(), reminderMinutesBefore = if (it.reminderMinutesBefore == null) 15 else it.reminderMinutesBefore)
-                        }
-                    },
+                    onClick = { onUpdate { if (it.time != null) it else it.copy(time = nextHalfHour(), reminders = if (it.reminders.isEmpty()) listOf(15) else it.reminders) } },
                     shape = SegmentedButtonDefaults.itemShape(0, 2),
                 ) { Text("At a time") }
                 SegmentedButton(
                     selected = d.time == null,
-                    onClick = { onUpdate { it.copy(time = null, reminderMinutesBefore = null) } },
+                    onClick = { onUpdate { it.copy(time = null) } },
                     shape = SegmentedButtonDefaults.itemShape(1, 2),
                 ) { Text("Anytime task") }
             }
@@ -179,14 +184,12 @@ fun EntryForm(
                     Icon(Icons.Filled.KeyboardArrowLeft, "Previous day")
                 }
                 Surface(
-                    onClick = { showDate = true },
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    onClick = { showDate = true }, shape = RoundedCornerShape(16.dp), color = Tempo.CardHigh,
                     modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                 ) {
                     Column(Modifier.padding(vertical = 10.dp, horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(dayLabel(d.date, today), style = MaterialTheme.typography.titleMedium)
-                        Text(d.date.format(FULL_DATE), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(d.date.format(FULL_DATE), style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
                     }
                 }
                 FilledTonalIconButton(onClick = { onUpdate { it.copy(date = it.date.plusDays(1)) } }, modifier = Modifier.size(48.dp)) {
@@ -198,43 +201,70 @@ fun EntryForm(
             if (d.time != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FilledTonalButton(onClick = { onUpdate { it.copy(time = it.time?.minusMinutes(15)) } }, modifier = Modifier.height(48.dp)) { Text("−15") }
-                    Surface(
-                        onClick = { showTime = true },
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                    Box(
+                        Modifier.weight(1f).padding(horizontal = 8.dp).clip(RoundedCornerShape(16.dp)).background(Tempo.brandSoft)
+                            .clickable { showTime = true }.padding(vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            d.time.format(HHMM), style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(vertical = 6.dp).fillMaxWidth(),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        )
+                        Text(d.time.format(HHMM), style = MaterialTheme.typography.headlineMedium, color = Color.White, textAlign = TextAlign.Center)
                     }
                     FilledTonalButton(onClick = { onUpdate { it.copy(time = it.time?.plusMinutes(15)) } }, modifier = Modifier.height(48.dp)) { Text("+15") }
                 }
             }
 
-            // ----- reminder -----
-            Label("Reminder")
-            val reminderOptions: List<Pair<Int?, String>> =
-                if (d.time != null) listOf(null to "Off", 0 to "At start", 5 to "5 min", 10 to "10 min", 15 to "15 min", 30 to "30 min", 60 to "1 h", 1440 to "1 day")
-                else listOf(null to "Off", 0 to "09:00 that day")
-            ChipRow(reminderOptions, d.reminderMinutesBefore, compact) { v -> onUpdate { it.copy(reminderMinutesBefore = v) } }
+            // ----- reminders -----
+            Label(if (d.time != null) "Remind me (pick any)" else "Remind me")
+            if (d.time != null) {
+                val options = listOf(0, 5, 10, 15, 30, 60, 120, 1440)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    PillChip("Off", d.reminders.isEmpty(), compact) { onUpdate { it.copy(reminders = emptyList()) } }
+                    options.forEach { m ->
+                        val on = m in d.reminders
+                        PillChip(offsetLabel(m), on, compact) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onUpdate { it.copy(reminders = if (on) it.reminders - m else (it.reminders + m)) }
+                        }
+                    }
+                }
+            } else {
+                val t = d.taskReminderTime
+                val presets = listOf(LocalTime.of(8, 0), LocalTime.of(9, 0), LocalTime.of(12, 0), LocalTime.of(17, 0), LocalTime.of(20, 0))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    PillChip("Off", t == null, compact) { onUpdate { it.copy(taskReminderTime = null) } }
+                    presets.forEach { p -> PillChip(p.format(HHMM), t == p, compact) { onUpdate { it.copy(taskReminderTime = p) } } }
+                    PillChip(if (t != null && t !in presets) t.format(HHMM) else "Other…", t != null && t !in presets, compact) { showTaskTime = true }
+                }
+            }
 
             if (compact) {
                 TextButton(onClick = { more = !more }) { Text(if (more) "Fewer details" else "More: repeat, place, notes") }
             }
             if (more) {
                 Label("Repeat")
-                ChipRow(
-                    listOf(Recurrence.NONE to "Once", Recurrence.DAILY to "Daily", Recurrence.WEEKLY to "Weekly"),
-                    d.recurrence, compact,
-                ) { r -> onUpdate { it.copy(recurrence = r, weekDays = if (r == Recurrence.WEEKLY && it.weekDays.isEmpty()) setOf(it.date.dayOfWeek) else it.weekDays) } }
-                if (d.recurrence == Recurrence.WEEKLY) WeekdayPicker(d.weekDays) { s -> onUpdate { it.copy(weekDays = s) } }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(Recurrence.NONE to "Once", Recurrence.DAILY to "Daily", Recurrence.WEEKLY to "Weekly", Recurrence.MONTHLY to "Monthly").forEach { (r, l) ->
+                        PillChip(l, d.recurrence == r, compact) {
+                            onUpdate { it.copy(recurrence = r, weekDays = if (r == Recurrence.WEEKLY && it.weekDays.isEmpty()) setOf(it.date.dayOfWeek) else it.weekDays) }
+                        }
+                    }
+                }
+                if (d.recurrence == Recurrence.WEEKLY) WeekdayPicker(d.weekDays.ifEmpty { setOf(d.date.dayOfWeek) }) { s -> onUpdate { it.copy(weekDays = s) } }
+                if (d.recurrence == Recurrence.MONTHLY) {
+                    val wk = Entry.weekOfMonth(d.date)
+                    val isLast = d.date.plusDays(7).month != d.date.month
+                    val dow = d.date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        PillChip("On day ${d.date.dayOfMonth}", d.monthlyWeek == null, compact) { onUpdate { it.copy(monthlyWeek = null) } }
+                        if (wk <= 4) PillChip("${ordinal(wk)} $dow", d.monthlyWeek == wk, compact) { onUpdate { it.copy(monthlyWeek = wk) } }
+                        if (isLast) PillChip("Last $dow", d.monthlyWeek == -1, compact) { onUpdate { it.copy(monthlyWeek = -1) } }
+                    }
+                }
 
                 Label("Type")
-                ChipRow(listOf(Category.WORK to "Work", Category.PERSONAL to "Personal"), d.category, compact) { c -> onUpdate { it.copy(category = c) } }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillChip("Work", d.category == Category.WORK, compact) { onUpdate { it.copy(category = Category.WORK) } }
+                    PillChip("Personal", d.category == Category.PERSONAL, compact) { onUpdate { it.copy(category = Category.PERSONAL) } }
+                }
 
                 OutlinedTextField(
                     value = d.location.orEmpty(), onValueChange = { v -> onUpdate { it.copy(location = v) } },
@@ -247,7 +277,7 @@ fun EntryForm(
                 )
                 if (onDelete != null) {
                     TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                        Text("Delete entry")
+                        Text(if (state.isRecurringEdit && state.scope == Scope.THIS) "Delete this occurrence" else "Delete")
                     }
                 }
             }
@@ -257,16 +287,15 @@ fun EntryForm(
         // ----- actions -----
         Column(Modifier.padding(horizontal = hPad, vertical = if (compact) 8.dp else 12.dp).navigationBarsPadding()) {
             if (state.pendingQuestions > 0) {
-                Text(
-                    "Choose an option above to continue", style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(bottom = 6.dp),
-                )
+                Text("Answer the question above to continue", style = MaterialTheme.typography.labelMedium, color = Tempo.Amber, modifier = Modifier.padding(bottom = 6.dp))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f).height(if (compact) 56.dp else 52.dp)) { Text("Cancel") }
-                Button(onClick = onSave, enabled = state.canSave, modifier = Modifier.weight(1f).height(if (compact) 56.dp else 52.dp)) {
-                    Text(if (state.existing != null) "Save changes" else "Save")
-                }
+                Button(
+                    onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onSave() },
+                    enabled = state.canSave,
+                    modifier = Modifier.weight(1f).height(if (compact) 56.dp else 52.dp),
+                ) { Text(if (state.existing != null) "Save changes" else "Save") }
             }
         }
     }
@@ -291,42 +320,48 @@ fun EntryForm(
         ) { DatePicker(state = st, showModeToggle = true) }
     }
 
-    if (showTime) {
-        val t = d.time ?: LocalTime.of(9, 0)
+    if (showTime || showTaskTime) {
+        val t = (if (showTime) d.time else d.taskReminderTime) ?: LocalTime.of(9, 0)
         val st = rememberTimePickerState(initialHour = t.hour, initialMinute = t.minute, is24Hour = true)
         AlertDialog(
-            onDismissRequest = { showTime = false },
+            onDismissRequest = { showTime = false; showTaskTime = false },
             confirmButton = {
-                TextButton(onClick = { onUpdate { it.copy(time = LocalTime.of(st.hour, st.minute)) }; showTime = false }) { Text("OK") }
+                TextButton(onClick = {
+                    val picked = LocalTime.of(st.hour, st.minute)
+                    if (showTime) onUpdate { it.copy(time = picked) } else onUpdate { it.copy(taskReminderTime = picked) }
+                    showTime = false; showTaskTime = false
+                }) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { showTime = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showTime = false; showTaskTime = false }) { Text("Cancel") } },
             text = { if (compact) TimeInput(state = st) else TimePicker(state = st) },
         )
     }
 }
 
 private fun nextHalfHour(): LocalTime {
-    val n = LocalTime.now()
-    val base = n.withSecond(0).withNano(0)
+    val base = LocalTime.now().withSecond(0).withNano(0)
     return if (base.minute < 30) base.withMinute(30) else base.withMinute(0).plusHours(1)
 }
 
 @Composable
 private fun Label(text: String) {
-    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text.uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted)
 }
 
 @Composable
-private fun <T> ChipRow(options: List<Pair<T, String>>, selected: T, compact: Boolean, onSelect: (T) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { (v, label) ->
-            FilterChip(
-                selected = v == selected,
-                onClick = { onSelect(v) },
-                label = { Text(label, modifier = Modifier.padding(vertical = if (compact) 8.dp else 2.dp)) },
-            )
-        }
-    }
+fun PillChip(label: String, selected: Boolean, compact: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label, modifier = Modifier.padding(vertical = if (compact) 8.dp else 3.dp)) },
+        shape = RoundedCornerShape(50),
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = Tempo.Card,
+            labelColor = Color(0xFFD9D6E8),
+            selectedContainerColor = Color(0xFF3B2A7A),
+            selectedLabelColor = Color.White,
+        ),
+    )
 }
 
 @Composable
@@ -336,18 +371,14 @@ private fun WeekdayPicker(selected: Set<DayOfWeek>, onChange: (Set<DayOfWeek>) -
             val on = dow in selected
             Box(
                 Modifier.size(38.dp).clip(CircleShape)
-                    .background(if (on) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .background(if (on) Tempo.brand else androidx.compose.ui.graphics.Brush.linearGradient(listOf(Tempo.CardHigh, Tempo.CardHigh)))
                     .clickable {
                         val next = if (on) selected - dow else selected + dow
                         if (next.isNotEmpty()) onChange(next)
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    dow.getDisplayName(java.time.format.TextStyle.NARROW, Locale.ENGLISH),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (on) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(dow.getDisplayName(TextStyle.NARROW, Locale.ENGLISH), style = MaterialTheme.typography.labelLarge, color = if (on) Color.White else Tempo.Muted)
             }
         }
     }

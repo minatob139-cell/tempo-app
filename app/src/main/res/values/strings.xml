@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Tempo</string>
+    <string name="widget_desc">Next appointment and a mic to talk to Tempo</string>
 </resources>

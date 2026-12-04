@@ -6,10 +6,10 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.util.UUID
 
-enum class Recurrence { NONE, DAILY, WEEKLY }
+enum class Recurrence { NONE, DAILY, WEEKLY, MONTHLY }
 enum class Category { WORK, PERSONAL }
 
-/** Time of day used for reminders on flexible (untimed) tasks. */
+/** Default time of day for task reminders when the user just says "remind me". */
 val FLEX_REMINDER_TIME: LocalTime = LocalTime.of(9, 0)
 
 /**
@@ -23,59 +23,90 @@ data class Entry(
     val time: LocalTime? = null,
     val location: String? = null,
     val notes: String? = null,
-    /** null = no reminder. For timed entries: minutes before start. For tasks: any value = remind at 09:00. */
-    val reminderMinutesBefore: Int? = null,
+    /** Timed entries: minutes before start (several allowed). Ignored for tasks. */
+    val reminders: List<Int> = emptyList(),
+    /** Tasks: time of day to remind on each occurrence date. Ignored for timed entries. */
+    val taskReminderTime: LocalTime? = null,
     val recurrence: Recurrence = Recurrence.NONE,
     /** For WEEKLY; empty means "same weekday as [date]". */
     val weekDays: Set<DayOfWeek> = emptySet(),
+    /** For MONTHLY: null = same day of month as [date]; 1..4 = nth weekday; -1 = last weekday of month. */
+    val monthlyWeek: Int? = null,
+    /** Occurrences removed from a series ("delete/edit this one only"). */
+    val skippedDates: Set<LocalDate> = emptySet(),
     val category: Category = Category.WORK,
     /** Occurrence dates that were marked complete. */
     val completedDates: Set<LocalDate> = emptySet(),
     val createdAt: Long = System.currentTimeMillis(),
 ) {
     val isTimed: Boolean get() = time != null
+    val isRecurring: Boolean get() = recurrence != Recurrence.NONE
+    val hasReminder: Boolean get() = if (time != null) reminders.isNotEmpty() else taskReminderTime != null
 
     val effectiveWeekDays: Set<DayOfWeek>
         get() = if (weekDays.isEmpty()) setOf(date.dayOfWeek) else weekDays
 
-    fun occursOn(d: LocalDate): Boolean = when (recurrence) {
-        Recurrence.NONE -> d == date
-        Recurrence.DAILY -> !d.isBefore(date)
-        Recurrence.WEEKLY -> !d.isBefore(date) && d.dayOfWeek in effectiveWeekDays
+    fun occursOn(d: LocalDate): Boolean {
+        if (d in skippedDates) return false
+        return when (recurrence) {
+            Recurrence.NONE -> d == date
+            Recurrence.DAILY -> !d.isBefore(date)
+            Recurrence.WEEKLY -> !d.isBefore(date) && d.dayOfWeek in effectiveWeekDays
+            Recurrence.MONTHLY -> !d.isBefore(date) && matchesMonthly(d)
+        }
+    }
+
+    private fun matchesMonthly(d: LocalDate): Boolean {
+        val w = monthlyWeek
+        return when {
+            w == null -> d.dayOfMonth == minOf(date.dayOfMonth, d.lengthOfMonth())
+            d.dayOfWeek != date.dayOfWeek -> false
+            w == -1 -> d.plusDays(7).month != d.month
+            else -> weekOfMonth(d) == w
+        }
     }
 
     fun isDoneOn(d: LocalDate): Boolean = d in completedDates
 
-    fun reminderTimeOn(d: LocalDate): LocalDateTime? {
-        val off = reminderMinutesBefore ?: return null
-        return if (time != null) LocalDateTime.of(d, time).minusMinutes(off.toLong())
-        else LocalDateTime.of(d, FLEX_REMINDER_TIME)
-    }
+    /** All reminder trigger times for the occurrence on [d]. */
+    fun triggersOn(d: LocalDate): List<LocalDateTime> =
+        if (time != null) reminders.map { LocalDateTime.of(d, time).minusMinutes(it.toLong()) }
+        else listOfNotNull(taskReminderTime?.let { LocalDateTime.of(d, it) })
 
-    /** Next reminder strictly after [after]: (occurrence date, trigger time). */
+    /** Earliest reminder strictly after [after]: (occurrence date, trigger time). */
     fun nextReminder(after: LocalDateTime): Pair<LocalDate, LocalDateTime>? {
-        if (reminderMinutesBefore == null) return null
-        var d = if (date.isAfter(after.toLocalDate())) date else after.toLocalDate()
+        if (!hasReminder) return null
+        val maxLeadDays = if (time != null) (reminders.maxOrNull() ?: 0) / 1440L + 1 else 0L
+        var d = after.toLocalDate()
+        if (date.isAfter(d)) d = date
+        var best: Pair<LocalDate, LocalDateTime>? = null
         repeat(800) {
-            if (recurrence == Recurrence.NONE && d.isAfter(date)) return null
+            if (recurrence == Recurrence.NONE && d.isAfter(date)) return best
+            val b = best
+            if (b != null && d.minusDays(maxLeadDays).atStartOfDay().isAfter(b.second)) return b
             if (occursOn(d) && !isDoneOn(d)) {
-                val t = reminderTimeOn(d)!!
-                if (t.isAfter(after)) return d to t
+                triggersOn(d).filter { it.isAfter(after) }.minOrNull()?.let { t ->
+                    if (b == null || t.isBefore(b.second)) best = d to t
+                }
             }
             d = d.plusDays(1)
         }
-        return null
+        return best
     }
 
     /** First occurrence on or after [from], or null. */
     fun nextOccurrence(from: LocalDate): LocalDate? {
         var d = if (date.isAfter(from)) date else from
-        repeat(400) {
+        repeat(800) {
             if (recurrence == Recurrence.NONE && d.isAfter(date)) return null
             if (occursOn(d)) return d
             d = d.plusDays(1)
         }
         return null
+    }
+
+    companion object {
+        fun weekOfMonth(d: LocalDate) = (d.dayOfMonth - 1) / 7 + 1
     }
 }
 
@@ -84,7 +115,9 @@ data class Agenda(
     val tasks: List<Entry>,
     /** Non-recurring tasks from earlier days that were never completed (only on today). */
     val carriedOver: List<Entry>,
-)
+) {
+    val isEmpty: Boolean get() = timed.isEmpty() && tasks.isEmpty() && carriedOver.isEmpty()
+}
 
 object Schedule {
     fun agenda(entries: List<Entry>, day: LocalDate, today: LocalDate): Agenda {
@@ -98,7 +131,7 @@ object Schedule {
         return Agenda(timed, tasks, carried)
     }
 
-    /** Next timed occurrence that has not ended yet (start >= now - 5 min), within 30 days. */
+    /** Next timed occurrence that has not ended yet (start >= now - 5 min), within 31 days. */
     fun nextAppointment(entries: List<Entry>, now: LocalDateTime): Pair<Entry, LocalDateTime>? {
         val timed = entries.filter { it.isTimed }
         var d = now.toLocalDate()
@@ -114,4 +147,8 @@ object Schedule {
     }
 
     fun hasEntries(entries: List<Entry>, day: LocalDate) = entries.any { it.occursOn(day) }
+
+    /** Up to [max] categories of the entries on [day] (for calendar dots). */
+    fun dots(entries: List<Entry>, day: LocalDate, max: Int = 3): List<Category> =
+        entries.filter { it.occursOn(day) }.sortedBy { it.time ?: java.time.LocalTime.MAX }.take(max).map { it.category }
 }

@@ -2,17 +2,28 @@
 
 package com.tempo.planner.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,22 +39,33 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -59,9 +81,12 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.util.Locale
 
-// ---------------- formatting ----------------
+// =====================================================================
+// Formatting
+// =====================================================================
 val HHMM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 private val DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
 
@@ -75,7 +100,7 @@ fun dayLabel(d: LocalDate, today: LocalDate): String = when (d) {
 fun relative(now: LocalDateTime, at: LocalDateTime): String {
     val m = Duration.between(now, at).toMinutes()
     return when {
-        m < -1 -> "started"
+        m < -1 -> "now"
         m <= 1 -> "now"
         m < 60 -> "in $m min"
         m < 12 * 60 -> "in ${m / 60} h" + if (m % 60 != 0L) " ${m % 60} min" else ""
@@ -84,121 +109,191 @@ fun relative(now: LocalDateTime, at: LocalDateTime): String {
     }
 }
 
-fun reminderLabel(min: Int?, timed: Boolean): String = when {
-    min == null -> "No reminder"
-    !timed -> "Reminder 09:00"
+fun offsetLabel(min: Int): String = when {
     min == 0 -> "At start"
-    min % 1440 == 0 -> "${min / 1440} day before"
-    min % 60 == 0 -> "${min / 60} h before"
-    else -> "$min min before"
+    min % 10080 == 0 -> "${min / 10080} wk"
+    min % 1440 == 0 -> "${min / 1440} day"
+    min % 60 == 0 -> "${min / 60} h"
+    else -> "$min min"
 }
+
+fun reminderSummary(e: Entry): String? = when {
+    e.time != null && e.reminders.isNotEmpty() -> e.reminders.sortedDescending().joinToString(" · ") { offsetLabel(it) }
+    e.time == null && e.taskReminderTime != null -> e.taskReminderTime.format(HHMM)
+    else -> null
+}
+
+fun ordinal(n: Int) = when (n) { 1 -> "1st"; 2 -> "2nd"; 3 -> "3rd"; -1 -> "last"; else -> "${n}th" }
 
 fun recurrenceLabel(e: Entry): String? = when (e.recurrence) {
     Recurrence.NONE -> null
     Recurrence.DAILY -> "Daily"
-    Recurrence.WEEKLY -> "Weekly · " + e.effectiveWeekDays.sorted().joinToString(" ") {
-        it.getDisplayName(java.time.format.TextStyle.SHORT, Locale.ENGLISH)
-    }
+    Recurrence.WEEKLY -> "Weekly · " + e.effectiveWeekDays.sorted().joinToString(" ") { it.getDisplayName(TextStyle.SHORT, Locale.ENGLISH) }
+    Recurrence.MONTHLY -> "Monthly · " + (e.monthlyWeek?.let { ordinal(it) + " " + e.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH) }
+        ?: "day ${e.date.dayOfMonth}")
 }
 
-// ---------------- mic ----------------
+// =====================================================================
+// Assistant orb (replaces the plain mic)
+// =====================================================================
+enum class OrbState { IDLE, LISTENING, THINKING, SPEAKING }
+
 @Composable
-fun MicButton(size: Dp, listening: Boolean, level: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "pulse")
-    val pulse by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Restart), label = "p")
-    val lvl by animateFloatAsState(level, label = "lvl")
-    val primary = MaterialTheme.colorScheme.primary
-    Box(modifier.size(size * 1.45f), contentAlignment = Alignment.Center) {
-        if (listening) {
-            Box(Modifier.size(size * (1f + 0.45f * pulse)).alpha(1f - pulse).background(primary.copy(alpha = 0.35f), CircleShape))
-            Box(Modifier.size(size * (1f + 0.35f * lvl)).background(primary.copy(alpha = 0.25f), CircleShape))
-        }
-        Surface(
-            onClick = onClick,
-            shape = CircleShape,
-            color = Color.Transparent,
-            shadowElevation = 10.dp,
-            modifier = Modifier.size(size).semantics { contentDescription = if (listening) "Stop listening" else "Tap to speak" },
-        ) {
-            Box(
-                Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF6366F1), Color(0xFF8B5CF6)))),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(R.drawable.ic_mic), null, tint = Color.White, modifier = Modifier.size(size * 0.42f))
+fun AssistantOrb(size: Dp, state: OrbState, level: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val inf = rememberInfiniteTransition(label = "orb")
+    val rot by inf.animateFloat(
+        0f, 360f,
+        infiniteRepeatable(tween(if (state == OrbState.THINKING) 1100 else 7000, easing = LinearEasing)), label = "rot",
+    )
+    val breathe by inf.animateFloat(
+        0.94f, 1.05f,
+        infiniteRepeatable(tween(if (state == OrbState.SPEAKING) 380 else 2400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "breathe",
+    )
+    val lvl by animateFloatAsState(if (state == OrbState.LISTENING) level else 0f, label = "lvl")
+    val scale = if (state == OrbState.LISTENING) 1f + 0.2f * lvl else breathe
+    val glow = when (state) { OrbState.IDLE -> 0.55f; OrbState.THINKING -> 0.75f; else -> 1f }
+    Box(
+        modifier.size(size * 1.6f)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+            .semantics { contentDescription = if (state == OrbState.LISTENING) "Stop listening" else "Talk to Tempo" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val r = size.toPx() / 2f
+            val c = center
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(Tempo.Violet.copy(alpha = 0.5f * glow), Tempo.Indigo.copy(alpha = 0.22f * glow), Color.Transparent),
+                    center = c, radius = r * 1.6f * scale,
+                ),
+                radius = r * 1.6f * scale, center = c,
+            )
+            rotate(rot, c) {
+                drawCircle(
+                    Brush.sweepGradient(listOf(Tempo.Cyan, Tempo.Indigo, Tempo.Violet, Tempo.Pink, Tempo.Cyan), center = c),
+                    radius = r * scale, center = c, style = Stroke(width = r * 0.09f),
+                )
             }
+            drawCircle(
+                Brush.radialGradient(listOf(Color(0xFF2C1F66), Color(0xFF0D0B1E)), center = c, radius = r * 0.9f * scale),
+                radius = r * 0.9f * scale, center = c,
+            )
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(Tempo.Violet.copy(alpha = 0.5f), Color.Transparent),
+                    center = Offset(c.x - r * 0.25f, c.y - r * 0.3f), radius = r * 0.75f,
+                ),
+                radius = r * 0.88f * scale, center = c,
+            )
         }
+        Icon(painterResource(R.drawable.ic_mic), null, tint = Color.White, modifier = Modifier.size(size * 0.36f))
     }
 }
 
-// ---------------- language toggle ----------------
+// =====================================================================
+// Small pieces
+// =====================================================================
 @Composable
 fun LangToggle(lang: String, onChange: (String) -> Unit, compact: Boolean = false) {
     val h = if (compact) 40.dp else 36.dp
-    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    Surface(shape = RoundedCornerShape(50), color = Tempo.Card, border = BorderStroke(1.dp, Tempo.Line)) {
         Row(Modifier.padding(3.dp)) {
             listOf("en" to "EN", "el" to "ΕΛ").forEach { (code, label) ->
                 val sel = lang == code
                 Box(
                     Modifier.height(h - 6.dp).width(if (compact) 48.dp else 44.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(if (sel) MaterialTheme.colorScheme.primary else Color.Transparent)
+                        .background(if (sel) Tempo.brand else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
                         .clickable { onChange(code) }
-                        .semantics { contentDescription = if (code == "el") "Dictate in Greek" else "Dictate in English" },
+                        .semantics { contentDescription = if (code == "el") "Speak Greek" else "Speak English" },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        label, style = MaterialTheme.typography.labelLarge,
-                        color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = if (sel) Color.White else Tempo.Muted)
                 }
             }
         }
     }
 }
 
-// ---------------- next-up card ----------------
 @Composable
-fun NextUpCard(next: Pair<Entry, LocalDateTime>?, now: LocalDateTime, compact: Boolean, onClick: (Entry) -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(if (compact) 22.dp else 24.dp)
+fun PremiumCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    if (onClick != null) {
+        Surface(onClick = onClick, shape = shape, color = Tempo.Card, border = BorderStroke(1.dp, Tempo.Line), modifier = modifier) { content() }
+    } else {
+        Surface(shape = shape, color = Tempo.Card, border = BorderStroke(1.dp, Tempo.Line), modifier = modifier) { content() }
+    }
+}
+
+@Composable
+fun SectionHeader(title: String, count: Int? = null, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title.uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted)
+        if (count != null && count > 0) {
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.clip(RoundedCornerShape(50)).background(Tempo.CardHigh).padding(horizontal = 8.dp, vertical = 1.dp)) {
+                Text("$count", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
+@Composable
+fun EmptyHint(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted, modifier = modifier.padding(horizontal = 20.dp, vertical = 6.dp))
+}
+
+// =====================================================================
+// Next up
+// =====================================================================
+@Composable
+fun NextUpCard(next: Pair<Entry, LocalDateTime>?, now: LocalDateTime, compact: Boolean, onClick: (Entry, LocalDate) -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(if (compact) 22.dp else 26.dp)
     Box(
-        modifier.fillMaxWidth().clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF4F46E5), Color(0xFF7C3AED), Color(0xFF9333EA))))
-            .clickable(enabled = next != null) { next?.let { onClick(it.first) } }
+        modifier.fillMaxWidth()
+            .drawBehind {
+                drawCircle(
+                    Brush.radialGradient(listOf(Tempo.Violet.copy(alpha = 0.28f), Color.Transparent), center = Offset(size.width * 0.85f, 0f), radius = size.width * 0.7f),
+                    radius = size.width * 0.7f, center = Offset(size.width * 0.85f, 0f),
+                )
+            }
+            .clip(shape)
+            .background(Tempo.brandSoft)
+            .border(1.dp, Tempo.edge, shape)
+            .clickable(enabled = next != null) { next?.let { onClick(it.first, it.second.toLocalDate()) } }
             .padding(if (compact) 14.dp else 20.dp),
     ) {
         if (next == null) {
             Column {
-                Text("NEXT UP", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.75f))
-                Spacer(Modifier.height(4.dp))
-                Text("Nothing scheduled", style = MaterialTheme.typography.titleLarge, color = Color.White)
-                Text("Tap the mic to add something", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
+                Text("NEXT UP", style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan)
+                Spacer(Modifier.height(6.dp))
+                Text("You're all clear", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                Text("Tap the orb and tell me what's coming up", style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted)
             }
         } else {
             val (e, at) = next
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("NEXT UP", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.75f))
+                    Text("NEXT UP", style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan)
                     Spacer(Modifier.weight(1f))
-                    Surface(shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.2f)) {
-                        Text(
-                            relative(now, at), color = Color.White, style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
+                    Box(Modifier.clip(RoundedCornerShape(50)).background(Tempo.brand).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                        Text(relative(now, at), color = Color.White, style = MaterialTheme.typography.labelLarge)
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     e.title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
                 )
                 Spacer(Modifier.height(4.dp))
                 val day = if (at.toLocalDate() == now.toLocalDate()) "" else dayLabel(at.toLocalDate(), now.toLocalDate()) + " · "
-                Text(day + at.format(HHMM), color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.titleMedium)
+                Text(day + at.format(HHMM), color = Color(0xFFD9D4F5), style = MaterialTheme.typography.titleMedium)
                 e.location?.let {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-                        Icon(Icons.Filled.LocationOn, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(16.dp))
+                        Icon(Icons.Filled.LocationOn, null, tint = Tempo.Muted, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text(it, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                        Text(it, color = Tempo.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
@@ -206,32 +301,35 @@ fun NextUpCard(next: Pair<Entry, LocalDateTime>?, now: LocalDateTime, compact: B
     }
 }
 
-// ---------------- day strip ----------------
+// =====================================================================
+// Day strip
+// =====================================================================
 @Composable
 fun DayStrip(selected: LocalDate, today: LocalDate, hasEntries: (LocalDate) -> Boolean, onSelect: (LocalDate) -> Unit) {
-    val days = (0L until 21L).map { today.plusDays(it) }
+    val days = (0L until 28L).map { today.plusDays(it) }
+    val haptic = LocalHapticFeedback.current
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(days) { d ->
             val sel = d == selected
             Column(
-                Modifier.width(52.dp).clip(RoundedCornerShape(16.dp))
-                    .background(if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer)
-                    .clickable { onSelect(d) }
+                Modifier.width(50.dp).clip(RoundedCornerShape(18.dp))
+                    .background(if (sel) Tempo.brand else Brush.linearGradient(listOf(Tempo.Card, Tempo.Card)))
+                    .border(1.dp, if (d == today && !sel) Tempo.Violet.copy(alpha = 0.6f) else Color.Transparent, RoundedCornerShape(18.dp))
+                    .clickable { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelect(d) }
                     .padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val fg = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                 Text(
-                    d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.ENGLISH),
-                    style = MaterialTheme.typography.labelMedium, color = fg.copy(alpha = 0.75f),
+                    d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).uppercase(),
+                    style = MaterialTheme.typography.labelSmall, color = if (sel) Color.White.copy(alpha = 0.85f) else Tempo.Muted,
                 )
-                Text("${d.dayOfMonth}", style = MaterialTheme.typography.titleLarge, color = fg)
+                Text("${d.dayOfMonth}", style = MaterialTheme.typography.titleLarge, color = Color.White)
                 Box(
                     Modifier.size(5.dp).clip(CircleShape).background(
                         when {
                             !hasEntries(d) -> Color.Transparent
-                            sel -> MaterialTheme.colorScheme.onPrimary
-                            else -> MaterialTheme.colorScheme.primary
+                            sel -> Color.White
+                            else -> Tempo.Cyan
                         },
                     ),
                 )
@@ -240,67 +338,90 @@ fun DayStrip(selected: LocalDate, today: LocalDate, hasEntries: (LocalDate) -> B
     }
 }
 
+// =====================================================================
+// Swipe: right = complete, left = delete
+// =====================================================================
 @Composable
-fun SectionHeader(title: String, count: Int? = null, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        if (count != null && count > 0) {
-            Spacer(Modifier.width(8.dp))
-            Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                Text("$count", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+fun SwipeActions(onDone: (() -> Unit)?, onDelete: () -> Unit, content: @Composable () -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    val state = rememberSwipeToDismissBoxState(
+        confirmValueChange = { v ->
+            when (v) {
+                SwipeToDismissBoxValue.StartToEnd -> { if (onDone != null) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onDone() } }
+                SwipeToDismissBoxValue.EndToStart -> { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onDelete() }
+                SwipeToDismissBoxValue.Settled -> {}
             }
-        }
-    }
-}
-
-@Composable
-fun EmptyHint(text: String) {
-    Text(
-        text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            false
+        },
     )
+    SwipeToDismissBox(
+        state = state,
+        enableDismissFromStartToEnd = onDone != null,
+        backgroundContent = {
+            val dir = state.dismissDirection
+            val done = dir == SwipeToDismissBoxValue.StartToEnd
+            val color by animateColorAsState(
+                when (dir) { SwipeToDismissBoxValue.StartToEnd -> Tempo.Green.copy(alpha = 0.25f); SwipeToDismissBoxValue.EndToStart -> Tempo.Red.copy(alpha = 0.25f); else -> Color.Transparent },
+                label = "swipeBg",
+            )
+            Row(
+                Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(20.dp)).background(color).padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = if (done) Arrangement.Start else Arrangement.End,
+            ) {
+                if (dir != SwipeToDismissBoxValue.Settled) {
+                    Icon(if (done) Icons.Filled.Check else Icons.Filled.Delete, null, tint = if (done) Tempo.Green else Tempo.Red)
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (done) "Done" else "Delete", color = if (done) Tempo.Green else Tempo.Red, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        },
+    ) { content() }
 }
 
-// ---------------- rows ----------------
+// =====================================================================
+// Rows
+// =====================================================================
 @Composable
-fun TimelineRow(e: Entry, date: LocalDate, now: LocalDateTime, compact: Boolean, onClick: () -> Unit) {
+fun TimelineRow(e: Entry, date: LocalDate, now: LocalDateTime, compact: Boolean, isLast: Boolean, onClick: () -> Unit) {
     val start = LocalDateTime.of(date, e.time)
-    val past = start.isBefore(now.minusMinutes(30))
+    val past = start.isBefore(now.minusMinutes(45))
+    val live = !start.isAfter(now) && start.isAfter(now.minusMinutes(60)) && date == now.toLocalDate()
     val done = e.isDoneOn(date)
+    val accent = categoryColor(e.category)
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = if (compact) 10.dp else 16.dp, vertical = 4.dp)
-            .alpha(if (past || done) 0.55f else 1f),
-        verticalAlignment = Alignment.Top,
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = if (compact) 8.dp else 16.dp)
+            .alpha(if (past || done) 0.5f else 1f),
     ) {
-        Column(Modifier.width(if (compact) 50.dp else 56.dp).padding(top = 14.dp)) {
-            Text(e.time!!.format(HHMM), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Column(Modifier.width(if (compact) 46.dp else 52.dp).padding(top = 16.dp)) {
+            Text(e.time!!.format(HHMM), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = if (live) Tempo.Cyan else Color.White)
         }
-        Surface(
-            onClick = onClick,
-            shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            tonalElevation = 1.dp,
-            modifier = Modifier.weight(1f),
-        ) {
-            Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
-                Box(Modifier.width(5.dp).fillMaxHeight().background(categoryColor(e.category)))
-                Column(Modifier.padding(horizontal = 14.dp, vertical = if (compact) 12.dp else 14.dp).weight(1f)) {
-                    Text(
-                        e.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        textDecoration = if (done) TextDecoration.LineThrough else null,
-                    )
-                    e.location?.let {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                            Icon(Icons.Filled.LocationOn, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.width(4.dp))
-                            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+        Box(Modifier.width(22.dp).fillMaxHeight()) {
+            Box(Modifier.width(2.dp).fillMaxHeight(if (isLast) 0.3f else 1f).align(Alignment.TopCenter).background(Tempo.Line))
+            Box(
+                Modifier.padding(top = 18.dp).size(if (live) 14.dp else 10.dp).align(Alignment.TopCenter)
+                    .then(if (live) Modifier.drawBehind { drawCircle(Tempo.Cyan.copy(alpha = 0.35f), radius = size.minDimension) } else Modifier)
+                    .clip(CircleShape).background(if (live) Tempo.Cyan else accent),
+            )
+        }
+        PremiumCard(onClick = onClick, modifier = Modifier.weight(1f).padding(vertical = 4.dp)) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = if (compact) 11.dp else 13.dp)) {
+                if (live) Text("NOW", style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan)
+                Text(
+                    e.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    textDecoration = if (done) TextDecoration.LineThrough else null, color = Color.White,
+                )
+                e.location?.let {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
+                        Icon(Icons.Filled.LocationOn, null, Modifier.size(14.dp), tint = Tempo.Muted)
+                        Spacer(Modifier.width(4.dp))
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    if (!compact) e.notes?.let {
-                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
-                    }
-                    MetaLine(e)
                 }
+                if (!compact) e.notes?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                }
+                MetaLine(e)
             }
         }
     }
@@ -309,18 +430,41 @@ fun TimelineRow(e: Entry, date: LocalDate, now: LocalDateTime, compact: Boolean,
 @Composable
 private fun MetaLine(e: Entry) {
     val rec = recurrenceLabel(e)
-    if (rec == null && e.reminderMinutesBefore == null) return
+    val rem = reminderSummary(e)
+    if (rec == null && rem == null) return
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-        if (e.reminderMinutesBefore != null) {
+        if (rem != null) {
             Icon(Icons.Filled.Notifications, null, Modifier.size(13.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(3.dp))
-            Text(reminderLabel(e.reminderMinutesBefore, e.isTimed), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(rem, style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
             Spacer(Modifier.width(10.dp))
         }
         if (rec != null) {
-            Icon(Icons.Filled.Refresh, null, Modifier.size(13.dp), tint = MaterialTheme.colorScheme.secondary)
+            Icon(Icons.Filled.Refresh, null, Modifier.size(13.dp), tint = Tempo.Cyan)
             Spacer(Modifier.width(3.dp))
-            Text(rec, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(rec, style = MaterialTheme.typography.labelMedium, color = Tempo.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+fun RoundCheck(checked: Boolean, onToggle: (Boolean) -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    Box(
+        Modifier.size(48.dp).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress); onToggle(!checked)
+        }.semantics { contentDescription = if (checked) "Mark not done" else "Mark done" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(26.dp).clip(CircleShape)
+                .background(if (checked) Tempo.brand else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
+                .border(2.dp, if (checked) Color.Transparent else Tempo.Muted.copy(alpha = 0.6f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            AnimatedVisibility(visible = checked, enter = scaleIn(), exit = scaleOut()) {
+                Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
+            }
         }
     }
 }
@@ -336,28 +480,41 @@ fun TaskRow(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val done = e.isDoneOn(date)
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = if (compact) 10.dp else 16.dp, vertical = 4.dp),
-    ) {
-        Column(Modifier.padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)) {
+    PremiumCard(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(horizontal = if (compact) 8.dp else 16.dp, vertical = 4.dp).alpha(if (done) 0.6f else 1f)) {
+        Column(Modifier.padding(start = 2.dp, end = 14.dp, top = 2.dp, bottom = 2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = done, onCheckedChange = onToggle, modifier = Modifier.size(48.dp))
-                Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                RoundCheck(done, onToggle)
+                Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
                     Text(
                         e.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         textDecoration = if (done) TextDecoration.LineThrough else null,
-                        color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        color = if (done) Tempo.Muted else Color.White,
                     )
-                    val sub = listOfNotNull(subtitle, e.location, recurrenceLabel(e)).joinToString(" · ")
-                    if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val sub = listOfNotNull(subtitle, e.location, recurrenceLabel(e), reminderSummary(e)?.let { "⏰ $it" }).joinToString(" · ")
+                    if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Box(Modifier.size(8.dp).clip(CircleShape).background(categoryColor(e.category)))
             }
             trailing?.invoke()
         }
+    }
+}
+
+/** Compact one-line row for week view / month list / cover. */
+@Composable
+fun MiniRow(e: Entry, date: LocalDate, onClick: () -> Unit) {
+    val done = e.isDoneOn(date)
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(7.dp).clip(CircleShape).background(categoryColor(e.category)))
+        Spacer(Modifier.width(10.dp))
+        Text(e.time?.format(HHMM) ?: "Task", style = MaterialTheme.typography.labelLarge, color = if (e.time != null) Color.White else Tempo.Muted, modifier = Modifier.width(48.dp))
+        Text(
+            e.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            textDecoration = if (done) TextDecoration.LineThrough else null, color = if (done) Tempo.Muted else Color.White,
+            modifier = Modifier.weight(1f),
+        )
     }
 }

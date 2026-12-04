@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import com.tempo.planner.core.Entry
+import com.tempo.planner.data.Prefs
 import com.tempo.planner.data.Repo
 import java.time.Instant
 import java.time.LocalDate
@@ -26,6 +27,7 @@ object Reminders {
     const val EXTRA_TRIGGER = "trigger"
     const val EXTRA_TEST = "test"
     const val EXTRA_SNOOZED = "snoozed"
+    const val EXTRA_BRIEFING = "briefing"
 
     private fun intent(ctx: Context, kind: String, id: String) =
         Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_FIRE).setData(Uri.parse("tempo://$kind/$id"))
@@ -77,6 +79,22 @@ object Reminders {
     fun rescheduleAll(ctx: Context) {
         Repo.init(ctx)
         Repo.entries.value.forEach { schedule(ctx, it) }
+        scheduleBriefing(ctx)
+    }
+
+    /** Daily morning summary at the time set in Settings (or cancel it when turned off). */
+    fun scheduleBriefing(ctx: Context) {
+        val i = intent(ctx, "briefing", "daily").putExtra(EXTRA_BRIEFING, true)
+        val prefs = Prefs(ctx)
+        if (!prefs.briefingEnabled) {
+            PendingIntent.getBroadcast(ctx, 0, i, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+                ?.let { am(ctx).cancel(it); it.cancel() }
+            return
+        }
+        val now = LocalDateTime.now()
+        var at = LocalDateTime.of(now.toLocalDate(), prefs.briefingTime)
+        if (!at.isAfter(now)) at = at.plusDays(1)
+        setAlarm(ctx, toMillis(at), i)
     }
 
     private fun setAlarm(ctx: Context, millis: Long, i: Intent) {

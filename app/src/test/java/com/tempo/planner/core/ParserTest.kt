@@ -19,7 +19,7 @@ class ParserTest {
         val r = p("Schedule a call with Visa next Tuesday at 3 p.m. and remind me 30 minutes before.")
         assertEquals("Call with Visa", r.draft.title)
         assertEquals(LocalTime.of(15, 0), r.draft.time)
-        assertEquals(30, r.draft.reminderMinutesBefore)
+        assertEquals(listOf(30), r.draft.reminders)
         // "next Tuesday" is ambiguous -> ask, offering 8 Dec and 15 Dec
         assertEquals(1, r.clarifications.size)
         assertEquals(Clarification.Kind.DATE, r.clarifications[0].kind)
@@ -31,7 +31,7 @@ class ParserTest {
         assertEquals("Καλέσω τον πελάτη", r.draft.title)
         assertEquals(LocalDate.of(2026, 12, 5), r.draft.date)
         assertEquals(LocalTime.of(9, 0), r.draft.time)
-        assertEquals(0, r.draft.reminderMinutesBefore)
+        assertEquals(listOf(0), r.draft.reminders)
         assertTrue(r.clarifications.isEmpty())
         assertTrue(r.greek)
     }
@@ -41,7 +41,7 @@ class ParserTest {
         assertEquals("Follow up with the partner", r.draft.title)
         assertEquals(today, r.draft.date) // today is Friday
         assertNull(r.draft.time)
-        assertNull(r.draft.reminderMinutesBefore)
+        assertTrue(r.draft.reminders.isEmpty())
         assertTrue(r.clarifications.isEmpty())
     }
 
@@ -51,7 +51,7 @@ class ParserTest {
         assertEquals(1, r.clarifications.size)
         assertEquals(Clarification.Kind.TIME, r.clarifications[0].kind)
         assertEquals(listOf(LocalTime.of(6, 0), LocalTime.of(18, 0)), r.clarifications[0].options.map { it.time })
-        assertEquals(15, r.draft.reminderMinutesBefore)
+        assertEquals(listOf(15), r.draft.reminders)
     }
 
     @Test fun twentyFourHourNotAmbiguous() {
@@ -93,7 +93,7 @@ class ParserTest {
         val r = p("Ραντεβού με τον λογιστή στις 15 Δεκεμβρίου στις 4 το απόγευμα θύμισέ μου μισή ώρα πριν")
         assertEquals(LocalDate.of(2026, 12, 15), r.draft.date)
         assertEquals(LocalTime.of(16, 0), r.draft.time)
-        assertEquals(30, r.draft.reminderMinutesBefore)
+        assertEquals(listOf(30), r.draft.reminders)
         assertEquals("Ραντεβού με τον λογιστή", r.draft.title)
     }
 
@@ -102,7 +102,7 @@ class ParserTest {
         assertEquals("Check the contract", r.draft.title)
         assertEquals(LocalTime.of(21, 20), r.draft.time)
         assertEquals(today, r.draft.date)
-        assertEquals(0, r.draft.reminderMinutesBefore)
+        assertEquals(listOf(0), r.draft.reminders)
     }
 
     @Test fun locationAtThe() {
@@ -136,7 +136,7 @@ class ParserTest {
 
     @Test fun hourBeforeIsSixtyMinutes() {
         val r = p("Quarterly review on December 18 at 10 am remind me 1 hour before")
-        assertEquals(60, r.draft.reminderMinutesBefore)
+        assertEquals(listOf(60), r.draft.reminders)
         assertEquals("Quarterly review", r.draft.title)
     }
 
@@ -162,7 +162,7 @@ class ParserTest {
     // ---- recurrence / reminder scheduling ----
     @Test fun nextReminderSkipsCompletedAndPast() {
         val e = Entry(
-            title = "Walk", date = today, time = LocalTime.of(18, 0), reminderMinutesBefore = 0,
+            title = "Walk", date = today, time = LocalTime.of(18, 0), reminders = listOf(0),
             recurrence = Recurrence.DAILY, completedDates = setOf(today.plusDays(1)),
         )
         val next = e.nextReminder(now)!!
@@ -171,12 +171,12 @@ class ParserTest {
     }
 
     @Test fun reminderCrossingMidnight() {
-        val e = Entry(title = "Early flight", date = today.plusDays(1), time = LocalTime.of(0, 15), reminderMinutesBefore = 60)
+        val e = Entry(title = "Early flight", date = today.plusDays(1), time = LocalTime.of(0, 15), reminders = listOf(60))
         assertEquals(LocalDateTime.of(today, LocalTime.of(23, 15)), e.nextReminder(now)!!.second)
     }
 
     @Test fun oneOffPastHasNoReminder() {
-        val e = Entry(title = "Old", date = today, time = LocalTime.of(9, 0), reminderMinutesBefore = 10)
+        val e = Entry(title = "Old", date = today, time = LocalTime.of(9, 0), reminders = listOf(10))
         assertNull(e.nextReminder(now))
     }
 
@@ -199,5 +199,81 @@ class ParserTest {
         val e = Entry(title = "Standup", date = today, time = LocalTime.of(9, 0), recurrence = Recurrence.DAILY)
         val (_, at) = Schedule.nextAppointment(listOf(e), now)!!
         assertEquals(LocalDateTime.of(today.plusDays(1), LocalTime.of(9, 0)), at)
+    }
+
+    // ---------------- v0.2 ----------------
+    @Test fun appointmentTomorrowIsCompleteForAutoSave() {
+        val r = p("Make me an appointment for tomorrow 10:30")
+        assertEquals("Appointment", r.draft.title)
+        assertEquals(today.plusDays(1), r.draft.date)
+        assertEquals(LocalTime.of(10, 30), r.draft.time)
+        assertTrue(r.isComplete)
+    }
+
+    @Test fun notCompleteWithoutDateOrWithQuestion() {
+        assertTrue(!p("Call Maria at 10:30").isComplete)               // no date spoken
+        assertTrue(!p("Call Maria next Tuesday at 10:30").isComplete)  // which Tuesday?
+        assertTrue(!p("Follow up with the partner tomorrow").isComplete) // no time
+        assertTrue(p("Κλείσε μου ραντεβού με τον λογιστή αύριο στις 11:00").isComplete)
+    }
+
+    @Test fun multipleReminders() {
+        val r = p("Board meeting on 18 December at 10:00 remind me a day before and 30 minutes before")
+        assertEquals(listOf(1440, 30), r.draft.reminders)
+        assertEquals("Board meeting", r.draft.title)
+    }
+
+    @Test fun monthlyNthWeekday() {
+        val r = p("Finance review every first Monday of the month at 9:00")
+        assertEquals(Recurrence.MONTHLY, r.draft.recurrence)
+        assertEquals(1, r.draft.monthlyWeek)
+        assertEquals(LocalDate.of(2026, 12, 7), r.draft.date) // first Monday of Dec 2026
+        assertEquals("Finance review", r.draft.title)
+        val e = r.draft.toEntry()
+        assertTrue(e.occursOn(LocalDate.of(2027, 1, 4)))   // first Monday of Jan
+        assertTrue(!e.occursOn(LocalDate.of(2027, 1, 11)))
+    }
+
+    @Test fun monthlyByDayAndGreek() {
+        val r = p("Pay the rent on the 5th of every month")
+        assertEquals(Recurrence.MONTHLY, r.draft.recurrence)
+        assertEquals(LocalDate.of(2026, 12, 5), r.draft.date)
+        assertEquals("Pay the rent", r.draft.title)
+        val g = p("Κάθε τελευταία Παρασκευή του μήνα στις 4 το απόγευμα αναφορά πωλήσεων")
+        assertEquals(Recurrence.MONTHLY, g.draft.recurrence)
+        assertEquals(-1, g.draft.monthlyWeek)
+        assertEquals(LocalDate.of(2026, 12, 25), g.draft.date)
+        assertEquals(LocalTime.of(16, 0), g.draft.time)
+    }
+
+    @Test fun monthlyLastDayClamps() {
+        val e = Entry(title = "Invoice", date = LocalDate.of(2027, 1, 31), recurrence = Recurrence.MONTHLY)
+        assertTrue(e.occursOn(LocalDate.of(2027, 2, 28)))
+        assertTrue(e.occursOn(LocalDate.of(2027, 3, 31)))
+    }
+
+    @Test fun skippedOccurrence() {
+        val e = Entry(title = "Standup", date = today, time = LocalTime.of(22, 0), reminders = listOf(0),
+            recurrence = Recurrence.DAILY, skippedDates = setOf(today))
+        assertTrue(!e.occursOn(today))
+        assertEquals(today.plusDays(1), e.nextReminder(now)!!.first)
+    }
+
+    @Test fun earliestOfMultipleReminders() {
+        val e = Entry(title = "Flight", date = today.plusDays(2), time = LocalTime.of(8, 0), reminders = listOf(1440, 60))
+        assertEquals(LocalDateTime.of(today.plusDays(1), LocalTime.of(8, 0)), e.nextReminder(now)!!.second)
+        assertEquals(LocalDateTime.of(today.plusDays(2), LocalTime.of(7, 0)), e.nextReminder(LocalDateTime.of(today.plusDays(1), LocalTime.of(8, 0)))!!.second)
+    }
+
+    @Test fun taskReminderCustomTime() {
+        val e = Entry(title = "Expenses", date = today.plusDays(1), taskReminderTime = LocalTime.of(17, 30))
+        assertEquals(LocalDateTime.of(today.plusDays(1), LocalTime.of(17, 30)), e.nextReminder(now)!!.second)
+    }
+
+    @Test fun readBackEnglishAndGreek() {
+        val en = p("Schedule a call with Visa tomorrow at 3 pm and remind me 30 minutes before")
+        assertEquals("Call with Visa, tomorrow at 15:00. Reminder 30 minutes before.", ReadBack.summary(en.draft, today, false))
+        val el = p("Θύμισέ μου αύριο στις εννέα το πρωί να καλέσω τον πελάτη")
+        assertEquals("Καλέσω τον πελάτη, αύριο στις 09:00. Υπενθύμιση στην ώρα του.", ReadBack.summary(el.draft, today, true))
     }
 }
