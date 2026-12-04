@@ -43,7 +43,9 @@ object Reminders {
     /** (Re)schedule the next reminder of [e] after [after]. Cancels any previous alarm for it. */
     fun schedule(ctx: Context, e: Entry, after: LocalDateTime = LocalDateTime.now()) {
         cancel(ctx, e.id, includeSnooze = false)
-        val (date, at) = e.nextReminder(after) ?: return
+        // "Starting now" alert for every appointment (Settings → Reminders), without changing the stored entry.
+        val eff = if (e.time != null && 0 !in e.reminders && Prefs(ctx).notifyAtStart) e.copy(reminders = e.reminders + 0) else e
+        val (date, at) = eff.nextReminder(after) ?: return
         val millis = toMillis(at)
         val i = intent(ctx, "entry", e.id)
             .putExtra(EXTRA_ID, e.id)

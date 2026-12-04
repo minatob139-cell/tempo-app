@@ -91,6 +91,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var readBack by mutableStateOf(prefs.readBack)
         private set
+    var notifyAtStart by mutableStateOf(prefs.notifyAtStart)
+        private set
     var briefingEnabled by mutableStateOf(prefs.briefingEnabled)
         private set
     var briefingTime by mutableStateOf(prefs.briefingTime)
@@ -106,6 +108,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun changeTaskReminderTime(t: LocalTime) { taskReminderTime = t; prefs.taskReminderTime = t }
     fun changeAutoSave(b: Boolean) { autoSave = b; prefs.autoSave = b }
     fun changeReadBack(b: Boolean) { readBack = b; prefs.readBack = b }
+    fun changeNotifyAtStart(b: Boolean) {
+        notifyAtStart = b; prefs.notifyAtStart = b
+        Reminders.rescheduleAll(getApplication())
+    }
     fun changeView(v: ViewMode) { view = v; prefs.view = v.name.lowercase() }
     fun changeBriefing(enabled: Boolean, time: LocalTime = briefingTime) {
         briefingEnabled = enabled; briefingTime = time

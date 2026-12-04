@@ -573,7 +573,11 @@ fun SettingsScreen(
                 }
             }
             Card("Reminders") {
-                Text("Default for appointments", style = MaterialTheme.typography.bodyLarge)
+                SwitchRow(
+                    "Notify when it starts", "A “Starting now” notification for every appointment, in addition to the reminders you choose.",
+                    vm.notifyAtStart, vm::changeNotifyAtStart,
+                )
+                Text("Default reminder before appointments", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 6.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf(-1 to "None", 0 to "At start", 5 to "5 min", 10 to "10 min", 15 to "15 min", 30 to "30 min", 60 to "1 h").forEach { (m, l) ->
                         PillChip(l, vm.defaultReminder == m, compact) { vm.changeDefaultReminder(m) }

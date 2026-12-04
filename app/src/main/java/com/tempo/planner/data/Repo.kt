@@ -174,6 +174,11 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("readBack", true)
         set(v) = sp.edit().putBoolean("readBack", v).apply()
 
+    /** Also notify when a timed entry starts ("Starting now"), on top of the chosen reminders. */
+    var notifyAtStart: Boolean
+        get() = sp.getBoolean("notifyAtStart", true)
+        set(v) = sp.edit().putBoolean("notifyAtStart", v).apply()
+
     var briefingEnabled: Boolean
         get() = sp.getBoolean("briefing", true)
         set(v) = sp.edit().putBoolean("briefing", v).apply()

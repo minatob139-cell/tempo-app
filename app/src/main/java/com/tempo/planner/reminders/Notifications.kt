@@ -115,22 +115,24 @@ object Notifications {
     fun showReminder(ctx: Context, e: Entry, date: LocalDate) {
         ensureChannel(ctx)
         val hhmm = DateTimeFormatter.ofPattern("HH:mm")
+        var startingNow = false
+        val where = e.location?.let { " · $it" } ?: ""
         val text = if (e.time != null) {
             val start = LocalDateTime.of(date, e.time)
             val mins = Duration.between(LocalDateTime.now(), start).toMinutes()
+            startingNow = mins <= 1
             val rel = when {
-                mins <= 0 -> "now"
                 mins < 60 -> "in $mins min"
                 mins < 24 * 60 -> "in ${mins / 60} h ${mins % 60} min"
                 else -> "on ${date.format(DateTimeFormatter.ofPattern("EEE d MMM"))}"
             }
-            "${e.time.format(hhmm)} · starts $rel" + (e.location?.let { " · $it" } ?: "")
+            if (startingNow) "Starting now · ${e.time.format(hhmm)}$where" else "${e.time.format(hhmm)} · starts $rel$where"
         } else {
-            "Task for today" + (e.location?.let { " · $it" } ?: "")
+            "Task for today$where"
         }
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(e.title)
+            .setContentTitle(if (startingNow) "▶ ${e.title}" else e.title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text + (e.notes?.let { "\n$it" } ?: "")))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
