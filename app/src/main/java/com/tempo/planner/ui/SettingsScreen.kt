@@ -107,7 +107,7 @@ fun SettingsScreen(
             Section("Assistant") {
                 SwitchRow("Auto-save clear commands", "A spoken date and time with nothing unclear is saved at once, with Undo.", vm.autoSave, vm::changeAutoSave)
                 RowDivider()
-                SwitchRow("Talk back", "Tempo reads back what it understood, asks follow-up questions and answers you.", vm.readBack, vm::changeReadBack)
+                SwitchRow("Talk back", "Vektor reads back what it understood, asks follow-up questions and answers you.", vm.readBack, vm::changeReadBack)
                 RowDivider()
                 Label("Listening language")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -141,7 +141,7 @@ fun SettingsScreen(
 
             Section("Morning briefing") {
                 SwitchRow(
-                    "Daily briefing", "A notification with today's plan. Tap it and Tempo reads your day.",
+                    "Daily briefing", "A notification with today's plan. Tap it and Vektor reads your day.",
                     vm.briefingEnabled,
                 ) { vm.changeBriefing(it) }
                 if (vm.briefingEnabled) {
@@ -160,14 +160,14 @@ fun SettingsScreen(
                 )
                 if (vm.newsEnabled) {
                     RowDivider()
-                    SwitchRow("Read headlines aloud", "Tempo reads them after your schedule when you tap the briefing.", vm.newsSpeak, vm::changeNewsSpeak)
+                    SwitchRow("Read headlines aloud", "Vektor reads them after your schedule when you tap the briefing.", vm.newsSpeak, vm::changeNewsSpeak)
                 }
                 RowDivider()
                 Hint(
-                    "Privacy: this is the only thing Tempo does online. Once a morning it downloads public headline titles from " +
+                    "Privacy: this is the only thing Vektor does online. Once a morning it downloads public headline titles from " +
                         NewsSources.outletNames.joinToString(", ") +
                         " over a secure (HTTPS) connection. It sends nothing about you or your schedule, uses no account, cookies or ads, " +
-                        "and downloads text only, never apps or code. Turn this off and Tempo never goes online.",
+                        "and downloads text only, never apps or code. Turn this off and Vektor never goes online.",
                 )
             }
 
@@ -354,8 +354,8 @@ private fun PickerRow(title: String, sub: String, selected: Boolean, enabled: Bo
 private fun CoverScreenHelp() {
     Section("Cover screen & widget") {
         listOf(
-            "App on the cover: Good Lock → MultiStar → I ♡ Galaxy Foldable → Launcher Widget → add Tempo; then Settings → Cover screen → Widgets → MultiStar → Launcher.",
-            "Tempo widget (next appointment + mic): Settings → Cover screen → Widgets → look for Tempo. If it isn't listed there, add it on the home screen (long-press → Widgets → Tempo).",
+            "App on the cover: Good Lock → MultiStar → I ♡ Galaxy Foldable → Launcher Widget → add Vektor; then Settings → Cover screen → Widgets → MultiStar → Launcher.",
+            "Vektor widget (next appointment + mic): Settings → Cover screen → Widgets → look for Vektor. If it isn't listed there, add it on the home screen (long-press → Widgets → Vektor).",
             "Reminders on the locked cover: Settings → Notifications → Lock screen notifications → show content.",
         ).forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
     }

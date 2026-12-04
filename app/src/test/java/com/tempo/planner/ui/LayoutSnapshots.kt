@@ -235,7 +235,7 @@ class LayoutSnapshots(private val c: Cfg) {
             val d = paparazzi.context.resources.displayMetrics.density
             val frame = FrameLayout(paparazzi.context).apply {
                 setBackgroundColor(0xFF2A2A2A.toInt())
-                setPadding((8 * d).toInt(), (8 * d).toInt(), 0, 0)
+                setPadding(0, (8 * d).toInt(), 0, 0)
                 addView(v, FrameLayout.LayoutParams((w * d).toInt(), (h * d).toInt()))
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             }

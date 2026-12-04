@@ -76,12 +76,12 @@ object AppLock {
     fun onResume(activity: FragmentActivity) {
         if (locked && !autoPrompted) {
             autoPrompted = true
-            authenticate(activity, "Unlock Tempo") { ok -> if (ok) locked = false }
+            authenticate(activity, "Unlock Vektor") { ok -> if (ok) locked = false }
         }
     }
 
     fun unlock(activity: FragmentActivity) =
-        authenticate(activity, "Unlock Tempo") { ok -> if (ok) locked = false }
+        authenticate(activity, "Unlock Vektor") { ok -> if (ok) locked = false }
 
     /** Fingerprint/face/PIN prompt. [onResult] is false when cancelled or failed. */
     fun authenticate(activity: FragmentActivity, title: String, onResult: (Boolean) -> Unit) {
@@ -110,7 +110,7 @@ fun LockScreen(onUnlock: () -> Unit) {
     ) {
         Icon(Icons.Filled.Lock, null, tint = Tempo.Muted, modifier = Modifier.size(48.dp))
         Spacer(Modifier.height(16.dp))
-        Text("Tempo is locked", style = MaterialTheme.typography.titleLarge)
+        Text("Vektor is locked", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(6.dp))
         Text(
             "Use your fingerprint, face or PIN to open your schedule.",

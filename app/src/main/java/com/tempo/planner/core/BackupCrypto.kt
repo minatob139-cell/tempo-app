@@ -12,8 +12,8 @@ import javax.crypto.spec.SecretKeySpec
 
 /** Why a backup file could not be opened. The message is shown to the user as is. */
 sealed class BackupException(message: String) : Exception(message) {
-    class NotABackup : BackupException("This file is not a Tempo backup, or it is damaged.")
-    class TooNew : BackupException("This backup was made by a newer version of Tempo. Update Tempo and try again.")
+    class NotABackup : BackupException("This file is not a Vektor backup, or it is damaged.")
+    class TooNew : BackupException("This backup was made by a newer version of Vektor. Update Vektor and try again.")
     class WrongPassword : BackupException("Wrong password, or the file was changed. Check the password and try again.")
 }
 

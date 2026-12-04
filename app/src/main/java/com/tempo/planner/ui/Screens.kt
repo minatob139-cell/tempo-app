@@ -25,13 +25,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -131,7 +134,7 @@ fun HomeFull(vm: MainViewModel, entries: List<Entry>, snackbar: SnackbarHostStat
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             Box(
-                Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Tempo.Ink, Tempo.Ink)))
+                Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to Color.Transparent, 0.14f to Tempo.Ink, 1f to Tempo.Ink))
                     .navigationBarsPadding().padding(horizontal = 16.dp, vertical = 4.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -187,7 +190,9 @@ fun DayView(vm: MainViewModel, entries: List<Entry>, today: LocalDate, compact: 
     Column(Modifier.fillMaxWidth().animateContentSize()) {
         Spacer(Modifier.height(8.dp))
         DayStrip(day, today, { d -> Schedule.hasEntries(entries, d) }, { vm.selectedDate = it })
-        if (!compact) DayDial(agenda.timed, day, vm.now, Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp))
+        // In landscape (or a short window) the dial would fill the whole screen, so leave it out.
+        val tall = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 600
+        if (!compact && tall) DayDial(agenda.timed, day, vm.now, Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp))
         if (day == today) {
             NextUpCard(next, vm.now, compact = false, onClick = { e, d -> vm.edit(e, d) }, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
         } else {
@@ -268,7 +273,7 @@ fun WeekView(vm: MainViewModel, entries: List<Entry>, today: LocalDate) {
                         Modifier.fillMaxWidth().clickable { vm.selectedDate = d; vm.changeView(ViewMode.DAY) }.padding(horizontal = 14.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).uppercase(), style = MaterialTheme.typography.labelSmall, color = if (d == today) Tempo.Cyan else Tempo.Muted, modifier = Modifier.width(38.dp))
+                        Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).uppercase(), style = MaterialTheme.typography.labelSmall, color = if (d == today) Tempo.Cyan else Tempo.Muted, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 38.dp).padding(end = 4.dp))
                         Text("${d.dayOfMonth}", style = MaterialTheme.typography.titleLarge, color = Color.White)
                         if (d == today) {
                             Spacer(Modifier.width(8.dp))
@@ -371,28 +376,46 @@ fun HomeCover(vm: MainViewModel, entries: List<Entry>, orbState: OrbState, onOrb
     val openToday = agenda.timed.count { !it.isDoneOn(today) && it.time!!.isAfter(vm.now.toLocalTime()) } +
         agenda.tasks.count { !it.isDoneOn(today) } + agenda.carriedOver.size
 
+    // The cover screen is small (about 360 × 374 dp, less the status bar), so the buttons and the
+    // mic sit in one fixed row at the bottom and only the Next up card can shrink or scroll.
+    // This keeps every control on screen at any font size or display zoom.
     BoxWithConstraints(Modifier.fillMaxSize().ambientGlow().safeDrawingPadding()) {
-        val orbSize = (maxHeight * 0.2f).coerceIn(56.dp, 88.dp)
+        val orbSize = (maxHeight * 0.2f).coerceIn(56.dp, 72.dp)
         Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(today.format(SHORT_DATE), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(
+                    today.format(SHORT_DATE), style = MaterialTheme.typography.titleMedium, color = Tempo.Paper,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                )
                 LangToggle(vm.language, vm::changeLanguage, compact = true)
                 IconButton(onClick = { vm.screen = Screen.SETTINGS }, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.Settings, "Settings", tint = Tempo.Muted) }
             }
             Spacer(Modifier.height(4.dp))
-            NextUpCard(next, vm.now, compact = true, onClick = { e, d -> vm.edit(e, d) })
-            Spacer(Modifier.weight(1f))
-            AssistantOrb(size = orbSize, state = orbState, level = 0f, onClick = onOrb)
-            Text("Tap to talk · ${langName(vm.language)}", style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
-            Spacer(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = vm::newManual, modifier = Modifier.weight(1f).height(52.dp)) {
-                    Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Type")
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                NextUpCard(next, vm.now, compact = true, onClick = { e, d -> vm.edit(e, d) })
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FilledTonalButton(
+                    onClick = vm::newManual, contentPadding = PaddingValues(horizontal = 10.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                ) {
+                    Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp))
+                    Text("Type", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                FilledTonalButton(onClick = { vm.screen = Screen.TODAY_LIST }, modifier = Modifier.weight(1f).height(52.dp)) {
-                    Icon(Icons.Filled.List, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Today · $openToday")
+                AssistantOrb(size = orbSize, state = orbState, level = 0f, onClick = onOrb)
+                FilledTonalButton(
+                    onClick = { vm.screen = Screen.TODAY_LIST }, contentPadding = PaddingValues(horizontal = 10.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                ) {
+                    Icon(Icons.Filled.List, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp))
+                    Text("Today · $openToday", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+            Spacer(Modifier.height(4.dp))
         }
     }
 }
@@ -485,7 +508,8 @@ fun AssistantOverlay(
                                 ) {
                                     Text(
                                         (if (a.lines.any { it.date != l.date }) l.date.format(DateTimeFormatter.ofPattern("EEE ", Locale.ENGLISH)) else "") + (l.time?.format(HHMM) ?: "Task"),
-                                        style = MaterialTheme.typography.labelLarge, color = if (l.time != null) Tempo.Cyan else Tempo.Muted, modifier = Modifier.width(if (compact) 70.dp else 84.dp),
+                                        style = MaterialTheme.typography.labelLarge, color = if (l.time != null) Tempo.Cyan else Tempo.Muted, maxLines = 1, softWrap = false,
+                                        modifier = Modifier.widthIn(min = if (compact) 70.dp else 84.dp).padding(end = 6.dp),
                                     )
                                     Text(l.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
@@ -501,13 +525,22 @@ fun AssistantOverlay(
                 OrbState.SPEAKING -> "Speaking"
                 OrbState.IDLE -> "Tap to talk"
             }
-            AssistantOrb(size = if (compact) 64.dp else 88.dp, state = orbState, level = (dictation as? Dictation.State.Listening)?.level ?: 0f, onClick = onOrb)
-            Text(status, style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
+            val orbLevel = (dictation as? Dictation.State.Listening)?.level ?: 0f
+            if (compact) {
+                // Cover screen: orb and status side by side, to leave more room for the answer.
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
+                    AssistantOrb(size = 56.dp, state = orbState, level = orbLevel, onClick = onOrb)
+                    Text(status, style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
+                }
+            } else {
+                AssistantOrb(size = 88.dp, state = orbState, level = orbLevel, onClick = onOrb)
+                Text(status, style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
+            }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (dictation is Dictation.State.Failed) {
-                    OutlinedButton(onClick = onType, modifier = Modifier.height(50.dp)) { Text("Type instead") }
-                    if (dictation.canUseSystemDialog) OutlinedButton(onClick = onSystemDialog, modifier = Modifier.height(50.dp)) { Text("System voice") }
+                    OutlinedButton(onClick = onType, modifier = Modifier.heightIn(min = 50.dp)) { Text("Type instead") }
+                    if (dictation.canUseSystemDialog) OutlinedButton(onClick = onSystemDialog, modifier = Modifier.heightIn(min = 50.dp)) { Text("System voice") }
                 } else if (onUndo != null) {
                     OutlinedButton(onClick = onUndo, modifier = Modifier.height(50.dp)) { Text("Undo") }
                     Button(onClick = onClose, modifier = Modifier.height(50.dp)) { Text("OK") }

@@ -143,7 +143,7 @@ fun PrivacyBackupSettings(vm: MainViewModel) {
             }
             when {
                 bytes == null -> vm.message = UiMessage("Couldn't open that file.")
-                !BackupCrypto.isLikelyBackup(bytes) -> vm.message = UiMessage("That file is not a Tempo backup.")
+                !BackupCrypto.isLikelyBackup(bytes) -> vm.message = UiMessage("That file is not a Vektor backup.")
                 else -> { fileBytes = bytes; pwError = null; pwMode = PwMode.OPEN }
             }
         }
@@ -163,15 +163,15 @@ fun PrivacyBackupSettings(vm: MainViewModel) {
             if (busy) CircularProgressIndicator(Modifier.size(16.dp).padding(end = 6.dp), strokeWidth = 2.dp)
             Text(if (busy) "Encrypting…" else lastBackupText(lastBackup), style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted)
         }
-        SecSwitch("Monthly backup reminder", "A gentle reminder in Tempo when your last backup is over a month old.", remind) {
+        SecSwitch("Monthly backup reminder", "A gentle reminder in Vektor when your last backup is over a month old.", remind) {
             remind = it; sec.backupReminder = it
         }
-        SecSwitch("Lock with fingerprint or face", "Tempo asks for your fingerprint, face or PIN when you open it. Reminders and the widget still work.", appLock) { want ->
+        SecSwitch("Lock with fingerprint or face", "Vektor asks for your fingerprint, face or PIN when you open it. Reminders and the widget still work.", appLock) { want ->
             val act = ctx.findActivity() ?: return@SecSwitch
             val why = if (want) AppLock.unavailableReason(ctx) else null
             if (why != null) { vm.message = UiMessage(why); return@SecSwitch }
             // Confirm it works before turning it on, and that it's you before turning it off.
-            AppLock.authenticate(act, if (want) "Turn on Tempo lock" else "Turn off Tempo lock") { ok ->
+            AppLock.authenticate(act, if (want) "Turn on Vektor lock" else "Turn off Vektor lock") { ok ->
                 if (ok) {
                     appLock = want; sec.appLock = want
                     if (android.os.Build.VERSION.SDK_INT >= 33) act.setRecentsScreenshotEnabled(!want)
@@ -195,7 +195,7 @@ fun PrivacyBackupSettings(vm: MainViewModel) {
             onOk = { pw ->
                 pwMode = null
                 pendingPassword = pw
-                save.launch("Tempo-backup-${LocalDate.now()}.tempo")
+                save.launch("Vektor-backup-${LocalDate.now()}.tempo")
             },
         )
         PwMode.OPEN -> PasswordDialog(
@@ -209,7 +209,7 @@ fun PrivacyBackupSettings(vm: MainViewModel) {
                     pw.fill(' ')
                     busy = false
                     r.onSuccess { toRestore = it; pwMode = null; fileBytes = null }
-                        .onFailure { e -> pwError = (e as? BackupException)?.message ?: "This file is not a Tempo backup, or it is damaged." }
+                        .onFailure { e -> pwError = (e as? BackupException)?.message ?: "This file is not a Vektor backup, or it is damaged." }
                 }
             },
         )

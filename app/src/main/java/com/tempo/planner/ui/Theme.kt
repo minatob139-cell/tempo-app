@@ -83,7 +83,11 @@ private val Type = Typography(
 
 @Composable
 fun TempoTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = Scheme, typography = Type, content = content)
+    MaterialTheme(colorScheme = Scheme, typography = Type) {
+        // Text drawn straight on the black background (not inside a card) defaults to black in
+        // Material 3, which made some titles invisible. Make warm off-white the default.
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Tempo.Paper, content = content)
+    }
 }
 
 fun categoryColor(c: Category): Color = if (c == Category.PERSONAL) Tempo.Amber else Tempo.Paper
