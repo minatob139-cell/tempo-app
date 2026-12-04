@@ -116,7 +116,7 @@ class Dictation(private val ctx: Context) {
             5 -> "Speech service error. Try again."
             6, 7 -> "I didn't catch that. Tap the mic and try again."
             8 -> "Speech service is busy. Try again in a moment."
-            9 -> "Microphone permission is missing. Allow it in Settings → Apps → Tempo → Permissions."
+            9 -> "Microphone permission is missing. Allow it in Settings → Apps → Vektor → Permissions."
             11 -> "Speech service disconnected. Try again."
             12, 13 -> "This language isn't available in your speech service. Install it in Google → Settings → Voice."
             else -> "Speech recognition failed (code $code). Try again or use quick add."

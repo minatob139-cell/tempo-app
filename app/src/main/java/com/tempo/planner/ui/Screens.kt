@@ -111,11 +111,11 @@ private fun langName(l: String) = if (l == "el") "Ελληνικά" else "Englis
 /** Soft violet glow in the top corner of a screen. */
 internal fun Modifier.ambientGlow(): Modifier = drawBehind {
     drawCircle(
-        Brush.radialGradient(listOf(Tempo.Violet.copy(alpha = 0.18f), Color.Transparent), center = Offset(size.width, 0f), radius = size.width),
+        Brush.radialGradient(listOf(Tempo.Glow, Color.Transparent), center = Offset(size.width, 0f), radius = size.width),
         radius = size.width, center = Offset(size.width, 0f),
     )
     drawCircle(
-        Brush.radialGradient(listOf(Tempo.Indigo.copy(alpha = 0.10f), Color.Transparent), center = Offset(0f, size.height * 0.45f), radius = size.width * 0.8f),
+        Brush.radialGradient(listOf(Tempo.Glow, Color.Transparent), center = Offset(0f, size.height * 0.45f), radius = size.width * 0.8f),
         radius = size.width * 0.8f, center = Offset(0f, size.height * 0.45f),
     )
 }
@@ -187,6 +187,7 @@ fun DayView(vm: MainViewModel, entries: List<Entry>, today: LocalDate, compact: 
     Column(Modifier.fillMaxWidth().animateContentSize()) {
         Spacer(Modifier.height(8.dp))
         DayStrip(day, today, { d -> Schedule.hasEntries(entries, d) }, { vm.selectedDate = it })
+        if (!compact) DayDial(agenda.timed, day, vm.now, Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp))
         if (day == today) {
             NextUpCard(next, vm.now, compact = false, onClick = { e, d -> vm.edit(e, d) }, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
         } else {
@@ -272,7 +273,7 @@ fun WeekView(vm: MainViewModel, entries: List<Entry>, today: LocalDate) {
                         if (d == today) {
                             Spacer(Modifier.width(8.dp))
                             Box(Modifier.clip(RoundedCornerShape(50)).background(Tempo.brand).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                                Text("Today", style = MaterialTheme.typography.labelMedium, color = Color.White)
+                                Text("Today", style = MaterialTheme.typography.labelMedium, color = Tempo.OnAccent)
                             }
                         }
                         Spacer(Modifier.weight(1f))
@@ -328,9 +329,9 @@ fun MonthView(vm: MainViewModel, entries: List<Entry>, today: LocalDate) {
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center,
                                     ) {
-                                        Text("${d.dayOfMonth}", style = MaterialTheme.typography.titleSmall, color = if (d.isBefore(today) && !isSel) Tempo.Muted else Color.White)
+                                        Text("${d.dayOfMonth}", style = MaterialTheme.typography.titleSmall, color = if (isSel) Tempo.OnAccent else if (d.isBefore(today)) Tempo.Muted else Color.White)
                                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.height(6.dp).padding(top = 2.dp)) {
-                                            dots.forEach { cat -> Box(Modifier.size(4.dp).clip(CircleShape).background(if (isSel) Color.White else categoryColor(cat))) }
+                                            dots.forEach { cat -> Box(Modifier.size(4.dp).clip(CircleShape).background(if (isSel) Tempo.OnAccent else categoryColor(cat))) }
                                         }
                                     }
                                 }
@@ -454,7 +455,7 @@ fun AssistantOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("TEMPO", style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan, modifier = Modifier.weight(1f))
+                Text("VEKTOR", style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan, modifier = Modifier.weight(1f))
                 TextButton(onClick = onClose) { Text("Close") }
             }
             Column(
@@ -520,7 +521,7 @@ private fun Bubble(text: String, mine: Boolean, compact: Boolean, warn: Boolean 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         Box(
             Modifier.fillMaxWidth(0.88f).clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = if (mine) 20.dp else 6.dp, bottomEnd = if (mine) 6.dp else 20.dp))
-                .background(if (mine) Brush.linearGradient(listOf(Color(0xFF2B2160), Color(0xFF1C1640))) else Brush.linearGradient(listOf(Tempo.CardHigh, Tempo.Card)))
+                .background(if (mine) Brush.linearGradient(listOf(Tempo.CardHigh, Tempo.CardHigh)) else Brush.linearGradient(listOf(Tempo.CardHigh, Tempo.Card)))
                 .border(1.dp, if (warn) Tempo.Amber.copy(alpha = 0.5f) else Tempo.Line, RoundedCornerShape(20.dp))
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {

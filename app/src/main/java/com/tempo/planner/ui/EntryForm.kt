@@ -125,7 +125,7 @@ fun EntryForm(
 
             // ----- clarifications -----
             state.parse?.clarifications?.forEachIndexed { i, c ->
-                Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF221A3D)) {
+                Surface(shape = RoundedCornerShape(18.dp), color = Tempo.CardHigh) {
                     Column(Modifier.fillMaxWidth().padding(14.dp)) {
                         Text(c.question, style = MaterialTheme.typography.titleSmall, color = Color.White)
                         Text(if (state.answered[i] == null) "Tap, or just say it" else "✓ " + state.answered[i], style = MaterialTheme.typography.labelMedium, color = Tempo.Cyan)
@@ -357,9 +357,9 @@ fun PillChip(label: String, selected: Boolean, compact: Boolean, onClick: () -> 
         shape = RoundedCornerShape(50),
         colors = FilterChipDefaults.filterChipColors(
             containerColor = Tempo.Card,
-            labelColor = Color(0xFFD9D6E8),
-            selectedContainerColor = Color(0xFF3B2A7A),
-            selectedLabelColor = Color.White,
+            labelColor = Tempo.Paper,
+            selectedContainerColor = Tempo.Orange,
+            selectedLabelColor = Tempo.OnAccent,
         ),
     )
 }
@@ -378,7 +378,7 @@ private fun WeekdayPicker(selected: Set<DayOfWeek>, onChange: (Set<DayOfWeek>) -
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(dow.getDisplayName(TextStyle.NARROW, Locale.ENGLISH), style = MaterialTheme.typography.labelLarge, color = if (on) Color.White else Tempo.Muted)
+                Text(dow.getDisplayName(TextStyle.NARROW, Locale.ENGLISH), style = MaterialTheme.typography.labelLarge, color = if (on) Tempo.OnAccent else Tempo.Muted)
             }
         }
     }
