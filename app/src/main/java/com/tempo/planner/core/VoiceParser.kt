@@ -1,0 +1,578 @@
+package com.tempo.planner.core
+
+import java.text.Normalizer
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.time.temporal.TemporalAdjusters
+import java.util.Locale
+
+/** Editable result of a voice / quick-add command, shown to the user before saving. */
+data class Draft(
+    val title: String = "",
+    val date: LocalDate = LocalDate.now(),
+    val time: LocalTime? = null,
+    val reminderMinutesBefore: Int? = null,
+    val recurrence: Recurrence = Recurrence.NONE,
+    val weekDays: Set<DayOfWeek> = emptySet(),
+    val location: String? = null,
+    val notes: String? = null,
+    val category: Category = Category.WORK,
+) {
+    fun toEntry(existing: Entry? = null): Entry {
+        val base = existing ?: Entry(title = title, date = date)
+        return base.copy(
+            title = title.trim(),
+            date = date,
+            time = time,
+            reminderMinutesBefore = reminderMinutesBefore,
+            recurrence = recurrence,
+            weekDays = if (recurrence == Recurrence.WEEKLY) weekDays else emptySet(),
+            location = location?.trim()?.takeIf { it.isNotEmpty() },
+            notes = notes?.trim()?.takeIf { it.isNotEmpty() },
+            category = category,
+        )
+    }
+
+    companion object {
+        fun from(e: Entry) = Draft(
+            e.title, e.date, e.time, e.reminderMinutesBefore, e.recurrence, e.weekDays,
+            e.location, e.notes, e.category,
+        )
+    }
+}
+
+data class ClarOption(val label: String, val date: LocalDate? = null, val time: LocalTime? = null)
+
+data class Clarification(val kind: Kind, val question: String, val options: List<ClarOption>) {
+    enum class Kind { DATE, TIME }
+}
+
+data class ParseResult(
+    val draft: Draft,
+    val clarifications: List<Clarification>,
+    val transcript: String,
+    val greek: Boolean,
+    /** True when no date was spoken (so the date may roll to tomorrow once a time is chosen). */
+    val dateImplicit: Boolean,
+)
+
+/**
+ * Rule-based parser for English and Greek scheduling commands.
+ * Works on an accent-stripped, lower-cased copy of the text that keeps the same character
+ * positions as the original, so recognised phrases can be cut out of the original to form the title.
+ */
+object VoiceParser {
+
+    private const val B0 = "(?<![\\p{L}\\p{N}])"
+    private const val B1 = "(?![\\p{L}\\p{N}])"
+
+    private fun rx(p: String) = Regex(p)
+
+    // ---------- vocabularies (normalised: lower case, no accents, final sigma -> σ) ----------
+    private val EN_NUM = linkedMapOf(
+        "forty five" to 45, "forty-five" to 45, "fifteen" to 15, "twenty" to 20, "thirty" to 30,
+        "forty" to 40, "sixty" to 60, "ninety" to 90, "eleven" to 11, "twelve" to 12, "one" to 1,
+        "two" to 2, "three" to 3, "four" to 4, "five" to 5, "six" to 6, "seven" to 7, "eight" to 8,
+        "nine" to 9, "ten" to 10,
+    )
+    private val GR_NUM = linkedMapOf(
+        "σαρανταπεντε" to 45, "δεκαπεντε" to 15, "τεσσερισ" to 4, "τεσσερα" to 4, "εικοσι" to 20,
+        "τριαντα" to 30, "σαραντα" to 40, "εξηντα" to 60, "δωδεκα" to 12, "εντεκα" to 11,
+        "εννεα" to 9, "εννια" to 9, "οχτω" to 8, "οκτω" to 8, "πεντε" to 5, "τρεισ" to 3,
+        "τρια" to 3, "εφτα" to 7, "επτα" to 7, "δεκα" to 10, "μια" to 1, "ενα" to 1, "δυο" to 2,
+        "εξι" to 6,
+    )
+    private val NUM_EN = "(\\d{1,3}|" + EN_NUM.keys.joinToString("|") + ")"
+    private val NUM_GR = "(\\d{1,3}|" + GR_NUM.keys.joinToString("|") + ")"
+    /** Non-capturing variant, for use inside another group. */
+    private val NUMX_EN = "(?:\\d{1,3}|" + EN_NUM.keys.joinToString("|") + ")"
+
+    private val EN_WD = linkedMapOf(
+        "monday" to DayOfWeek.MONDAY, "tuesday" to DayOfWeek.TUESDAY, "wednesday" to DayOfWeek.WEDNESDAY,
+        "thursday" to DayOfWeek.THURSDAY, "friday" to DayOfWeek.FRIDAY, "saturday" to DayOfWeek.SATURDAY,
+        "sunday" to DayOfWeek.SUNDAY,
+    )
+    private val GR_WD = linkedMapOf(
+        "δευτερα" to DayOfWeek.MONDAY, "τριτη" to DayOfWeek.TUESDAY, "τεταρτη" to DayOfWeek.WEDNESDAY,
+        "πεμπτη" to DayOfWeek.THURSDAY, "παρασκευη" to DayOfWeek.FRIDAY, "σαββατο" to DayOfWeek.SATURDAY,
+        "κυριακη" to DayOfWeek.SUNDAY,
+    )
+    private val WD_EN = "(" + EN_WD.keys.joinToString("|") + ")s?"
+    private val WD_GR = "(" + GR_WD.keys.joinToString("|") + ")σ?"
+
+    private val EN_MONTHS = listOf(
+        "jan(?:uary)?", "feb(?:ruary)?", "mar(?:ch)?", "apr(?:il)?", "may", "june?", "july?",
+        "aug(?:ust)?", "sep(?:t(?:ember)?)?", "oct(?:ober)?", "nov(?:ember)?", "dec(?:ember)?",
+    )
+    private val GR_MONTHS = listOf(
+        "ιανουαρ\\p{L}*", "φεβρουαρ\\p{L}*", "μαρτ\\p{L}*", "απριλ\\p{L}*", "μαι\\p{L}*",
+        "ιουν\\p{L}*", "ιουλ\\p{L}*", "αυγουστ\\p{L}*", "σεπτεμβρ\\p{L}*", "οκτωβρ\\p{L}*",
+        "νοεμβρ\\p{L}*", "δεκεμβρ\\p{L}*",
+    )
+    private val MONTH_EN = "(" + EN_MONTHS.joinToString("|") { "(?:$it)" } + ")"
+    private val MONTH_GR = "(" + GR_MONTHS.joinToString("|") { "(?:$it)" } + ")"
+
+    private fun monthIndex(s: String, greek: Boolean): Int {
+        val list = if (greek) GR_MONTHS else EN_MONTHS
+        list.forEachIndexed { i, p -> if (Regex("^(?:$p)$").matches(s)) return i + 1 }
+        return -1
+    }
+
+    private fun num(s: String?): Int? {
+        if (s == null) return null
+        s.toIntOrNull()?.let { return it }
+        return EN_NUM[s] ?: GR_NUM[s]
+    }
+
+    private val PERSONAL_WORDS = listOf(
+        "dog", "walk", "gym", "run ", "doctor", "dentist", "mom", "mum", "dad", "kids", "school",
+        "groceries", "shopping", "birthday", "dinner", "family", "wife", "husband", "pharmacy",
+        "haircut", "yoga", "swim", "σκυλ", "βολτα", "γυμναστηρ", "γιατρ", "οδοντιατρ", "μαμα",
+        "μπαμπα", "παιδια", "σχολει", "σουπερ", "ψωνια", "γενεθλια", "φαρμακει", "κουρειο",
+        "γιογκα", "κολυμβ", "οικογενει",
+    )
+
+    // ---------- working buffer ----------
+    private class Buf(val original: String) {
+        val norm: String = buildString {
+            for (c in original) {
+                var n = Normalizer.normalize(c.toString(), Normalizer.Form.NFD)[0].lowercaseChar()
+                if (n == 'ς') n = 'σ'
+                if (n == '’' || n == '‘') n = '\''
+                append(n)
+            }
+        }
+        private val live = CharArray(norm.length) { norm[it] }
+        val text: String get() = String(live)
+
+        fun find(r: Regex): MatchResult? = r.find(text)
+        fun consume(range: IntRange) { for (i in range) if (i in live.indices) live[i] = ' ' }
+        fun consume(m: MatchResult) = consume(m.range)
+        fun remainingOriginal(): String =
+            buildString { original.forEachIndexed { i, c -> append(if (live[i] == ' ' && norm[i] != ' ') ' ' else c) } }
+    }
+
+    private enum class DayPart { AM, PM }
+
+    fun parse(
+        input: String,
+        now: LocalDateTime = LocalDateTime.now(),
+        defaultReminder: Int = 15,
+    ): ParseResult {
+        val text = input.trim()
+        val b = Buf(text)
+        val greek = text.any { it in 'Ͱ'..'Ͽ' || it in 'ἀ'..'῿' }
+        val today = now.toLocalDate()
+        val clar = mutableListOf<Clarification>()
+
+        var date: LocalDate? = null
+        var time: LocalTime? = null
+        var dayPart: DayPart? = null
+        var reminder: Int? = null
+        var recurrence = Recurrence.NONE
+        var weekDays = emptySet<DayOfWeek>()
+        var location: String? = null
+
+        // ---------- recurrence ----------
+        run {
+            val weekdaysAll = setOf(
+                DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY,
+            )
+            b.find(rx("${B0}(?:every|each|on) (?:weekday|working day|work day|business day)s?$B1|${B0}καθε εργασιμη(?: μερα)?$B1|${B0}τισ καθημερινεσ$B1"))
+                ?.let { recurrence = Recurrence.WEEKLY; weekDays = weekdaysAll; b.consume(it); return@run }
+            b.find(rx("${B0}(?:every|each) ($WD_EN(?:\\s*(?:,|and|&)\\s*$WD_EN)*)"))?.let { m ->
+                recurrence = Recurrence.WEEKLY
+                weekDays = EN_WD.filterKeys { m.value.contains(it) }.values.toSet()
+                b.consume(m); return@run
+            }
+            b.find(rx("${B0}καθε ($WD_GR(?:\\s*(?:,|και)\\s*$WD_GR)*)"))?.let { m ->
+                recurrence = Recurrence.WEEKLY
+                weekDays = GR_WD.filterKeys { m.value.contains(it) }.values.toSet()
+                b.consume(m); return@run
+            }
+            b.find(rx("${B0}(?:every|each) (morning|evening|night)$B1|${B0}καθε (πρωι|βραδυ)$B1"))?.let { m ->
+                recurrence = Recurrence.DAILY
+                dayPart = if (m.value.contains("morning") || m.value.contains("πρωι")) DayPart.AM else DayPart.PM
+                b.consume(m); return@run
+            }
+            b.find(rx("${B0}(?:every day|each day|daily|everyday|καθε μερα|καθε ημερα|καθημερινα)$B1"))
+                ?.let { recurrence = Recurrence.DAILY; b.consume(it); return@run }
+            b.find(rx("${B0}(?:every week|each week|weekly|καθε εβδομαδα|εβδομαδιαια)$B1"))
+                ?.let { recurrence = Recurrence.WEEKLY; b.consume(it); return@run }
+        }
+
+        // ---------- reminder offset ----------
+        val remindVerb = rx("${B0}(?:remind me|reminder|ping me|alert me|notify me|θυμισε μου|θυμησε μου|υπενθυμισε μου|υπενθυμιση|ειδοποιησε με)$B1")
+        val wantsReminder = b.find(remindVerb) != null
+        run {
+            val before = "(?:before|beforehand|earlier|ahead|in advance|prior)"
+            b.find(rx("${B0}(?:and )?(?:(?:remind me|ping me|alert me|notify me|with a reminder) )?half an hour $before$B1"))
+                ?.let { reminder = 30; b.consume(it); return@run }
+            b.find(rx("${B0}(?:and )?(?:(?:remind me|ping me|alert me|notify me|with a reminder) )?(?:a )?quarter of an hour $before$B1"))
+                ?.let { reminder = 15; b.consume(it); return@run }
+            b.find(rx("${B0}(?:and )?(?:(?:remind me|ping me|alert me|notify me|with a reminder) )?(an|a|$NUMX_EN) (minutes?|mins?|hours?|hrs?|days?) $before$B1"))?.let { m ->
+                val n = if (m.groupValues[1] == "a" || m.groupValues[1] == "an") 1 else num(m.groupValues[1]) ?: 0
+                val u = m.groupValues[2]
+                reminder = n * when { u.startsWith("h") -> 60; u.startsWith("d") -> 1440; else -> 1 }
+                b.consume(m); return@run
+            }
+            b.find(rx("${B0}(?:και )?(?:(?:θυμισε μου|θυμησε μου|υπενθυμισε μου|ειδοποιησε με) )?μιση ωρα (?:πριν|νωριτερα|νωριτερα)$B1"))
+                ?.let { reminder = 30; b.consume(it); return@run }
+            b.find(rx("${B0}(?:και )?(?:(?:θυμισε μου|θυμησε μου|υπενθυμισε μου|ειδοποιησε με) )?(?:ενα )?τεταρτο (?:πριν|νωριτερα)$B1"))
+                ?.let { reminder = 15; b.consume(it); return@run }
+            b.find(rx("${B0}(?:και )?(?:(?:θυμισε μου|θυμησε μου|υπενθυμισε μου|ειδοποιησε με) )?$NUM_GR (λεπτα|λεπτο|ωρεσ|ωρα|μερεσ|μερα|ημερεσ|ημερα) (?:πριν|νωριτερα)$B1"))?.let { m ->
+                val n = num(m.groupValues[1]) ?: 0
+                val u = m.groupValues[2]
+                reminder = n * when { u.startsWith("ωρ") -> 60; u.startsWith("μερ") || u.startsWith("ημερ") -> 1440; else -> 1 }
+                b.consume(m); return@run
+            }
+        }
+
+        // ---------- relative time: "in 20 minutes" / "σε μιση ωρα" ----------
+        run {
+            b.find(rx("${B0}in half an hour$B1|${B0}σε μιση ωρα$B1"))?.let {
+                val t = now.plusMinutes(30); date = t.toLocalDate(); time = t.toLocalTime().withSecond(0).withNano(0)
+                b.consume(it); return@run
+            }
+            b.find(rx("${B0}in (an|a|$NUMX_EN) (minutes?|mins?|hours?|hrs?)$B1"))?.let { m ->
+                val n = if (m.groupValues[1] == "a" || m.groupValues[1] == "an") 1 else num(m.groupValues[1]) ?: 0
+                val t = if (m.groupValues[2].startsWith("h")) now.plusHours(n.toLong()) else now.plusMinutes(n.toLong())
+                date = t.toLocalDate(); time = t.toLocalTime().withSecond(0).withNano(0)
+                b.consume(m); return@run
+            }
+            b.find(rx("${B0}σε $NUM_GR (λεπτα|λεπτο|ωρεσ|ωρα)$B1"))?.let { m ->
+                val n = num(m.groupValues[1]) ?: 0
+                val t = if (m.groupValues[2].startsWith("ωρ")) now.plusHours(n.toLong()) else now.plusMinutes(n.toLong())
+                date = t.toLocalDate(); time = t.toLocalTime().withSecond(0).withNano(0)
+                b.consume(m); return@run
+            }
+        }
+
+        // ---------- dates ----------
+        fun yearFor(month: Int, day: Int, year: String?): LocalDate? {
+            val y = year?.toIntOrNull()?.let { if (it < 100) 2000 + it else it }
+            return runCatching {
+                if (y != null) LocalDate.of(y, month, day)
+                else LocalDate.of(today.year, month, day).let { if (it.isBefore(today)) it.plusYears(1) else it }
+            }.getOrNull()
+        }
+        run {
+            if (date != null) return@run
+            // 12 December / 12th of December / 12 Δεκεμβρίου
+            b.find(rx("${B0}(?:on )?(?:the )?(\\d{1,2})(?:st|nd|rd|th)?(?: of)? $MONTH_EN(?: (\\d{4}))?$B1"))?.let { m ->
+                yearFor(monthIndex(m.groupValues[2], false), m.groupValues[1].toInt(), m.groupValues[3].ifEmpty { null })
+                    ?.let { date = it; b.consume(m); return@run }
+            }
+            b.find(rx("${B0}(?:on )?$MONTH_EN (?:the )?(\\d{1,2})(?:st|nd|rd|th)?(?:,? (\\d{4}))?$B1"))?.let { m ->
+                yearFor(monthIndex(m.groupValues[1], false), m.groupValues[2].toInt(), m.groupValues[3].ifEmpty { null })
+                    ?.let { date = it; b.consume(m); return@run }
+            }
+            b.find(rx("${B0}(?:(?:την|τη|στισ|στην|στη) )?(\\d{1,2}|${GR_NUM.keys.joinToString("|")}) $MONTH_GR(?: (\\d{4}))?$B1"))?.let { m ->
+                val d = num(m.groupValues[1]) ?: 0
+                yearFor(monthIndex(m.groupValues[2], true), d, m.groupValues[3].ifEmpty { null })
+                    ?.let { date = it; b.consume(m); return@run }
+            }
+            // 12/12 or 12/12/2026 (day first)
+            b.find(rx("${B0}(?:on |την |τη |στισ )?(\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))?$B1"))?.let { m ->
+                yearFor(m.groupValues[2].toInt(), m.groupValues[1].toInt(), m.groupValues[3].ifEmpty { null })
+                    ?.let { date = it; b.consume(m); return@run }
+            }
+            // relative words
+            b.find(rx("${B0}(?:the )?day after tomorrow$B1|${B0}μεθαυριο$B1"))
+                ?.let { date = today.plusDays(2); b.consume(it); return@run }
+            b.find(rx("${B0}tomorrow$B1|${B0}αυριο$B1"))?.let { date = today.plusDays(1); b.consume(it); return@run }
+            b.find(rx("${B0}tonight$B1|${B0}αποψε$B1"))?.let { date = today; dayPart = DayPart.PM; b.consume(it); return@run }
+            b.find(rx("${B0}today$B1|${B0}σημερα$B1"))?.let { date = today; b.consume(it); return@run }
+            b.find(rx("${B0}in (a|one|$NUMX_EN) (days?|weeks?)$B1"))?.let { m ->
+                val n = if (m.groupValues[1] == "a") 1 else num(m.groupValues[1]) ?: 1
+                date = if (m.groupValues[2].startsWith("w")) today.plusWeeks(n.toLong()) else today.plusDays(n.toLong())
+                b.consume(m); return@run
+            }
+            b.find(rx("${B0}σε $NUM_GR (μερεσ|ημερεσ|μερα|ημερα|εβδομαδεσ|εβδομαδα)$B1"))?.let { m ->
+                val n = num(m.groupValues[1]) ?: 1
+                date = if (m.groupValues[2].startsWith("εβδ")) today.plusWeeks(n.toLong()) else today.plusDays(n.toLong())
+                b.consume(m); return@run
+            }
+            b.find(rx("${B0}(?:this |the )?weekend$B1|${B0}(?:το |αυτο το )?σαββατοκυριακο$B1"))?.let {
+                date = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY)); b.consume(it); return@run
+            }
+            b.find(rx("${B0}(?:by |at )?(?:the )?end of (?:the |this )?week$B1|${B0}(?:μεχρι )?το τελοσ τησ εβδομαδασ$B1"))?.let {
+                date = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.FRIDAY)); b.consume(it); return@run
+            }
+            b.find(rx("${B0}next week$B1|${B0}την (?:επομενη|αλλη|ερχομενη) εβδομαδα$B1"))?.let {
+                date = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)); b.consume(it); return@run
+            }
+            // weekdays
+            val en = b.find(rx("${B0}(?:(this coming|this|next|coming|on) )?$WD_EN$B1"))
+            val gr = b.find(rx("${B0}(?:(αυτη την|αυτην την|αυτη τη|αυτο το|την επομενη|την αλλη|την ερχομενη|το επομενο|το αλλο|το ερχομενο|την|τη|το) )?$WD_GR$B1"))
+            val m = en ?: gr ?: return@run
+            val dow = (if (m === en) EN_WD[m.groupValues[2]] else GR_WD[m.groupValues[2]]) ?: return@run
+            val mod = m.groupValues[1]
+            val upcoming = today.with(TemporalAdjusters.next(dow)) // 1..7 days ahead
+            val fmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+            when {
+                mod == "next" || mod.contains("επομεν") || mod.contains("αλλη") || mod.contains("αλλο") -> {
+                    val alt = upcoming.plusWeeks(1)
+                    date = upcoming
+                    clar += Clarification(
+                        Clarification.Kind.DATE,
+                        "Which ${dow.getDisplayName(TextStyle.FULL, Locale.ENGLISH)} do you mean?",
+                        listOf(ClarOption(upcoming.format(fmt), date = upcoming), ClarOption(alt.format(fmt), date = alt)),
+                    )
+                }
+                mod.startsWith("this") || mod.startsWith("αυτ") || mod == "coming" || mod.contains("ερχομεν") ->
+                    date = today.with(TemporalAdjusters.nextOrSame(dow))
+                today.dayOfWeek == dow && recurrence == Recurrence.NONE -> {
+                    date = today
+                    clar += Clarification(
+                        Clarification.Kind.DATE,
+                        "Today or next ${dow.getDisplayName(TextStyle.FULL, Locale.ENGLISH)}?",
+                        listOf(ClarOption("Today (${today.format(fmt)})", date = today), ClarOption(upcoming.format(fmt), date = upcoming)),
+                    )
+                }
+                else -> date = if (today.dayOfWeek == dow) today else upcoming
+            }
+            b.consume(m)
+        }
+
+        // ---------- time of day ----------
+        var hour: Int? = null
+        var minute = 0
+        var explicitAmPm: DayPart? = null
+        run {
+            if (time != null) return@run
+            b.find(rx("${B0}(?:at |by |around )?(?:noon|midday)$B1|${B0}(?:στισ )?12 το μεσημερι$B1"))?.let {
+                hour = 12; explicitAmPm = DayPart.PM; b.consume(it); return@run
+            }
+            b.find(rx("${B0}(?:at |by |around )?midnight$B1|${B0}τα μεσανυχτα$B1"))?.let {
+                hour = 0; explicitAmPm = DayPart.AM; b.consume(it); return@run
+            }
+            val ampm = "(?:\\s*([ap])\\.?\\s?m(?:\\.|$B1))"
+            // 15:30 / 3:30 pm / 3.30 p.m.
+            b.find(rx("${B0}(?:at |by |around |from |στισ |στη |στην |γυρω στισ |κατα τισ )?(\\d{1,2})[:.](\\d{2})$ampm?"))?.let { m ->
+                hour = m.groupValues[1].toInt(); minute = m.groupValues[2].toInt()
+                if (m.groupValues[3].isNotEmpty()) explicitAmPm = if (m.groupValues[3] == "a") DayPart.AM else DayPart.PM
+                b.consume(m); return@run
+            }
+            // 3 pm / three p.m.
+            b.find(rx("${B0}(?:at |by |around |from )?$NUM_EN$ampm"))?.let { m ->
+                hour = num(m.groupValues[1]); explicitAmPm = if (m.groupValues[2] == "a") DayPart.AM else DayPart.PM
+                b.consume(m); return@run
+            }
+            // half past three / quarter past / quarter to
+            b.find(rx("${B0}(?:at )?(half|quarter) (past|to) $NUM_EN$B1"))?.let { m ->
+                val h = num(m.groupValues[3]) ?: return@let
+                if (m.groupValues[1] == "half") { hour = h; minute = 30 }
+                else if (m.groupValues[2] == "past") { hour = h; minute = 15 }
+                else { hour = (h + 11) % 12; if (hour == 0) hour = 12; minute = 45 }
+                b.consume(m); return@run
+            }
+            // 9 o'clock
+            b.find(rx("${B0}(?:at |by |around )?$NUM_EN ?o'?\\s?clock$B1"))?.let { m ->
+                hour = num(m.groupValues[1]); b.consume(m); return@run
+            }
+            // at 9 / at nine thirty / at 9 30
+            b.find(rx("${B0}(?:at|by|around) $NUM_EN(?: (\\d{2}|thirty|fifteen|forty five|forty-five))?$B1(?! ?(?:minutes?|mins?|hours?|days?|%|percent))"))?.let { m ->
+                val h = num(m.groupValues[1]) ?: return@let
+                if (h > 23) return@let
+                hour = h; minute = num(m.groupValues[2].ifEmpty { null }) ?: 0
+                b.consume(m); return@run
+            }
+            // Greek: στις 9 / στις εννέα / στη μία, + και μισή / και τέταρτο / και 20 / παρά τέταρτο
+            b.find(rx("${B0}(?:γυρω |κατα |περιπου )?(?:στισ|στη|στην|τισ) $NUM_GR(?: (και|παρα) (μιση|τεταρτο|$NUM_GR))?$B1(?! ?(?:λεπτα|ωρεσ|μερεσ))"))?.let { m ->
+                val h = num(m.groupValues[1]) ?: return@let
+                if (h > 24) return@let
+                hour = h
+                val sign = m.groupValues[2]; val part = m.groupValues[3]
+                val mins = when (part) { "" -> 0; "μιση" -> 30; "τεταρτο" -> 15; else -> num(part) ?: 0 }
+                if (sign == "παρα") { hour = (h + 23) % 24; minute = 60 - mins } else minute = mins
+                b.consume(m); return@run
+            }
+        }
+        // day part words (after the time, e.g. "in the morning", "το πρωί", "π.μ.")
+        run {
+            b.find(rx("${B0}(?:in the |this )?morning$B1|${B0}(?:το )?πρωι$B1|${B0}π\\.? ?μ\\.?(?![\\p{L}])|${B0}τα ξημερωματα$B1"))?.let {
+                dayPart = DayPart.AM; b.consume(it); return@run
+            }
+            b.find(rx("${B0}(?:in the |this )?(afternoon|evening)$B1|${B0}at night$B1|${B0}(?:το )?(απογευμα|βραδυ)$B1|${B0}μ\\.? ?μ\\.?(?![\\p{L}])"))?.let {
+                dayPart = DayPart.PM; b.consume(it); return@run
+            }
+            b.find(rx("${B0}(?:το )?μεσημερι$B1|${B0}lunchtime$B1|${B0}at lunch$B1"))?.let {
+                if (hour == null) { hour = 12 }
+                dayPart = DayPart.PM; b.consume(it); return@run
+            }
+        }
+        if (hour == null && dayPart != null && time == null) {
+            // "tomorrow morning" without a clock time
+            hour = if (dayPart == DayPart.AM) 9 else 18
+        }
+        hour?.let { h0 ->
+            val h = h0.coerceIn(0, 23)
+            val m = minute.coerceIn(0, 59)
+            val part = explicitAmPm ?: dayPart
+            time = when {
+                h >= 13 || h == 0 -> LocalTime.of(h, m)
+                part == DayPart.PM -> LocalTime.of(if (h == 12) 12 else h + 12, m)
+                part == DayPart.AM -> LocalTime.of(if (h == 12) 0 else h, m)
+                h == 12 -> LocalTime.of(12, m)
+                // Business-day reading: 8-11 = morning, 1-4 = afternoon. Only 5-7 are truly ambiguous.
+                h in 8..11 -> LocalTime.of(h, m)
+                h in 1..4 -> LocalTime.of(h + 12, m)
+                else -> {
+                    val am = LocalTime.of(h, m); val pm = LocalTime.of(h + 12, m)
+                    clar += Clarification(
+                        Clarification.Kind.TIME,
+                        "Morning or evening?",
+                        listOf(ClarOption("${fmtTime(am)} (morning)", time = am), ClarOption("${fmtTime(pm)} (afternoon/evening)", time = pm)),
+                    )
+                    // working-hours guess until the user picks
+                    if (h in 7..11) am else pm
+                }
+            }
+        }
+
+        // ---------- location ----------
+        run {
+            val stopEn = setOf("and", "with", "to", "for", "on", "at", "by", "about", "regarding", "remind", "re", "next", "this", "tomorrow", "today")
+            val skipEn = setOf("morning", "afternoon", "evening", "night", "end", "weekend", "beginning", "moment", "latest", "same")
+            b.find(rx("${B0}(?:at|in) the ([\\p{L}'-]+(?: [\\p{L}'-]+){0,3})"))?.let { m ->
+                val words = m.groupValues[1].split(" ")
+                if (words.first() in skipEn) return@let
+                val kept = words.takeWhile { it !in stopEn }
+                if (kept.isEmpty()) return@let
+                val start = m.groups[1]!!.range.first
+                val end = start + kept.joinToString(" ").length - 1
+                location = text.substring(start, end + 1)
+                b.consume(m.range.first..end); return@run
+            }
+            // "in Athens" / "at Visa HQ" — capitalised in the original transcript
+            Regex("${B0}(?:at|in) (\\p{Lu}[\\p{L}'-]*(?: \\p{Lu}[\\p{L}'-]*){0,2})").find(b.remainingOriginal())?.let { m ->
+                if (m.groupValues[1].lowercase() in setOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")) return@let
+                location = m.groupValues[1]; b.consume(m.range); return@run
+            }
+            val stopGr = setOf("και", "να", "με", "για", "την", "τον", "το", "τη", "στισ", "σε", "οτι", "που")
+            val skipGr = setOf("πρωι", "μεσημερι", "απογευμα", "βραδυ", "τηλεφωνο", "ωρα", "μεταξυ")
+            // "στον Γιώργο" after a verb like τηλεφώνησε/στείλε is a person, not a place
+            val talkVerb = rx("${B0}(?:τηλεφων|παρε τηλεφωνο|στειλ|πεσ|γραψ|μιλησ|ενημερωσ|απαντησ|email|mail)")
+            if (b.find(talkVerb) != null) return@run
+            b.find(rx("${B0}(?:στο|στη|στην|στα) (\\p{L}+(?: \\p{L}+){0,2})"))?.let { m ->
+                val words = m.groupValues[1].split(" ")
+                if (words.first() in skipGr || words.first() in stopGr) return@let
+                val kept = words.takeWhile { it !in stopGr }
+                if (kept.isEmpty()) return@let
+                val start = m.groups[1]!!.range.first
+                val end = start + kept.joinToString(" ").length - 1
+                location = text.substring(start, end + 1)
+                b.consume(m.range.first..end)
+            }
+        }
+
+        // ---------- title ----------
+        val title = cleanTitle(b.remainingOriginal()).ifEmpty { if (greek) "Υπενθύμιση" else "Reminder" }
+
+        // ---------- defaults ----------
+        val dateImplicit = date == null
+        var d = date ?: today
+        if (dateImplicit && time != null && !LocalDateTime.of(d, time).isAfter(now)) d = d.plusDays(1)
+        if (recurrence == Recurrence.WEEKLY && weekDays.isNotEmpty() && d.dayOfWeek !in weekDays) {
+            while (d.dayOfWeek !in weekDays) d = d.plusDays(1)
+        }
+        if (reminder == null) reminder = when {
+            wantsReminder && time != null -> 0
+            wantsReminder -> 0 // flexible task: reminder at 09:00 that day
+            time != null -> defaultReminder
+            else -> null
+        }
+
+        val lowerAll = b.norm
+        val category = if (PERSONAL_WORDS.any { lowerAll.contains(it) }) Category.PERSONAL else Category.WORK
+
+        return ParseResult(
+            draft = Draft(
+                title = title, date = d, time = time, reminderMinutesBefore = reminder,
+                recurrence = recurrence, weekDays = weekDays, location = location, category = category,
+            ),
+            clarifications = clar,
+            transcript = text,
+            greek = greek,
+            dateImplicit = dateImplicit,
+        )
+    }
+
+    /** Apply a chosen clarification option to a draft. */
+    fun apply(result: ParseResult, draft: Draft, option: ClarOption, now: LocalDateTime = LocalDateTime.now()): Draft {
+        var d = draft
+        option.date?.let { d = d.copy(date = it) }
+        option.time?.let { t ->
+            d = d.copy(time = t)
+            if (result.dateImplicit) {
+                val today = now.toLocalDate()
+                d = d.copy(date = if (LocalDateTime.of(today, t).isAfter(now)) today else today.plusDays(1))
+            }
+        }
+        return d
+    }
+
+    fun fmtTime(t: LocalTime): String = t.format(DateTimeFormatter.ofPattern("HH:mm"))
+
+    // ---------- title cleanup ----------
+    private val PREFIXES = listOf(
+        // English
+        "please", "hey", "ok", "okay", "can you", "could you", "would you", "i want to", "i need to", "i have to",
+        "i must", "don't forget to", "dont forget to", "remember to", "remind me to", "remind me that",
+        "remind me about", "remind me", "set a reminder to", "set a reminder for", "set a reminder", "set up",
+        "schedule", "add", "create", "put", "book", "make", "new", "a task to", "a task for", "a task", "task to",
+        "task", "a to-do to", "a todo to", "to-do", "todo", "a reminder to", "a reminder for", "a reminder",
+        "reminder to", "reminder", "an appointment", "to", "a", "an", "for", "that",
+        // Greek (normalised)
+        "παρακαλω", "θυμισε μου να", "θυμισε μου οτι", "θυμισε μου για", "θυμισε μου", "θυμησε μου να",
+        "θυμησε μου", "υπενθυμισε μου να", "υπενθυμισε μου", "προγραμματισε", "προσθεσε", "βαλε", "κλεισε",
+        "φτιαξε", "καταχωρησε", "σημειωσε", "μια εργασια να", "μια εργασια για", "μια εργασια", "εργασια να",
+        "εργασια", "μια υπενθυμιση να", "μια υπενθυμιση για", "μια υπενθυμιση", "υπενθυμιση να",
+        "υπενθυμιση για", "υπενθυμιση", "πρεπει να", "να", "ενα", "μια", "για",
+    ).sortedByDescending { it.length }
+
+    private val SUFFIXES = listOf(
+        "and remind me", "remind me", "and", "please", "for", "on", "at", "by", "with a reminder", "then",
+        "και θυμισε μου", "θυμισε μου", "και", "παρακαλω", "στισ", "την", "τη", "το", "για", "σε",
+    ).sortedByDescending { it.length }
+
+    private fun norm(s: String) = buildString {
+        for (c in s) {
+            var n = Normalizer.normalize(c.toString(), Normalizer.Form.NFD)[0].lowercaseChar()
+            if (n == 'ς') n = 'σ'
+            if (n == '’') n = '\''
+            append(n)
+        }
+    }
+
+    fun cleanTitle(raw: String): String {
+        var s = raw.replace(Regex("\\s+"), " ").trim().trim(',', '.', ';', ':', '!', '?', '-', ' ', '«', '»', '"')
+        var changed = true
+        while (changed && s.isNotEmpty()) {
+            changed = false
+            val n = norm(s)
+            for (p in PREFIXES) {
+                if (n.startsWith("$p ") || n == p) {
+                    s = s.substring(p.length).trim().trimStart(',', '.', ':', ' ')
+                    changed = true; break
+                }
+            }
+            if (changed) continue
+            val n2 = norm(s)
+            for (p in SUFFIXES) {
+                if (n2.endsWith(" $p") || n2 == p) {
+                    s = s.substring(0, s.length - p.length).trim().trimEnd(',', '.', ':', ' ')
+                    changed = true; break
+                }
+            }
+            s = s.trim().trim(',', '.', ';', ':', '!', '?', '-', ' ', '«', '»', '"')
+        }
+        s = s.replace(Regex(" ([,.])"), "$1").replace(Regex(",\\s*,"), ",")
+        return s.replaceFirstChar { it.titlecase() }
+    }
+}

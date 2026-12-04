@@ -1,0 +1,92 @@
+package com.tempo.planner.reminders
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import com.tempo.planner.core.Entry
+import com.tempo.planner.data.Repo
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+/**
+ * Schedules exactly one pending Android alarm per entry: its next reminder.
+ * When that alarm fires, the receiver shows the notification and schedules the following one.
+ */
+object Reminders {
+    const val ACTION_FIRE = "com.tempo.planner.action.REMINDER"
+    const val ACTION_DONE = "com.tempo.planner.action.DONE"
+    const val ACTION_SNOOZE = "com.tempo.planner.action.SNOOZE"
+    const val EXTRA_ID = "id"
+    const val EXTRA_DATE = "date"
+    const val EXTRA_TRIGGER = "trigger"
+    const val EXTRA_TEST = "test"
+    const val EXTRA_SNOOZED = "snoozed"
+
+    private fun intent(ctx: Context, kind: String, id: String) =
+        Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_FIRE).setData(Uri.parse("tempo://$kind/$id"))
+
+    private fun am(ctx: Context) = ctx.getSystemService(AlarmManager::class.java)
+
+    fun canScheduleExact(ctx: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am(ctx).canScheduleExactAlarms()
+
+    fun toMillis(t: LocalDateTime): Long = t.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    fun fromMillis(m: Long): LocalDateTime = LocalDateTime.ofInstant(Instant.ofEpochMilli(m), ZoneId.systemDefault())
+
+    /** (Re)schedule the next reminder of [e] after [after]. Cancels any previous alarm for it. */
+    fun schedule(ctx: Context, e: Entry, after: LocalDateTime = LocalDateTime.now()) {
+        cancel(ctx, e.id, includeSnooze = false)
+        val (date, at) = e.nextReminder(after) ?: return
+        val millis = toMillis(at)
+        val i = intent(ctx, "entry", e.id)
+            .putExtra(EXTRA_ID, e.id)
+            .putExtra(EXTRA_DATE, date.toString())
+            .putExtra(EXTRA_TRIGGER, millis)
+        setAlarm(ctx, millis, i)
+    }
+
+    fun snooze(ctx: Context, id: String, date: LocalDate, minutes: Int) {
+        val millis = System.currentTimeMillis() + minutes * 60_000L
+        val i = intent(ctx, "snooze", id)
+            .putExtra(EXTRA_ID, id)
+            .putExtra(EXTRA_DATE, date.toString())
+            .putExtra(EXTRA_SNOOZED, true)
+        setAlarm(ctx, millis, i)
+    }
+
+    /** A real alarm through the same path as normal reminders, for testing on the phone. */
+    fun scheduleTest(ctx: Context, seconds: Int) {
+        val millis = System.currentTimeMillis() + seconds * 1000L
+        val i = intent(ctx, "test", "test").putExtra(EXTRA_TEST, true)
+        setAlarm(ctx, millis, i)
+    }
+
+    fun cancel(ctx: Context, id: String, includeSnooze: Boolean = true) {
+        val kinds = if (includeSnooze) listOf("entry", "snooze") else listOf("entry")
+        for (k in kinds) {
+            PendingIntent.getBroadcast(ctx, 0, intent(ctx, k, id), PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+                ?.let { am(ctx).cancel(it); it.cancel() }
+        }
+    }
+
+    fun rescheduleAll(ctx: Context) {
+        Repo.init(ctx)
+        Repo.entries.value.forEach { schedule(ctx, it) }
+    }
+
+    private fun setAlarm(ctx: Context, millis: Long, i: Intent) {
+        val pi = PendingIntent.getBroadcast(ctx, 0, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val am = am(ctx)
+        try {
+            if (canScheduleExact(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
+            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
+        } catch (_: SecurityException) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
+        }
+    }
+}
