@@ -1,0 +1,231 @@
+package com.tempo.planner.ui
+
+import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.core.app.ActivityOptionsCompat
+import app.cash.paparazzi.DeviceConfig
+import app.cash.paparazzi.Paparazzi
+import com.android.resources.Density
+import com.android.resources.ScreenOrientation
+import com.tempo.planner.R
+import com.tempo.planner.core.AnswerLine
+import com.tempo.planner.core.Category
+import com.tempo.planner.core.Draft
+import com.tempo.planner.core.Entry
+import com.tempo.planner.core.Recurrence
+import com.tempo.planner.core.Reply
+import com.tempo.planner.core.VoiceOption
+import com.tempo.planner.core.VoiceParser
+import com.tempo.planner.speech.Dictation
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+
+/**
+ * Layout check: renders every screen on the Galaxy Z Flip6 main and cover screens, at several
+ * display-zoom and font-size settings. Images land in app/build/reports/paparazzi/.
+ * Plain `test` only renders (nothing to compare against), so it never fails a build on looks.
+ */
+@RunWith(Parameterized::class)
+class LayoutSnapshots(private val c: Cfg) {
+
+    /** One phone setup: screen size in pixels, density (Samsung "screen zoom") and font scale. */
+    data class Cfg(
+        val name: String, val w: Int, val h: Int, val density: Density, val font: Float,
+        val cover: Boolean, val landscape: Boolean = false,
+    ) {
+        override fun toString() = name
+    }
+
+    companion object {
+        // Flip6 main screen 1080 × 2640 px; cover screen 720 × 748 px.
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun configs() = listOf(
+            Cfg("main_default", 1080, 2640, Density.DPI_450, 1.0f, cover = false),
+            Cfg("main_zoomout", 1080, 2640, Density.DPI_420, 1.0f, cover = false),
+            Cfg("main_zoomin", 1080, 2640, Density.XXHIGH, 1.0f, cover = false),
+            Cfg("main_font130", 1080, 2640, Density.DPI_450, 1.3f, cover = false),
+            Cfg("main_font200_zoomin", 1080, 2640, Density.XXHIGH, 2.0f, cover = false),
+            Cfg("main_landscape", 2640, 1080, Density.DPI_450, 1.0f, cover = false, landscape = true),
+            Cfg("main_landscape_font130", 2640, 1080, Density.DPI_450, 1.3f, cover = false, landscape = true),
+            Cfg("cover_default", 720, 748, Density.XHIGH, 1.0f, cover = true),
+            Cfg("cover_font130", 720, 748, Density.XHIGH, 1.3f, cover = true),
+            Cfg("cover_font200", 720, 748, Density.XHIGH, 2.0f, cover = true),
+            Cfg("cover_zoomin", 720, 748, Density.DPI_360, 1.0f, cover = true),
+        )
+
+        val NOW: LocalDateTime = LocalDateTime.of(2026, 12, 7, 10, 30) // a Monday
+        val TODAY: LocalDate = NOW.toLocalDate()
+
+        fun sample(): List<Entry> {
+            val t = TODAY
+            return listOf(
+                Entry(title = "Weekly sales pipeline review with the regional team", date = t, time = LocalTime.of(8, 30), location = "Board room 3, 4th floor", reminders = listOf(15)),
+                Entry(title = "Coffee with Nikos", date = t, time = LocalTime.of(9, 45), category = Category.PERSONAL),
+                Entry(title = "Συνάντηση με τον Παπαδόπουλο για την ανανέωση της σύμβασης συνεργασίας", date = t, time = LocalTime.of(11, 0), location = "Γραφεία Αθηνών, Λεωφόρος Κηφισίας 124", reminders = listOf(60, 15)),
+                Entry(title = "Call with Visa", date = t, time = LocalTime.of(12, 30), recurrence = Recurrence.WEEKLY, weekDays = setOf(DayOfWeek.MONDAY)),
+                Entry(title = "Lunch", date = t, time = LocalTime.of(13, 30), category = Category.PERSONAL),
+                Entry(title = "Operations KPI dashboard sign-off", date = t, time = LocalTime.of(15, 0)),
+                Entry(title = "Γυμναστήριο", date = t, time = LocalTime.of(19, 0), category = Category.PERSONAL),
+                Entry(title = "Send the revised commercial proposal to the partner", date = t, taskReminderTime = LocalTime.of(9, 0)),
+                Entry(title = "Πληρωμή λογαριασμού ρεύματος και ενοικίου", date = t, category = Category.PERSONAL),
+                Entry(title = "Approve Q1 budget", date = t),
+                Entry(title = "Follow up with the logistics supplier about the delayed shipment", date = t.minusDays(2)),
+                Entry(title = "Dentist", date = t.plusDays(1), time = LocalTime.of(17, 30), category = Category.PERSONAL),
+                Entry(title = "Board meeting", date = t.plusDays(3), time = LocalTime.of(10, 0)),
+                Entry(title = "Γενέθλια Μαρίας", date = t.plusDays(5), category = Category.PERSONAL),
+            )
+        }
+    }
+
+    @get:Rule
+    val paparazzi = Paparazzi(
+        deviceConfig = deviceFor(c.h),
+        theme = "android:Theme.Material.NoActionBar",
+        maxPercentDifference = 100.0,
+    )
+
+    private fun deviceFor(heightPx: Int) = DeviceConfig(
+        screenWidth = c.w, screenHeight = heightPx,
+        xdpi = c.density.dpiValue, ydpi = c.density.dpiValue,
+        density = c.density, fontScale = c.font,
+        orientation = if (c.landscape) ScreenOrientation.LANDSCAPE else ScreenOrientation.PORTRAIT,
+        softButtons = false,
+    )
+
+    private fun vm(): MainViewModel {
+        val app = Application()
+        ContextWrapper::class.java.getDeclaredMethod("attachBaseContext", Context::class.java)
+            .apply { isAccessible = true }.invoke(app, paparazzi.context)
+        return MainViewModel(app).apply { now = NOW; selectedDate = TODAY }
+    }
+
+    private val noResults = object : ActivityResultRegistryOwner {
+        override val activityResultRegistry = object : ActivityResultRegistry() {
+            override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) = Unit
+        }
+    }
+
+    private fun shot(name: String, content: @Composable () -> Unit) {
+        paparazzi.snapshot(name) {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides noResults) {
+                TempoTheme { Box(Modifier.fillMaxSize().background(Tempo.Ink)) { content() } }
+            }
+        }
+    }
+
+    private val status = SetupStatus(notifications = true, exactAlarms = true, battery = false, microphone = true, speech = true)
+    private val voiceUi = VoiceUi(
+        voices = listOf(VoiceOption("en-gb-x-gba-local", "en-GB"), VoiceOption("el-gr-x-vfz-local", "el-GR")),
+        loaded = true, engineName = "Speech Services by Google", onPreview = { _, _, _, _ -> }, onOpenSpeechSettings = {},
+    )
+
+    @Test
+    fun home() {
+        val e = sample()
+        if (c.cover) {
+            shot("cover_home") { HomeCover(vm(), e, OrbState.IDLE) {} }
+            shot("cover_today") { CoverToday(vm(), e) }
+        } else {
+            ViewMode.values().forEach { mode ->
+                val m = vm().apply { changeView(mode) }
+                shot("home_${mode.name.lowercase()}") { HomeFull(m, e, SnackbarHostState(), OrbState.IDLE) {} }
+            }
+            shot("home_empty") { HomeFull(vm().apply { changeView(ViewMode.DAY) }, emptyList(), SnackbarHostState(), OrbState.IDLE) {} }
+        }
+    }
+
+    /** The whole scrolling page, on an extra-tall screen of the same width. */
+    @Test
+    fun fullPages() {
+        if (c.landscape) return
+        paparazzi.unsafeUpdateConfig(deviceConfig = deviceFor(c.h * 3))
+        val e = sample()
+        shot("settings_all") { SettingsScreen(vm(), c.cover, status, voiceUi, {}, {}, {}, {}) }
+        if (c.cover) {
+            shot("cover_today_all") { CoverToday(vm(), e) }
+        } else {
+            shot("home_day_all") { HomeFull(vm().apply { changeView(ViewMode.DAY) }, e, SnackbarHostState(), OrbState.IDLE) {} }
+            shot("home_week_all") { HomeFull(vm().apply { changeView(ViewMode.WEEK) }, e, SnackbarHostState(), OrbState.IDLE) {} }
+        }
+    }
+
+    @Test
+    fun forms() {
+        val parsed = VoiceParser.parse("Meeting with the regional sales team on Tuesday at 5 about the new distribution contract", NOW)
+        val greek = VoiceParser.parse("Συνάντηση με τον Παπαδόπουλο την Πέμπτη στις 11 στα γραφεία της Κηφισίας", NOW)
+        val existing = sample()[2]
+        listOf(
+            "form_new" to FormState(parsed.draft, parsed),
+            "form_greek" to FormState(greek.draft, greek),
+            "form_edit_series" to FormState(Draft(title = "Call with Visa", date = TODAY, time = LocalTime.of(12, 30), recurrence = Recurrence.WEEKLY), existing = sample()[3], occurrence = TODAY),
+            "form_edit" to FormState(Draft(title = existing.title, date = existing.date, time = existing.time, location = existing.location, reminders = existing.reminders), existing = existing),
+        ).forEach { (name, f) ->
+            shot(name) {
+                Column(Modifier.fillMaxSize()) {
+                    VoiceBar(OrbState.IDLE, "", 0f) {}
+                    EntryForm(f, c.cover, TODAY, {}, { _, _ -> }, {}, {}, {}, {}, if (f.existing != null) ({}) else null)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun overlays() {
+        val lines = sample().filter { it.time != null && it.date == TODAY }.map { AnswerLine(it.date, it.time, it.title, it.id) }
+        val answer = Reply.Answer("Today · ${lines.size} appointments", lines, "")
+        shot("overlay_answer") {
+            AssistantOverlay(Dictation.State.Idle, OrbState.SPEAKING, Convo(heard = "What do I have today?", reply = "You have 7 appointments today. Next is the meeting with Papadopoulos at 11.", answer = answer), "en", c.cover, {}, {}, null, {}, {}, { _, _ -> })
+        }
+        shot("overlay_listening") {
+            AssistantOverlay(Dictation.State.Listening("Μετέφερε την κλήση με τη Visa για την Πέμπτη στις πέντε το απόγευμα", 0.5f), OrbState.LISTENING, null, "el", c.cover, {}, {}, null, {}, {}, { _, _ -> })
+        }
+        shot("overlay_failed") {
+            AssistantOverlay(Dictation.State.Failed("Didn't catch that. Check your connection or try again.", true), OrbState.IDLE, null, "en", c.cover, {}, {}, null, {}, {}, { _, _ -> })
+        }
+        shot("lock") { LockScreen {} }
+    }
+
+    @Test
+    fun widget() {
+        if (c.landscape) return
+        // Widget sizes in dp: smallest allowed, typical home screen 3×2 / 4×2, and the cover-screen panel.
+        listOf(180 to 110, 250 to 110, 340 to 160, 360 to 300).forEach { (w, h) ->
+            val v = View.inflate(paparazzi.context, R.layout.widget_next, null)
+            v.findViewById<TextView>(R.id.widget_title).text = "Συνάντηση με τον Παπαδόπουλο για την ανανέωση της σύμβασης"
+            v.findViewById<TextView>(R.id.widget_when).text = "Today · 11:00 · Γραφεία Αθηνών, Λεωφόρος Κηφισίας 124"
+            v.findViewById<TextView>(R.id.widget_today).text = "Today · 9 open"
+            val d = paparazzi.context.resources.displayMetrics.density
+            val frame = FrameLayout(paparazzi.context).apply {
+                setBackgroundColor(0xFF2A2A2A.toInt())
+                setPadding((8 * d).toInt(), (8 * d).toInt(), 0, 0)
+                addView(v, FrameLayout.LayoutParams((w * d).toInt(), (h * d).toInt()))
+                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            }
+            paparazzi.snapshot(frame, "widget_${w}x$h")
+        }
+    }
+}

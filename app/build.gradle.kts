@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("app.cash.paparazzi")
 }
 
 android {
@@ -63,4 +64,11 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // Real JSON library for unit tests (Android's own is only available on the phone)
     testImplementation("org.json:json:20240303")
+}
+
+// Layout screenshots (Paparazzi) run only when asked: ./gradlew testDebugUnitTest -PlayoutShots
+// The PR check asks for them; the release build skips them.
+tasks.withType<Test>().configureEach {
+    maxHeapSize = "3g"
+    if (!project.hasProperty("layoutShots")) exclude("**/LayoutSnapshots*")
 }
