@@ -4,6 +4,7 @@ import android.content.Context
 import com.tempo.planner.core.Headline
 import com.tempo.planner.core.NewsFetcher
 import com.tempo.planner.core.NewsParser
+import com.tempo.planner.core.NewsPicker
 import com.tempo.planner.core.NewsTopic
 import org.json.JSONArray
 import org.json.JSONObject
@@ -12,69 +13,133 @@ import java.time.Duration
 import java.time.Instant
 
 /**
- * The last headlines downloaded, kept in the app's private storage so the briefing can show them
- * again when you tap it, even without a connection. Holds only public headline titles and links.
+ * Headlines kept in the app's private storage: the latest pool downloaded (up to [POOL] per topic),
+ * the morning briefing's 3 + 3, and which stories you've already been given (so asking again
+ * brings the next ones). Holds only public headline titles and links.
  */
 object NewsStore {
-    /** Headlines older than this are not shown any more. */
-    private val SHOW_FOR: Duration = Duration.ofHours(18)
-    /** Newer than this: no need to download again. */
-    private val FRESH_FOR: Duration = Duration.ofHours(2)
+    private const val POOL = 12
+    private const val PAGE = 3
+    /** Older than this: not shown any more, and "already given" is forgotten. */
+    private val KEEP_FOR: Duration = Duration.ofHours(18)
+    /** Asking by voice re-downloads unless the last download is newer than this. */
+    private val VOICE_FRESH: Duration = Duration.ofMinutes(5)
+    /** The briefing screen reuses this morning's download if it is newer than this. */
+    private val BRIEFING_FRESH: Duration = Duration.ofHours(2)
 
     private fun file(ctx: Context) = File(ctx.applicationContext.filesDir, "news.json")
 
-    data class Cached(val fetchedAt: Instant, val headlines: List<Headline>)
+    private data class State(
+        val fetchedAt: Instant = Instant.EPOCH,
+        val pool: List<Headline> = emptyList(),
+        val briefingAt: Instant = Instant.EPOCH,
+        val briefing: List<Headline> = emptyList(),
+        /** story key -> when it was given to you */
+        val given: Map<String, Instant> = emptyMap(),
+    )
 
-    @Synchronized
-    fun load(ctx: Context): Cached? = runCatching {
-        val o = JSONObject(file(ctx).readText())
-        val arr = o.getJSONArray("h")
-        val list = (0 until arr.length()).mapNotNull { i ->
-            val h = arr.getJSONObject(i)
-            val title = NewsParser.cleanTitle(h.getString("t")) ?: return@mapNotNull null
+    /** What a voice request gets: the next headlines, or none left ([nothingNew]) / no connection ([offline]). */
+    data class Page(val headlines: List<Headline>, val nothingNew: Boolean, val offline: Boolean)
+
+    // ---------------- storage ----------------
+
+    private fun headlinesFrom(arr: JSONArray?): List<Headline> {
+        if (arr == null) return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            val h = arr.optJSONObject(i) ?: return@mapNotNull null
+            val title = NewsParser.cleanTitle(h.optString("t")) ?: return@mapNotNull null
             Headline(
                 title = title,
                 link = NewsParser.cleanLink(h.optString("l").takeIf { it.isNotBlank() }),
-                source = h.getString("s"),
+                source = h.optString("s"),
                 topic = runCatching { NewsTopic.valueOf(h.getString("c")) }.getOrDefault(NewsTopic.WORLD),
+                published = h.optLong("p", 0L).takeIf { it > 0 }?.let { Instant.ofEpochMilli(it) },
             )
         }
-        Cached(Instant.ofEpochMilli(o.getLong("at")), list)
-    }.getOrNull()
+    }
+
+    private fun toJson(list: List<Headline>) = JSONArray().apply {
+        list.forEach { h ->
+            put(
+                JSONObject().put("t", h.title).put("l", h.link ?: "").put("s", h.source).put("c", h.topic.name)
+                    .put("p", h.published?.toEpochMilli() ?: 0L),
+            )
+        }
+    }
 
     @Synchronized
-    private fun save(ctx: Context, list: List<Headline>) {
-        val arr = JSONArray()
-        list.forEach { h ->
-            arr.put(JSONObject().put("t", h.title).put("l", h.link ?: "").put("s", h.source).put("c", h.topic.name))
+    private fun load(ctx: Context): State = runCatching {
+        val o = JSONObject(file(ctx).readText())
+        val given = HashMap<String, Instant>()
+        o.optJSONObject("g")?.let { g -> g.keys().forEach { k -> given[k] = Instant.ofEpochMilli(g.getLong(k)) } }
+        State(
+            fetchedAt = Instant.ofEpochMilli(o.optLong("at")),
+            pool = headlinesFrom(o.optJSONArray("h")),
+            briefingAt = Instant.ofEpochMilli(o.optLong("bat")),
+            briefing = headlinesFrom(o.optJSONArray("b")),
+            given = given,
+        )
+    }.getOrDefault(State())
+
+    @Synchronized
+    private fun save(ctx: Context, s: State) {
+        val now = Instant.now()
+        val g = JSONObject()
+        s.given.filterValues { Duration.between(it, now) < KEEP_FOR }.forEach { (k, v) -> g.put(k, v.toEpochMilli()) }
+        runCatching {
+            file(ctx).writeText(
+                JSONObject()
+                    .put("at", s.fetchedAt.toEpochMilli()).put("h", toJson(s.pool))
+                    .put("bat", s.briefingAt.toEpochMilli()).put("b", toJson(s.briefing))
+                    .put("g", g).toString(),
+            )
         }
-        runCatching { file(ctx).writeText(JSONObject().put("at", System.currentTimeMillis()).put("h", arr).toString()) }
     }
 
-    /** Headlines recent enough to show, without going online. */
-    fun current(ctx: Context): List<Headline> {
-        val c = load(ctx) ?: return emptyList()
-        return if (Duration.between(c.fetchedAt, Instant.now()) < SHOW_FOR) c.headlines else emptyList()
+    private fun age(t: Instant) = Duration.between(t, Instant.now())
+
+    /** The pool, downloaded again unless the saved one is newer than [freshFor]. Null = offline and nothing recent saved. */
+    private fun pool(ctx: Context, s: State, freshFor: Duration): Pair<State, Boolean> {
+        if (s.pool.isNotEmpty() && age(s.fetchedAt) < freshFor) return s to true
+        val fresh = runCatching { NewsFetcher.fetchHeadlines(perTopic = POOL) }.getOrDefault(emptyList())
+        if (fresh.isNotEmpty()) return s.copy(fetchedAt = Instant.now(), pool = fresh) to true
+        val usable = s.pool.isNotEmpty() && age(s.fetchedAt) < KEEP_FOR
+        return (if (usable) s else s.copy(pool = emptyList())) to false
     }
 
-    fun isFresh(ctx: Context): Boolean {
-        val c = load(ctx) ?: return false
-        return c.headlines.isNotEmpty() && Duration.between(c.fetchedAt, Instant.now()) < FRESH_FOR
+    private fun given(s: State): Set<String> = s.given.filterValues { age(it) < KEEP_FOR }.keys
+
+    // ---------------- public ----------------
+
+    /**
+     * The briefing's 3 + 3 (blocking, a few seconds at most; call off the main thread).
+     * Reuses this morning's set when recent, so the screen matches the notification.
+     */
+    fun briefing(ctx: Context): List<Headline> {
+        if (!Prefs(ctx).newsEnabled) return emptyList()
+        val s0 = load(ctx)
+        if (s0.briefing.isNotEmpty() && age(s0.briefingAt) < BRIEFING_FRESH) return s0.briefing
+        val (s, _) = pool(ctx, s0, VOICE_FRESH)
+        val set = NewsPicker.pick(s.pool, Instant.now(), perTopic = PAGE)
+        if (set.isEmpty()) {
+            save(ctx, s)
+            return if (age(s0.briefingAt) < KEEP_FOR) s0.briefing else emptyList()
+        }
+        val now = Instant.now()
+        save(ctx, s.copy(briefingAt = now, briefing = set, given = s.given + set.associate { NewsPicker.key(it.title) to now }))
+        return set
     }
 
     /**
-     * Downloads new headlines (blocking, at most a few seconds; call off the main thread).
-     * If that fails, returns the last ones that are still recent, or nothing.
+     * "What's the news?" / "more news": downloads fresh headlines (unless just downloaded) and gives
+     * the next 3 + 3 you haven't been given yet today.
      */
-    fun refresh(ctx: Context): List<Headline> {
-        if (!Prefs(ctx).newsEnabled) return emptyList()
-        if (isFresh(ctx)) return current(ctx)
-        val fresh = runCatching { NewsFetcher.fetchHeadlines() }.getOrDefault(emptyList())
-        if (fresh.isNotEmpty()) {
-            save(ctx, fresh)
-            return fresh
-        }
-        return current(ctx)
+    fun next(ctx: Context): Page {
+        val (s, online) = pool(ctx, load(ctx), VOICE_FRESH)
+        val set = NewsPicker.pick(s.pool, Instant.now(), perTopic = PAGE, exclude = given(s))
+        val now = Instant.now()
+        save(ctx, s.copy(given = s.given + set.associate { NewsPicker.key(it.title) to now }))
+        return Page(set, nothingNew = set.isEmpty() && s.pool.isNotEmpty(), offline = !online && set.isEmpty())
     }
 
     fun clear(ctx: Context) {
