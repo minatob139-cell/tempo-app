@@ -1,0 +1,339 @@
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
+)
+
+package com.tempo.planner.ui
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothManager
+import android.content.Context
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tempo.planner.core.Countdown
+import com.tempo.planner.core.Entry
+import com.tempo.planner.core.Wrap
+import com.tempo.planner.data.SmartPrefs
+import com.tempo.planner.reminders.CarReceiver
+import com.tempo.planner.reminders.Reminders
+import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+
+// =====================================================================
+// Settings: end-of-day wrap, quiet mode, car mode, birthdays
+// =====================================================================
+
+private enum class TimePick { WRAP, NIGHT_START, NIGHT_END }
+
+@Composable
+fun SmartModesSettings(compact: Boolean) {
+    val ctx = LocalContext.current
+    val p = remember { SmartPrefs(ctx) }
+    var wrap by remember { mutableStateOf(p.wrapEnabled) }
+    var wrapTime by remember { mutableStateOf(p.wrapTime) }
+    var qAppt by remember { mutableStateOf(p.quietInAppointments) }
+    var qNight by remember { mutableStateOf(p.quietAtNight) }
+    var nStart by remember { mutableStateOf(p.nightStart) }
+    var nEnd by remember { mutableStateOf(p.nightEnd) }
+    var car by remember { mutableStateOf(p.carEnabled) }
+    var carName by remember { mutableStateOf(p.carName) }
+    var lead by remember { mutableStateOf(p.personalLeadDays) }
+    var pickTime by remember { mutableStateOf<TimePick?>(null) }
+    var pickCar by remember { mutableStateOf(false) }
+    var btDenied by remember { mutableStateOf(false) }
+
+    val btLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        btDenied = !ok
+        if (ok) { car = true; p.carEnabled = true; pickCar = true }
+    }
+
+    SmartCard("End-of-day wrap") {
+        SmartSwitch(
+            "What's still open?", "In the evening Vektor lists unfinished tasks. Move them all to tomorrow with one tap, or say “move everything to tomorrow”.",
+            wrap,
+        ) { wrap = it; p.wrapEnabled = it; Reminders.scheduleWrap(ctx) }
+        if (wrap) {
+            TimeChips(listOf(18, 19, 20, 21).map { LocalTime.of(it, 0) }, wrapTime, compact) { t ->
+                if (t == null) pickTime = TimePick.WRAP else { wrapTime = t; p.wrapTime = t; Reminders.scheduleWrap(ctx) }
+            }
+        }
+    }
+
+    SmartCard("Quiet mode") {
+        SmartSwitch("Silent during appointments", "Reminders still arrive, without sound or vibration, while another appointment is on (counted as 1 hour).", qAppt) {
+            qAppt = it; p.quietInAppointments = it
+        }
+        SmartDivider()
+        SmartSwitch("Silent at night", "Reminders arrive without sound or vibration between ${nStart.format(HHMM)} and ${nEnd.format(HHMM)}.", qNight) {
+            qNight = it; p.quietAtNight = it
+        }
+        if (qNight) {
+            Text("From", style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
+            TimeChips(listOf(21, 22, 23).map { LocalTime.of(it, 0) }, nStart, compact) { t ->
+                if (t == null) pickTime = TimePick.NIGHT_START else { nStart = t; p.nightStart = t }
+            }
+            Text("Until", style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
+            TimeChips(listOf(6, 7, 8).map { LocalTime.of(it, 0) }, nEnd, compact) { t ->
+                if (t == null) pickTime = TimePick.NIGHT_END else { nEnd = t; p.nightEnd = t }
+            }
+        }
+    }
+
+    SmartCard("Car mode") {
+        SmartSwitch("Offer to read my plan in the car", "When the phone connects to your car's Bluetooth, Vektor asks if you want to hear the day's plan.", car) { on ->
+            if (on && !CarReceiver.hasPermission(ctx)) {
+                if (Build.VERSION.SDK_INT >= 31) btLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            } else {
+                car = on; p.carEnabled = on
+                if (on && p.carAddress == null) pickCar = true
+            }
+        }
+        if (btDenied) SmartHint("Vektor needs the “Nearby devices” permission to notice your car. You can allow it in the phone's app settings.", warn = true)
+        if (car) {
+            SmartDivider()
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { pickCar = true }.padding(vertical = 6.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Your car", style = MaterialTheme.typography.bodyLarge)
+                    Text(carName ?: "Not chosen yet", style = MaterialTheme.typography.bodyMedium, color = if (carName == null) Tempo.Amber else Tempo.Muted)
+                }
+                TextButton(onClick = { pickCar = true }) { Text(if (carName == null) "Choose" else "Change") }
+            }
+        }
+    }
+
+    SmartCard("Birthdays & personal dates") {
+        Text("Remind me before", style = MaterialTheme.typography.bodyLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf(0 to "Only on the day", 1 to "1 day", 3 to "3 days", 7 to "1 week").forEach { (d, l) ->
+                PillChip(l, lead == d, compact) { lead = d; p.personalLeadDays = d }
+            }
+        }
+        SmartHint("Say “Maria's birthday is on 12 March” or «Τα γενέθλια της Μαρίας είναι στις 12 Μαρτίου». It repeats every year. Ask “whose birthday is coming up?” any time.")
+    }
+
+    pickTime?.let { which ->
+        val cur = when (which) { TimePick.WRAP -> wrapTime; TimePick.NIGHT_START -> nStart; TimePick.NIGHT_END -> nEnd }
+        val st = rememberTimePickerState(cur.hour, cur.minute, true)
+        AlertDialog(
+            onDismissRequest = { pickTime = null },
+            confirmButton = {
+                TextButton(onClick = {
+                    val t = LocalTime.of(st.hour, st.minute)
+                    when (which) {
+                        TimePick.WRAP -> { wrapTime = t; p.wrapTime = t; Reminders.scheduleWrap(ctx) }
+                        TimePick.NIGHT_START -> { nStart = t; p.nightStart = t }
+                        TimePick.NIGHT_END -> { nEnd = t; p.nightEnd = t }
+                    }
+                    pickTime = null
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { pickTime = null }) { Text("Cancel") } },
+            text = { TimeInput(state = st) },
+        )
+    }
+
+    if (pickCar) {
+        val devices = remember { pairedDevices(ctx) }
+        AlertDialog(
+            onDismissRequest = { pickCar = false },
+            title = { Text("Which one is your car?") },
+            text = {
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    if (devices.isEmpty()) {
+                        SmartHint("No paired Bluetooth devices found. Pair the phone with your car first, then come back here.")
+                    }
+                    devices.forEach { (name, address) ->
+                        Text(
+                            name, style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
+                                p.carAddress = address; p.carName = name; carName = name; pickCar = false
+                            }.padding(vertical = 12.dp, horizontal = 8.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { pickCar = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** Paired Bluetooth devices as (name, address), cars and headsets alike. */
+@SuppressLint("MissingPermission")
+private fun pairedDevices(ctx: Context): List<Pair<String, String>> = runCatching {
+    if (!CarReceiver.hasPermission(ctx)) return emptyList()
+    val adapter = ctx.getSystemService(BluetoothManager::class.java)?.adapter ?: return emptyList()
+    adapter.bondedDevices.orEmpty().map { (it.name ?: it.address) to it.address }.sortedBy { it.first.lowercase() }
+}.getOrDefault(emptyList())
+
+@Composable
+private fun TimeChips(presets: List<LocalTime>, value: LocalTime, compact: Boolean, onPick: (LocalTime?) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        presets.forEach { t -> PillChip(t.format(HHMM), value == t, compact) { onPick(t) } }
+        PillChip(if (value !in presets) value.format(HHMM) else "Other…", value !in presets, compact) { onPick(null) }
+    }
+}
+
+@Composable
+private fun SmartCard(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title.uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan, modifier = Modifier.padding(start = 4.dp))
+        PremiumCard(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+        }
+    }
+}
+
+@Composable
+private fun SmartDivider() = HorizontalDivider(color = Tempo.Line, modifier = Modifier.padding(vertical = 4.dp))
+
+@Composable
+private fun SmartHint(text: String, warn: Boolean = false) =
+    Text(text, style = MaterialTheme.typography.bodySmall, color = if (warn) Tempo.Amber else Tempo.Muted)
+
+@Composable
+private fun SmartSwitch(title: String, sub: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 6.dp)) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(sub, style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted)
+        }
+        Switch(
+            checked = checked, onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(checkedTrackColor = Tempo.Orange, checkedThumbColor = Tempo.OnAccent),
+        )
+    }
+}
+
+// =====================================================================
+// End-of-day wrap sheet
+// =====================================================================
+
+@Composable
+fun WrapDialog(vm: MainViewModel, entries: List<Entry>) {
+    val today = vm.now.toLocalDate()
+    val items = remember(entries, today) { Wrap.openItems(entries, today) }
+    val greek = vm.language == "el"
+    AlertDialog(
+        onDismissRequest = vm::closeWrap,
+        containerColor = Tempo.Card,
+        title = { Text(Wrap.title(greek)) },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (items.isEmpty()) {
+                    Text(if (greek) "Όλα έγιναν για σήμερα. 🎉" else "Everything's done for today. 🎉", style = MaterialTheme.typography.bodyLarge)
+                }
+                items.forEach { item ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.weight(1f)) {
+                            Text(item.entry.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (item.date != today) Text(dayLabel(item.date, today), style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
+                        }
+                        TextButton(onClick = { vm.setDone(item.entry, item.date, true) }) { Text(if (greek) "Έγινε" else "Done") }
+                        TextButton(onClick = { vm.moveTo(item.entry, today.plusDays(1)) }) { Text(if (greek) "Αύριο" else "Tomorrow") }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (items.isNotEmpty()) Button(onClick = { vm.wrapMoveAll() }) { Text(if (greek) "Όλα για αύριο" else "All to tomorrow") }
+        },
+        dismissButton = { OutlinedButton(onClick = vm::closeWrap) { Text(if (greek) "Κλείσιμο" else "Close") } },
+    )
+}
+
+// =====================================================================
+// Cover screen "next move": the next appointment and a live countdown
+// =====================================================================
+
+@Composable
+fun NextMoveCard(next: Pair<Entry, LocalDateTime>?, start: LocalDateTime, onClick: (Entry, LocalDate) -> Unit, modifier: Modifier = Modifier) {
+    // Ticks on its own: every second in the last hour, so the countdown is live on the cover screen.
+    val startedAt = remember(start) { System.currentTimeMillis() }
+    var now by remember(start) { mutableStateOf(start) }
+    LaunchedEffect(start, next?.second) {
+        while (true) {
+            delay(Countdown.tickMillis(now, next?.second))
+            now = start.plusNanos((System.currentTimeMillis() - startedAt) * 1_000_000L)
+        }
+    }
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        modifier.fillMaxWidth().clip(shape).background(Tempo.brandSoft).border(1.dp, Tempo.edge, shape)
+            .clickable(enabled = next != null) { next?.let { onClick(it.first, it.second.toLocalDate()) } }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        if (next == null) {
+            Column {
+                Text("NEXT MOVE", style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan)
+                Spacer(Modifier.height(6.dp))
+                Text("You're all clear", style = MaterialTheme.typography.titleLarge, color = Color.White)
+            }
+            return@Box
+        }
+        val (e, at) = next
+        val parts = Countdown.parts(now, at)
+        Column {
+            Text("NEXT MOVE", style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    parts.big, color = Tempo.Orange, fontWeight = FontWeight.Bold, fontSize = 44.sp, lineHeight = 48.sp, maxLines = 1,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(parts.small, color = Tempo.Muted, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
+            }
+            Text(e.title, color = Color.White, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val day = if (at.toLocalDate() == now.toLocalDate()) "" else dayLabel(at.toLocalDate(), now.toLocalDate()) + " · "
+            Text(
+                day + at.format(HHMM) + (e.location?.let { " · $it" } ?: ""), color = Tempo.Paper,
+                style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}

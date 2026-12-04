@@ -380,7 +380,7 @@ fun HomeCover(vm: MainViewModel, entries: List<Entry>, orbState: OrbState, onOrb
                 IconButton(onClick = { vm.screen = Screen.SETTINGS }, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.Settings, "Settings", tint = Tempo.Muted) }
             }
             Spacer(Modifier.height(4.dp))
-            NextUpCard(next, vm.now, compact = true, onClick = { e, d -> vm.edit(e, d) })
+            NextMoveCard(next, vm.now, onClick = { e, d -> vm.edit(e, d) })
             Spacer(Modifier.weight(1f))
             AssistantOrb(size = orbSize, state = orbState, level = 0f, onClick = onOrb)
             Text("Tap to talk · ${langName(vm.language)}", style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)

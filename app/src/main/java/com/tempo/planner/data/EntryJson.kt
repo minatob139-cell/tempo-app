@@ -29,6 +29,7 @@ object EntryJson {
         put("category", e.category.name)
         put("completed", JSONArray(e.completedDates.map { it.toString() }))
         put("createdAt", e.createdAt)
+        if (e.advanceDays > 0) put("advanceDays", e.advanceDays)
     }
 
     fun fromJson(o: JSONObject): Entry {
@@ -65,6 +66,7 @@ object EntryJson {
             category = runCatching { Category.valueOf(o.getString("category")) }.getOrDefault(Category.WORK),
             completedDates = dates("completed"),
             createdAt = o.optLong("createdAt", System.currentTimeMillis()),
+            advanceDays = o.optInt("advanceDays", 0),
         )
     }
 

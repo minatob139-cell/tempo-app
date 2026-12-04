@@ -67,6 +67,7 @@ object LaunchSignals {
     var briefing by mutableStateOf(false)
     var backupNudge by mutableStateOf(false)
     var news by mutableStateOf(false)
+    var wrap by mutableStateOf(false)
 }
 
 // FragmentActivity (a ComponentActivity) is needed for the fingerprint prompt.
@@ -91,6 +92,7 @@ class MainActivity : FragmentActivity() {
             ACTION_VOICE -> LaunchSignals.voice = true
             ACTION_BRIEFING -> LaunchSignals.briefing = true
             ACTION_NEWS -> LaunchSignals.news = true
+            ACTION_WRAP -> LaunchSignals.wrap = true
         }
     }
 
@@ -116,6 +118,7 @@ class MainActivity : FragmentActivity() {
         const val ACTION_VOICE = "com.tempo.planner.VOICE"
         const val ACTION_BRIEFING = "com.tempo.planner.BRIEFING"
         const val ACTION_NEWS = "com.tempo.planner.NEWS"
+        const val ACTION_WRAP = "com.tempo.planner.WRAP"
     }
 }
 
@@ -213,6 +216,9 @@ fun App(vm: MainViewModel = viewModel()) {
     }
     LaunchedEffect(LaunchSignals.briefing) {
         if (LaunchSignals.briefing) { LaunchSignals.briefing = false; delay(300); vm.briefing() }
+    }
+    LaunchedEffect(LaunchSignals.wrap) {
+        if (LaunchSignals.wrap) { LaunchSignals.wrap = false; delay(300); vm.wrapPrompt() }
     }
     LaunchedEffect(LaunchSignals.news) {
         if (LaunchSignals.news) { LaunchSignals.news = false; delay(300); vm.news() }
@@ -322,6 +328,8 @@ fun App(vm: MainViewModel = viewModel()) {
                 onOpenEntry = { id, date -> vm.entries.value.find { it.id == id }?.let { vm.edit(it, date) } },
             )
         }
+
+        if (vm.wrapOpen && form == null) WrapDialog(vm, entries)
 
         if (compact || vm.screen != Screen.HOME || showOverlay) {
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(8.dp))

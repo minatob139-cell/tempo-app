@@ -9,6 +9,7 @@ import android.os.Build
 import com.tempo.planner.core.Entry
 import com.tempo.planner.data.Prefs
 import com.tempo.planner.data.Repo
+import com.tempo.planner.data.SmartPrefs
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -28,6 +29,8 @@ object Reminders {
     const val EXTRA_TEST = "test"
     const val EXTRA_SNOOZED = "snoozed"
     const val EXTRA_BRIEFING = "briefing"
+    const val EXTRA_WRAP = "wrap"
+    const val ACTION_WRAP_MOVE = "com.tempo.planner.action.WRAP_MOVE"
 
     private fun intent(ctx: Context, kind: String, id: String) =
         Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_FIRE).setData(Uri.parse("tempo://$kind/$id"))
@@ -82,6 +85,22 @@ object Reminders {
         Repo.init(ctx)
         Repo.entries.value.forEach { schedule(ctx, it) }
         scheduleBriefing(ctx)
+        scheduleWrap(ctx)
+    }
+
+    /** Evening "What's still open?" at the time set in Settings (or cancel it when turned off). */
+    fun scheduleWrap(ctx: Context) {
+        val i = intent(ctx, "wrap", "daily").putExtra(EXTRA_WRAP, true)
+        val prefs = SmartPrefs(ctx)
+        if (!prefs.wrapEnabled) {
+            PendingIntent.getBroadcast(ctx, 0, i, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+                ?.let { am(ctx).cancel(it); it.cancel() }
+            return
+        }
+        val now = LocalDateTime.now()
+        var at = LocalDateTime.of(now.toLocalDate(), prefs.wrapTime)
+        if (!at.isAfter(now)) at = at.plusDays(1)
+        setAlarm(ctx, toMillis(at), i)
     }
 
     /** Daily morning summary at the time set in Settings (or cancel it when turned off). */

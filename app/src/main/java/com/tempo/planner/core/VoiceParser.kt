@@ -23,6 +23,8 @@ data class Draft(
     val location: String? = null,
     val notes: String? = null,
     val category: Category = Category.WORK,
+    /** Early reminder N days before (birthdays and other personal dates). 0 = none. */
+    val advanceDays: Int = 0,
 ) {
     fun toEntry(existing: Entry? = null): Entry {
         val base = existing ?: Entry(title = title, date = date)
@@ -38,6 +40,7 @@ data class Draft(
             location = location?.trim()?.takeIf { it.isNotEmpty() },
             notes = notes?.trim()?.takeIf { it.isNotEmpty() },
             category = category,
+            advanceDays = advanceDays.coerceAtLeast(0),
         )
     }
 
@@ -46,6 +49,7 @@ data class Draft(
             title = e.title, date = occurrence ?: e.date, time = e.time, reminders = e.reminders,
             taskReminderTime = e.taskReminderTime, recurrence = e.recurrence, weekDays = e.weekDays,
             monthlyWeek = e.monthlyWeek, location = e.location, notes = e.notes, category = e.category,
+            advanceDays = e.advanceDays,
         )
     }
 }
@@ -171,6 +175,8 @@ object VoiceParser {
         now: LocalDateTime = LocalDateTime.now(),
         defaultReminder: Int = 15,
         taskReminderDefault: LocalTime = FLEX_REMINDER_TIME,
+        /** Days of early warning for birthdays and other personal dates. */
+        personalLeadDays: Int = PersonalDates.DEFAULT_LEAD_DAYS,
     ): ParseResult {
         val text = input.trim()
         val b = Buf(text)
@@ -214,6 +220,8 @@ object VoiceParser {
                 val dom = (m.groupValues[1].ifEmpty { m.groupValues[2] }.ifEmpty { m.groupValues[3] }).toInt()
                 recurrence = Recurrence.MONTHLY; monthlyDay = dom; b.consume(m); return@run
             }
+            b.find(rx("${B0}(?:every year|each year|yearly|annually|once a year|καθε χρονο|καθε χρονια|καθε ετοσ|ετησια|μια φορα το χρονο)$B1"))
+                ?.let { recurrence = Recurrence.YEARLY; b.consume(it); return@run }
             b.find(rx("${B0}(?:every month|each month|monthly|καθε μηνα|μηνιαια)$B1"))
                 ?.let { recurrence = Recurrence.MONTHLY; b.consume(it); return@run }
             b.find(rx("${B0}(?:every|each|on) (?:weekday|working day|work day|business day)s?$B1|${B0}καθε εργασιμη(?: μερα)?$B1|${B0}τισ καθημερινεσ$B1"))
@@ -541,6 +549,17 @@ object VoiceParser {
                 d = c
             }
         }
+        // Birthdays, name days, anniversaries: repeat every year, with an early reminder.
+        val personalDate = PersonalDates.isPersonalDate(b.norm)
+        if (personalDate && recurrence == Recurrence.NONE) recurrence = Recurrence.YEARLY
+        // "3 days before" on a task (no time) becomes an early reminder on that day.
+        var advanceDays = 0
+        if (time == null && reminders.any { it >= 1440 }) {
+            advanceDays = reminders.max() / 1440
+            reminders.removeAll { it >= 1440 }
+        } else if (personalDate && reminders.none { it >= 1440 }) {
+            advanceDays = personalLeadDays.coerceAtLeast(0)
+        }
         val finalReminders: List<Int> = when {
             time == null -> emptyList()
             reminders.isNotEmpty() -> reminders.distinct().sortedDescending()
@@ -548,15 +567,16 @@ object VoiceParser {
             defaultReminder >= 0 -> listOf(defaultReminder)
             else -> emptyList()
         }
-        val taskReminder: LocalTime? = if (time == null && (wantsReminder || reminders.isNotEmpty())) taskReminderDefault else null
+        val taskReminder: LocalTime? = if (time == null && (wantsReminder || reminders.isNotEmpty() || personalDate || advanceDays > 0)) taskReminderDefault else null
 
         val lowerAll = b.norm
-        val category = if (PERSONAL_WORDS.any { lowerAll.contains(it) }) Category.PERSONAL else Category.WORK
+        val category = if (personalDate || PERSONAL_WORDS.any { lowerAll.contains(it) }) Category.PERSONAL else Category.WORK
 
         return ParseResult(
             draft = Draft(
                 title = title, date = d, time = time, reminders = finalReminders, taskReminderTime = taskReminder,
                 recurrence = recurrence, weekDays = weekDays, monthlyWeek = monthlyWeek, location = location, category = category,
+                advanceDays = advanceDays,
             ),
             clarifications = clar,
             transcript = text,
@@ -604,7 +624,7 @@ object VoiceParser {
     ).sortedByDescending { it.length }
 
     private val SUFFIXES = listOf(
-        "and remind me", "remind me", "and", "please", "for", "on", "at", "by", "with a reminder", "then",
+        "and remind me", "remind me", "and", "please", "is", "will be", "ειναι", "for", "on", "at", "by", "with a reminder", "then",
         "και θυμισε μου", "θυμισε μου", "και", "παρακαλω", "στισ", "την", "τη", "το", "για", "σε",
     ).sortedByDescending { it.length }
 

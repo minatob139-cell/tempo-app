@@ -6,7 +6,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.util.UUID
 
-enum class Recurrence { NONE, DAILY, WEEKLY, MONTHLY }
+enum class Recurrence { NONE, DAILY, WEEKLY, MONTHLY, YEARLY }
 enum class Category { WORK, PERSONAL }
 
 /** Default time of day for task reminders when the user just says "remind me". */
@@ -38,10 +38,12 @@ data class Entry(
     /** Occurrence dates that were marked complete. */
     val completedDates: Set<LocalDate> = emptySet(),
     val createdAt: Long = System.currentTimeMillis(),
+    /** Extra early reminder this many days before each occurrence (birthdays: "3 days before"). 0 = none. */
+    val advanceDays: Int = 0,
 ) {
     val isTimed: Boolean get() = time != null
     val isRecurring: Boolean get() = recurrence != Recurrence.NONE
-    val hasReminder: Boolean get() = if (time != null) reminders.isNotEmpty() else taskReminderTime != null
+    val hasReminder: Boolean get() = advanceDays > 0 || (if (time != null) reminders.isNotEmpty() else taskReminderTime != null)
 
     val effectiveWeekDays: Set<DayOfWeek>
         get() = if (weekDays.isEmpty()) setOf(date.dayOfWeek) else weekDays
@@ -53,6 +55,9 @@ data class Entry(
             Recurrence.DAILY -> !d.isBefore(date)
             Recurrence.WEEKLY -> !d.isBefore(date) && d.dayOfWeek in effectiveWeekDays
             Recurrence.MONTHLY -> !d.isBefore(date) && matchesMonthly(d)
+            Recurrence.YEARLY -> !d.isBefore(date) && d.month == date.month &&
+                // 29 February falls on 28 February in other years
+                d.dayOfMonth == minOf(date.dayOfMonth, d.lengthOfMonth())
         }
     }
 
@@ -69,14 +74,18 @@ data class Entry(
     fun isDoneOn(d: LocalDate): Boolean = d in completedDates
 
     /** All reminder trigger times for the occurrence on [d]. */
-    fun triggersOn(d: LocalDate): List<LocalDateTime> =
-        if (time != null) reminders.map { LocalDateTime.of(d, time).minusMinutes(it.toLong()) }
+    fun triggersOn(d: LocalDate): List<LocalDateTime> {
+        val onDay = if (time != null) reminders.map { LocalDateTime.of(d, time).minusMinutes(it.toLong()) }
         else listOfNotNull(taskReminderTime?.let { LocalDateTime.of(d, it) })
+        if (advanceDays <= 0) return onDay
+        val early = LocalDateTime.of(d.minusDays(advanceDays.toLong()), time ?: taskReminderTime ?: FLEX_REMINDER_TIME)
+        return (onDay + early).distinct()
+    }
 
     /** Earliest reminder strictly after [after]: (occurrence date, trigger time). */
     fun nextReminder(after: LocalDateTime): Pair<LocalDate, LocalDateTime>? {
         if (!hasReminder) return null
-        val maxLeadDays = if (time != null) (reminders.maxOrNull() ?: 0) / 1440L + 1 else 0L
+        val maxLeadDays = maxOf(if (time != null) (reminders.maxOrNull() ?: 0) / 1440L + 1 else 0L, advanceDays.toLong() + 1)
         var d = after.toLocalDate()
         if (date.isAfter(d)) d = date
         var best: Pair<LocalDate, LocalDateTime>? = null

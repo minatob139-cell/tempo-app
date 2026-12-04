@@ -29,6 +29,7 @@ object ReadBack {
         Recurrence.DAILY -> if (greek) "κάθε μέρα" else "every day"
         Recurrence.WEEKLY -> if (greek) "κάθε εβδομάδα" else "every week"
         Recurrence.MONTHLY -> if (greek) "κάθε μήνα" else "every month"
+        Recurrence.YEARLY -> if (greek) "κάθε χρόνο" else "every year"
     }
 
     /** "Call with Visa, Tuesday 8 December at 15:00. Reminder 30 minutes before." */
@@ -44,6 +45,12 @@ object ReadBack {
             sb.append(".")
         } else if (d.time == null && d.taskReminderTime != null) {
             sb.append(if (greek) "Υπενθύμιση στις " else "Reminder at ").append(VoiceParser.fmtTime(d.taskReminderTime)).append(".")
+        }
+        if (d.advanceDays > 0) {
+            sb.append(" ").append(
+                if (greek) (if (d.advanceDays == 1) "Και μία μέρα πριν." else "Και ${d.advanceDays} μέρες πριν.")
+                else (if (d.advanceDays == 1) "And a day before." else "And ${d.advanceDays} days before."),
+            )
         }
         return sb.toString().trim()
     }

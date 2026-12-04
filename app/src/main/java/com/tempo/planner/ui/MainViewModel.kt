@@ -26,6 +26,8 @@ import com.tempo.planner.core.Voices
 import com.tempo.planner.data.NewsStore
 import com.tempo.planner.data.Prefs
 import com.tempo.planner.data.Repo
+import com.tempo.planner.data.SmartPrefs
+import com.tempo.planner.core.Wrap
 import com.tempo.planner.reminders.Reminders
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -74,6 +76,7 @@ data class SpeakEffect(val text: String, val greek: Boolean, val listenAfter: Bo
 private sealed interface FollowUp {
     data class Clarify(val index: Int) : FollowUp
     data object ConfirmSave : FollowUp
+    data object ConfirmWrap : FollowUp
 }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -118,6 +121,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var followUp: FollowUp? = null
     private var retries = 0
+    private val smart = SmartPrefs(app)
+
+    /** The evening "What's still open?" sheet is showing. */
+    var wrapOpen by mutableStateOf(false)
 
     // ----- settings -----
     fun changeLanguage(l: String) { language = l; prefs.language = l }
@@ -167,6 +174,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val greek = Assistant.isGreek(text) || greekUi
         val fu = followUp
         followUp = null
+        if (fu == FollowUp.ConfirmWrap) {
+            when {
+                Assistant.isYes(text) -> { wrapMoveAll(spoken = true, greek = greek); return }
+                Assistant.isNo(text) -> {
+                    wrapOpen = false
+                    effect = SpeakEffect(if (greek) "Εντάξει, τα αφήνω όπως είναι." else "Okay, I'll leave them as they are.", greek, false)
+                    return
+                }
+                else -> wrapOpen = false // a new command: fall through
+            }
+        }
         val f = form
         if (fu != null && f != null) {
             when (fu) {
@@ -185,6 +203,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         else -> { retries = 0; return } // leave the card open for tapping
                     }
                 }
+                FollowUp.ConfirmWrap -> Unit
                 FollowUp.ConfirmSave -> {
                     when {
                         Assistant.isYes(text) -> { save(); return }
@@ -196,7 +215,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         retries = 0
         if (NewsSpeech.isNewsRequest(text)) { news(heard = text, speak = true); return }
-        val reply = Assistant.interpret(text, entries.value, LocalDateTime.now(), defaultReminder, taskReminderTime)
+        val reply = Assistant.interpret(text, entries.value, LocalDateTime.now(), defaultReminder, taskReminderTime, smart.personalLeadDays)
         when (reply) {
             is Reply.Create -> {
                 convo = null
@@ -251,6 +270,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun dismissConvo() { convo = null }
+
+    // =====================================================================
+    // End-of-day wrap
+    // =====================================================================
+    /** From the evening notification: show what's open and ask by voice whether to move it to tomorrow. */
+    fun wrapPrompt() {
+        val items = Wrap.openItems(entries.value, LocalDate.now())
+        convo = null
+        wrapOpen = true
+        if (items.isNotEmpty()) followUp = FollowUp.ConfirmWrap
+        effect = SpeakEffect(Wrap.speech(items, greekUi), greekUi, listenAfter = items.isNotEmpty())
+    }
+
+    fun wrapMoveAll(spoken: Boolean = false, greek: Boolean = greekUi) {
+        val items = Wrap.openItems(entries.value, LocalDate.now())
+        wrapOpen = false
+        followUp = null
+        if (items.isEmpty()) return
+        val (change, undo) = Wrap.moveAllToTomorrow(items, LocalDate.now())
+        apply(change)
+        val t = Wrap.movedSpeech(items.size, greek)
+        message = UiMessage(t, "Undo") { apply(undo) }
+        if (spoken) effect = SpeakEffect(t, greek, false)
+    }
+
+    fun closeWrap() { wrapOpen = false; if (followUp == FollowUp.ConfirmWrap) followUp = null }
 
     fun briefing() {
         val q = if (greekUi) "τι έχω σήμερα" else "what do i have today"
@@ -317,7 +362,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Typed text in quick add: same understanding as voice, but no speaking. */
     fun parseTyped(text: String) {
-        val r = Assistant.interpret(text, entries.value, LocalDateTime.now(), defaultReminder, taskReminderTime)
+        val r = Assistant.interpret(text, entries.value, LocalDateTime.now(), defaultReminder, taskReminderTime, smart.personalLeadDays)
         if (r is Reply.Create) form = FormState(draft = r.parse.draft, parse = r.parse)
         else { form = null; onUtterance(text) }
     }

@@ -55,6 +55,17 @@
         android:textColor="#C9C5BC"
         android:textSize="13sp" />
 
+    <!-- Live countdown to the next appointment (shown within 24 hours) -->
+    <Chronometer
+        android:id="@+id/widget_countdown"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:textColor="#FF5A1F"
+        android:textSize="22sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"

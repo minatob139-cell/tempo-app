@@ -52,6 +52,20 @@ object Assistant {
     private val DELETE = Regex("^(?:please )?(?:cancel|delete|remove|scrap|ακυρωσε|διεγραψε|σβησε|αφαιρεσε)$B1")
     private val DONE = Regex("^(?:please )?(?:mark|check off|tick off|ολοκληρωσε|τσεκαρε|εκανα|τελειωσα|ολοκληρωσα)$B1|${B0}(?:is |as |it'?s )?(?:done|completed|finished|ολοκληρωθηκε|ολοκληρωμεν\\p{L}*|εγινε)$")
     private val MOVE = Regex("^(?:please )?(?:move|reschedule|push back|push|postpone|shift|bring forward|change|μετεφερε|μεταφερε|μετακινησε|αλλαξε|μεταθεσε)$B1")
+    // End-of-day wrap: "what's still open?", "move everything to tomorrow"
+    private val OPEN_Q = Regex(
+        "^(?:hey |ok |okay |so )?(?:what'?s (?:still )?(?:open|left|pending|unfinished)|what is (?:still )?(?:open|left|pending)|what (?:did i|have i) not (?:do|done|finish)|what haven'?t i (?:done|finished)|anything (?:still )?(?:open|left)|what do i have left|τι (?:εμεινε|μενει|εκκρεμει|δεν εκανα|εχω ακομα ανοιχτο)|τι ειναι (?:ακομα )?ανοιχτο|τι εκκρεμοτητεσ)",
+    )
+    private val MOVE_ALL = Regex(
+        "^(?:please |ok |okay |yes,? )?(?:move|push|shift|carry|put|roll|μετεφερε|μεταφερε|μετακινησε|περασε|πασ|βαλε)$B1.*${B0}(?:everything|all|the rest|what'?s left|whatever'?s left|what'?s open|remaining|τα υπολοιπα|ολα|οτι εμεινε|τα ανοιχτα|οσα εμειναν)$B1.*${B0}(?:tomorrow|αυριο)$B1" +
+            "|^(?:everything|all of it|the rest|ολα|τα υπολοιπα) (?:to|για) (?:tomorrow|αυριο)$",
+    )
+    // "Whose birthday is coming up?", «Ποιος έχει γενέθλια;»
+    private val BDAY_Q = Regex(
+        "^(?:hey |ok |okay )?(?:any |upcoming |next |whose |who'?s |who has (?:a )?|when'?s the next |when is the next |what are the |are there any |do i have any )[^.]*(?:birthday|anniversar|name ?day)" +
+            "|(?:birthdays?|anniversaries|name ?days) (?:coming up|this month|soon)" +
+            "|ποιοσ (?:εχει γενεθλια|γιορταζει)|εχει κανεισ (?:γενεθλια|γιορτη)|(?:γενεθλια|γιορτεσ) (?:ερχονται|αυτο το μηνα|συντομα)|(?:ποια|ποτε ειναι τα) επομενα γενεθλια",
+    )
     private val YES = Regex("^(?:yes|yeah|yep|yup|sure|ok|okay|correct|right|do it|save|save it|go ahead|confirm|please do|ναι|ενταξει|σωστα|σωστο|αποθηκευσε|καν το|οκ|βεβαια|φυσικα)$B1")
     private val NO = Regex("^(?:no|nope|nah|cancel|stop|don'?t|wait|not now|οχι|ακυρο|ακυρωσε|σταματα|μην)$B1")
 
@@ -64,10 +78,14 @@ object Assistant {
         now: LocalDateTime,
         defaultReminder: Int = 15,
         taskReminderTime: LocalTime = FLEX_REMINDER_TIME,
+        personalLeadDays: Int = PersonalDates.DEFAULT_LEAD_DAYS,
     ): Reply {
         val n = VoiceParser.normalize(text.trim()).trimEnd('?', '.', '!', ';')
         val greek = isGreek(text)
         when {
+            MOVE_ALL.containsMatchIn(n) -> return moveAll(entries, now, greek)
+            OPEN_Q.containsMatchIn(n) -> return stillOpen(entries, now, greek)
+            BDAY_Q.containsMatchIn(n) -> return birthdays(entries, now, greek)
             NEXT.containsMatchIn(n) -> return next(entries, now, greek)
             FREE.containsMatchIn(n) -> return free(text, entries, now, greek)
             QUERY.containsMatchIn(n) -> return if (WEEK_Q.containsMatchIn(n)) week(n, entries, now, greek) else day(text, entries, now, greek)
@@ -78,7 +96,7 @@ object Assistant {
             DONE.containsMatchIn(n) -> Action.DONE
             else -> null
         }
-        val p = VoiceParser.parse(text, now, defaultReminder, taskReminderTime)
+        val p = VoiceParser.parse(text, now, defaultReminder, taskReminderTime, personalLeadDays)
         if (action != null) {
             val r = act(action, text, entries, now, greek)
             // "Change the oil tomorrow at 10" is a new entry, not an edit: for loose verbs, fall back to creating it.
@@ -179,6 +197,32 @@ object Assistant {
             (if (greek) "Έχετε " else "You have ") + clash.joinToString(if (greek) " και " else " and ") {
                 "${it.title}" + (if (greek) " στις " else " at ") + VoiceParser.fmtTime(it.time!!)
             } + ".")
+    }
+
+    // ---------------- end-of-day wrap & personal dates ----------------
+    private fun stillOpen(entries: List<Entry>, now: LocalDateTime, greek: Boolean): Reply {
+        val items = Wrap.openItems(entries, now.toLocalDate())
+        val lines = items.map { AnswerLine(it.date, null, it.entry.title, it.entry.id) }
+        return Reply.Answer(Wrap.title(greek), lines, Wrap.speech(items, greek))
+    }
+
+    private fun moveAll(entries: List<Entry>, now: LocalDateTime, greek: Boolean): Reply {
+        val items = Wrap.openItems(entries, now.toLocalDate())
+        if (items.isEmpty()) return Reply.NotFound(if (greek) "Δεν έμεινε τίποτα ανοιχτό για σήμερα." else "Nothing is left open today.")
+        val (change, undo) = Wrap.moveAllToTomorrow(items, now.toLocalDate())
+        return Reply.Act(if (greek) "Για αύριο" else "Moved to tomorrow", change, undo, Wrap.movedSpeech(items.size, greek))
+    }
+
+    private fun birthdays(entries: List<Entry>, now: LocalDateTime, greek: Boolean): Reply {
+        val today = now.toLocalDate()
+        val list = PersonalDates.upcoming(entries, today, 30)
+        val title = if (greek) "Επόμενες 30 μέρες" else "Next 30 days"
+        if (list.isEmpty()) return Reply.Answer(title, emptyList(),
+            if (greek) "Δεν υπάρχουν γενέθλια ή επέτειοι τις επόμενες 30 μέρες." else "No birthdays or anniversaries in the next 30 days.")
+        val sb = StringBuilder()
+        list.take(5).forEach { (e, d) -> sb.append(e.title).append(", ").append(when_(d, today, greek)).append(". ") }
+        if (list.size > 5) sb.append(if (greek) "Και ${list.size - 5} ακόμα." else "And ${list.size - 5} more.")
+        return Reply.Answer(title, list.map { (e, d) -> AnswerLine(d, null, e.title, e.id) }, sb.toString().trim())
     }
 
     // ---------------- actions ----------------

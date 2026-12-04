@@ -134,6 +134,8 @@ fun recurrenceLabel(e: Entry): String? = when (e.recurrence) {
     Recurrence.WEEKLY -> "Weekly · " + e.effectiveWeekDays.sorted().joinToString(" ") { it.getDisplayName(TextStyle.SHORT, Locale.ENGLISH) }
     Recurrence.MONTHLY -> "Monthly · " + (e.monthlyWeek?.let { ordinal(it) + " " + e.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH) }
         ?: "day ${e.date.dayOfMonth}")
+    Recurrence.YEARLY -> "Yearly · " + e.date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)) +
+        (if (e.advanceDays > 0) " · ${e.advanceDays} d before" else "")
 }
 
 // =====================================================================
