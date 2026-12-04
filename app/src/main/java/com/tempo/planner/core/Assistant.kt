@@ -108,7 +108,7 @@ object Assistant {
             DONE.containsMatchIn(n) -> Action.DONE
             else -> null
         }
-        val p = VoiceParser.parse(text, now, defaultReminder, taskReminderTime, personalLeadDays)
+        val p = VoiceParser.parse(text, now, defaultReminder, taskReminderTime, personalLeadDays, askIfUnsure = true)
         if (action != null) {
             val r = act(action, text, entries, now, greek)
             // "Change the oil tomorrow at 10" is a new entry, not an edit: for loose verbs, fall back to creating it.
@@ -363,11 +363,18 @@ object Assistant {
         if (opts.isEmpty()) return null
         when (c.kind) {
             Clarification.Kind.TIME -> {
-                if (Regex("${B0}(morning|am|a\\.m|early|πρωι|π\\.?μ|νωρισ)").containsMatchIn(n)) return opts.firstOrNull { (it.time?.hour ?: 0) < 12 }
-                if (Regex("${B0}(evening|afternoon|night|pm|p\\.m|tonight|later|απογευμα|βραδυ|μ\\.?μ|αποψε|μεσημερι)").containsMatchIn(n)) return opts.firstOrNull { (it.time?.hour ?: 0) >= 12 }
+                if (Regex("${B0}(morning|midnight|am|a\\.m|early|μεσανυχτα|πρωι|π\\.?μ|νωρισ)").containsMatchIn(n)) return opts.firstOrNull { (it.time?.hour ?: 0) < 12 }
+                if (Regex("${B0}(evening|afternoon|midday|noon|night|pm|p\\.m|tonight|later|απογευμα|βραδυ|μ\\.?μ|αποψε|μεσημερι)").containsMatchIn(n)) return opts.firstOrNull { (it.time?.hour ?: 0) >= 12 }
                 Regex("(\\d{1,2})").find(n)?.groupValues?.get(1)?.toIntOrNull()?.let { h -> opts.firstOrNull { it.time?.hour == h }?.let { return it } }
             }
             Clarification.Kind.DATE -> {
+                // "That time has passed" offers times too: "8 in the evening" / "tomorrow" / "keep it"
+                if (opts.any { it.time != null }) {
+                    if (Regex("${B0}(keep|as it is|as is|leave it|κρατα|αφησ|ετσι)").containsMatchIn(n)) return opts.last()
+                    if (Regex("${B0}(evening|afternoon|night|pm|p\\.m|tonight|απογευμα|βραδυ|μ\\.?μ|αποψε)").containsMatchIn(n) && !Regex("${B0}(tomorrow|αυριο)").containsMatchIn(n))
+                        opts.firstOrNull { (it.time?.hour ?: 0) >= 12 && it.date == now.toLocalDate() }?.let { return it }
+                    if (Regex("${B0}(tomorrow|αυριο)").containsMatchIn(n)) opts.firstOrNull { it.date == now.toLocalDate().plusDays(1) }?.let { return it }
+                }
                 if (c.anyDate) {
                     // A deadline: any spoken date works ("Thursday", "the 15th", "end of the week").
                     val p = VoiceParser.parse("x $answer", now)

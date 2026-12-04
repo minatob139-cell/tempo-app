@@ -443,10 +443,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         selectedDate = saved.nextOccurrence(LocalDate.now()) ?: saved.date
         val next = saved.nextReminder(LocalDateTime.now())
         val fmt = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.ENGLISH)
+        // Always say WHEN it was saved for, so a misheard time is obvious at a glance.
+        val whenText = saved.time?.let { "Saved for ${LocalDateTime.of(saved.nextOccurrence(LocalDate.now()) ?: saved.date, it).format(fmt)}" } ?: "Saved"
         val text = when {
-            next != null -> "Saved · reminder ${next.second.format(fmt)}"
-            saved.hasReminder -> "Saved · reminder time has already passed"
-            else -> "Saved"
+            next != null -> "$whenText · reminder ${next.second.format(DateTimeFormatter.ofPattern("HH:mm"))}"
+            saved.hasReminder -> "$whenText · that time has already passed"
+            else -> whenText
         }
         message = UiMessage(text, "Undo") { apply(undo) }
         if (spokenGreek != null) say(ReadBack.saved(Draft.from(saved), LocalDate.now(), spokenGreek), spokenGreek)
