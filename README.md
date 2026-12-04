@@ -5,7 +5,20 @@ Version 0.1.0 · Kotlin + Jetpack Compose · Android 8.0+ (built for Android 14�
 Tempo keeps its **own local schedule** (no Google/Outlook/Samsung Calendar sync). It has two layouts over the same data:
 
 | Unfolded (main screen) | Folded (cover screen) |
-|---|---|
+|## What's new in 0.2: the assistant
+
+- **Talks back** (English/Greek): reads back what it understood, asks follow-up questions out loud and listens for your answer, no tapping needed.
+- **Auto-save** (Settings → Assistant): a spoken date + time with nothing unclear is saved at once, with **Undo**.
+- **Ask it:** "What's next?", "What do I have tomorrow?", "What's my week?", "Am I free tomorrow at 3?", «Τι έχω αύριο;»
+- **Tell it:** "Cancel the call with Visa", "Move the call with Visa to 5 pm", "Mark the partner follow-up as done", «Μετέφερε την κλήση με τη Visa για την Πέμπτη». Every change has Undo. For a repeating entry it changes only the next occurrence.
+- **Smarter repeats & reminders:** monthly ("every first Monday", "on the 5th of every month"), several reminders ("a day before and 30 minutes before"), your own task reminder time, and "only this one / all in series" when editing.
+- **Morning briefing** at the time you choose; tap it and Tempo reads your day.
+- **Dark premium design:** assistant orb, timeline, swipe right = done / left = delete, haptics, **Day / Week / Month** views.
+- **Widget** (home screen, and cover screen where One UI allows): next appointment + a mic that opens Tempo listening.
+
+Greek speech output needs a Greek text-to-speech voice: Settings → General management → Text-to-speech → Preferred engine → Install voice data → Ελληνικά.
+
+---|---|
 | Greeting + date, 3-week day strip, **Next up** card, timed **Schedule** in order, **Tasks** checklist, **Carried over** tasks with Today/Tomorrow/Pick chips, bottom bar with **Quick add**, big **mic**, **EN/ΕΛ** toggle | Date + EN/ΕΛ, compact **Next up** card, large **mic**, two big buttons: **Type** (manual quick add) and **Today · n** (list) |
 
 Voice flow: tap mic → in-app listening panel (live transcript, no system pop-up, so it works folded) → **"Here's what I understood"** editable card → answer any question (e.g. *Which Tuesday?*) → **Save** → real Android alarm + notification.
