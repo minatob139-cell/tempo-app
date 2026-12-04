@@ -106,7 +106,7 @@ fun HomeFull(
                         Text("Tap to speak", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Spacer(Modifier.weight(1f))
-                    LangToggle(vm.language, vm::setLanguage)
+                    LangToggle(vm.language, vm::changeLanguage)
                 }
             }
         },
@@ -182,7 +182,7 @@ fun HomeCover(vm: MainViewModel, entries: List<Entry>, onMic: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(today.format(SHORT_DATE), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                LangToggle(vm.language, vm::setLanguage, compact = true)
+                LangToggle(vm.language, vm::changeLanguage, compact = true)
                 IconButton(onClick = { vm.screen = Screen.SETTINGS }, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.Settings, "Settings") }
             }
             Spacer(Modifier.height(4.dp))
@@ -349,17 +349,17 @@ fun SettingsScreen(
                 }
             }
             Card("Dictation language") {
-                ChoiceChips(listOf("en" to "English", "el" to "Ελληνικά"), vm.language, vm::setLanguage)
+                ChoiceChips(listOf("en" to "English", "el" to "Ελληνικά"), vm.language, vm::changeLanguage)
                 Text(
                     "Greek and English commands are both understood; this picks the speech recognizer.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Card("Default reminder for appointments") {
-                ChoiceChips(listOf(0 to "At start", 5 to "5 min", 10 to "10 min", 15 to "15 min", 30 to "30 min", 60 to "1 h"), vm.defaultReminder, vm::setDefaultReminder)
+                ChoiceChips(listOf(0 to "At start", 5 to "5 min", 10 to "10 min", 15 to "15 min", 30 to "30 min", 60 to "1 h"), vm.defaultReminder, vm::changeDefaultReminder)
             }
             Card("Layout") {
-                ChoiceChips(listOf("auto" to "Automatic", "compact" to "Cover style", "full" to "Full"), vm.layoutMode, vm::setLayout)
+                ChoiceChips(listOf("auto" to "Automatic", "compact" to "Cover style", "full" to "Full"), vm.layoutMode, vm::changeLayout)
                 Text(
                     "Automatic uses the compact cover layout on small screens (folded) and the full layout when unfolded.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,

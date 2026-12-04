@@ -50,9 +50,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var defaultReminder by mutableIntStateOf(prefs.defaultReminder)
         private set
 
-    fun setLanguage(l: String) { language = l; prefs.language = l }
-    fun setLayout(m: String) { layoutMode = m; prefs.layoutMode = m }
-    fun setDefaultReminder(m: Int) { defaultReminder = m; prefs.defaultReminder = m }
+    fun changeLanguage(l: String) { language = l; prefs.language = l }
+    fun changeLayout(m: String) { layoutMode = m; prefs.layoutMode = m }
+    fun changeDefaultReminder(m: Int) { defaultReminder = m; prefs.defaultReminder = m }
 
     fun tick() {
         val n = LocalDateTime.now()
