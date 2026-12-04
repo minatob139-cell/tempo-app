@@ -192,6 +192,35 @@ class NewsTest {
         assertEquals(listOf("Today"), NewsPicker.pick(all, now).map { it.title })
     }
 
+    @Test fun askingAgainGivesTheNextHeadlinesThenNone() {
+        val pool = (1..4).flatMap { i ->
+            listOf(h("BBC econ $i", "BBC", NewsTopic.ECONOMY), h("FT econ $i", "FT", NewsTopic.ECONOMY), h("World $i", "AJ", NewsTopic.WORLD))
+        }
+        val given = HashSet<String>()
+        fun page() = NewsPicker.pick(pool, now, exclude = given).also { p -> p.forEach { given += NewsPicker.key(it.title) } }.map { it.title }
+        assertEquals(listOf("BBC econ 1", "FT econ 1", "BBC econ 2", "World 1", "World 2", "World 3"), page())
+        assertEquals(listOf("BBC econ 3", "FT econ 2", "BBC econ 4", "World 4"), page())
+        assertEquals(listOf("FT econ 3", "FT econ 4"), page())
+        assertTrue("nothing new left", page().isEmpty())
+    }
+
+    @Test fun aRepeatedStoryFromAFreshDownloadCountsAsAlreadyGiven() {
+        val given = setOf(NewsPicker.key("Ceasefire agreed"))
+        val fresh = listOf(h("Ceasefire agreed!", "BBC", NewsTopic.WORLD), h("New story", "AJ", NewsTopic.WORLD))
+        assertEquals(listOf("New story"), NewsPicker.pick(fresh, now, exclude = given).map { it.title })
+    }
+
+    @Test fun recognisesMoreNews() {
+        listOf("more news", "Any more headlines?", "next headlines", "Κι άλλες ειδήσεις", "give me more news")
+            .forEach { assertTrue(it, NewsSpeech.isMoreNews(it, afterNews = false)) }
+        listOf("more", "Κι άλλα", "anything else?", "what else")
+            .forEach {
+                assertTrue(it, NewsSpeech.isMoreNews(it, afterNews = true))
+                assertFalse(it, NewsSpeech.isMoreNews(it, afterNews = false))
+            }
+        assertFalse(NewsSpeech.isMoreNews("more time for the Visa call", afterNews = true))
+    }
+
     // ---------------- speech ----------------
 
     @Test fun recognisesNewsRequestsButNotAppointments() {

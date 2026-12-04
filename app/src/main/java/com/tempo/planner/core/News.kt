@@ -227,14 +227,20 @@ object NewsPicker {
      * Picks [perTopic] headlines per topic, taking each outlet's top story in turn so no single outlet
      * dominates, skipping repeats and anything older than [maxAge] hours.
      */
-    fun pick(all: List<Headline>, now: Instant, perTopic: Int = 3, maxAgeHours: Long = 36): List<Headline> {
+    fun pick(
+        all: List<Headline>,
+        now: Instant,
+        perTopic: Int = 3,
+        maxAgeHours: Long = 36,
+        exclude: Set<String> = emptySet(),
+    ): List<Headline> {
         val oldest = now.minusSeconds(maxAgeHours * 3600)
         val out = ArrayList<Headline>()
         for (topic in NewsTopic.values()) {
             val bySource = LinkedHashMap<String, ArrayDeque<Headline>>()
             all.filter { it.topic == topic && (it.published == null || (it.published.isAfter(oldest) && !it.published.isAfter(now.plusSeconds(3600)))) }
                 .forEach { bySource.getOrPut(it.source) { ArrayDeque() }.addLast(it) }
-            val seen = HashSet<String>()
+            val seen = HashSet<String>(exclude)
             out.forEach { seen += key(it.title) }
             val chosen = ArrayList<Headline>()
             while (chosen.size < perTopic && bySource.values.any { it.isNotEmpty() }) {
@@ -251,7 +257,8 @@ object NewsPicker {
         return out
     }
 
-    private fun key(title: String) = title.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }.take(60)
+    /** Same story, same key (ignores case, punctuation and small endings). */
+    fun key(title: String) = title.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }.take(60)
 }
 
 object NewsSpeech {
@@ -267,7 +274,26 @@ object NewsSpeech {
             ")[.!?]*$",
     )
 
+    // "More news", or a bare "more" / «κι άλλα» right after the headlines.
+    private val MORE = Regex(
+        "^(?:hey |ok |okay |tempo,? )?(?:" +
+            "(?:any |some )?more (?:news|headlines|stories)(?: please)?" +
+            "|(?:the )?next (?:news|headlines|stories)" +
+            "|(?:read me |give me |tell me )?(?:more|other) (?:news|headlines)" +
+            "|(?:κι|και) αλλεσ ειδησεισ|αλλεσ ειδησεισ|περισσοτερεσ ειδησεισ|κι αλλα νεα|και αλλα νεα" +
+            ")[.!?]*$",
+    )
+    private val MORE_SHORT = Regex(
+        "^(?:more|any more|anything else|next|what else|(?:κι|και) αλλα|αλλα|τι αλλο|περισσοτερα|επομενα)(?: please)?[.!?]*$",
+    )
+
     fun isNewsRequest(text: String): Boolean = ASK.matches(normalize(text))
+
+    /** [afterNews]: the last thing Tempo showed was headlines, so a bare "more" means more news. */
+    fun isMoreNews(text: String, afterNews: Boolean): Boolean {
+        val t = normalize(text)
+        return MORE.matches(t) || (afterNews && MORE_SHORT.matches(t))
+    }
 
     private fun normalize(t: String): String =
         java.text.Normalizer.normalize(t.lowercase(Locale.ROOT).trim(), java.text.Normalizer.Form.NFD)

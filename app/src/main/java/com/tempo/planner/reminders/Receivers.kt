@@ -33,7 +33,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     val pending = goAsync()
                     Thread {
                         try {
-                            val news = runCatching { NewsStore.refresh(ctx) }.getOrDefault(emptyList())
+                            val news = runCatching { NewsStore.briefing(ctx) }.getOrDefault(emptyList())
                             Notifications.showBriefing(ctx)
                             runCatching { Notifications.showHeadlines(ctx, news) }
                         } catch (_: Throwable) {
