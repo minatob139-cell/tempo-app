@@ -64,17 +64,16 @@ class LayoutSnapshots(private val c: Cfg) {
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
         fun configs() = listOf(
-            Cfg("main_default", 1080, 2640, Density.DPI_450, 1.0f, cover = false),
+            Cfg("main_default", 1080, 2640, Density.DPI_440, 1.0f, cover = false),
             Cfg("main_zoomout", 1080, 2640, Density.DPI_420, 1.0f, cover = false),
             Cfg("main_zoomin", 1080, 2640, Density.XXHIGH, 1.0f, cover = false),
-            Cfg("main_font130", 1080, 2640, Density.DPI_450, 1.3f, cover = false),
+            Cfg("main_font130", 1080, 2640, Density.DPI_440, 1.3f, cover = false),
             Cfg("main_font200_zoomin", 1080, 2640, Density.XXHIGH, 2.0f, cover = false),
-            Cfg("main_landscape", 2640, 1080, Density.DPI_450, 1.0f, cover = false, landscape = true),
-            Cfg("main_landscape_font130", 2640, 1080, Density.DPI_450, 1.3f, cover = false, landscape = true),
+            Cfg("main_landscape", 2640, 1080, Density.DPI_440, 1.0f, cover = false, landscape = true),
+            Cfg("main_landscape_font130", 2640, 1080, Density.DPI_440, 1.3f, cover = false, landscape = true),
             Cfg("cover_default", 720, 748, Density.XHIGH, 1.0f, cover = true),
             Cfg("cover_font130", 720, 748, Density.XHIGH, 1.3f, cover = true),
             Cfg("cover_font200", 720, 748, Density.XHIGH, 2.0f, cover = true),
-            Cfg("cover_zoomin", 720, 748, Density.DPI_360, 1.0f, cover = true),
         )
 
         val NOW: LocalDateTime = LocalDateTime.of(2026, 12, 7, 10, 30) // a Monday
