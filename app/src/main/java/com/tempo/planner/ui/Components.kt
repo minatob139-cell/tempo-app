@@ -60,6 +60,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -151,43 +152,34 @@ fun AssistantOrb(size: Dp, state: OrbState, level: Float, onClick: () -> Unit, m
         label = "breathe",
     )
     val lvl by animateFloatAsState(if (state == OrbState.LISTENING) level else 0f, label = "lvl")
-    val scale = if (state == OrbState.LISTENING) 1f + 0.2f * lvl else breathe
-    val glow = when (state) { OrbState.IDLE -> 0.55f; OrbState.THINKING -> 0.75f; else -> 1f }
+    val scale = if (state == OrbState.LISTENING) 1f + 0.08f * lvl else 1f
     Box(
         modifier.size(size * 1.6f)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-            .semantics { contentDescription = if (state == OrbState.LISTENING) "Stop listening" else "Talk to Tempo" },
+            .semantics { contentDescription = if (state == OrbState.LISTENING) "Stop listening" else "Talk to Vektor" },
         contentAlignment = Alignment.Center,
     ) {
+        // A solid orange button. A thin ring shows it's alive: it grows with your voice while
+        // listening, spins as a short arc while thinking and pulses while speaking. No glow.
         Canvas(Modifier.fillMaxSize()) {
             val r = size.toPx() / 2f
             val c = center
-            drawCircle(
-                Brush.radialGradient(
-                    listOf(Tempo.Violet.copy(alpha = 0.5f * glow), Tempo.Indigo.copy(alpha = 0.22f * glow), Color.Transparent),
-                    center = c, radius = r * 1.6f * scale,
-                ),
-                radius = r * 1.6f * scale, center = c,
-            )
-            rotate(rot, c) {
-                drawCircle(
-                    Brush.sweepGradient(listOf(Tempo.Cyan, Tempo.Indigo, Tempo.Violet, Tempo.Pink, Tempo.Cyan), center = c),
-                    radius = r * scale, center = c, style = Stroke(width = r * 0.09f),
-                )
+            val ringR = r * (if (state == OrbState.LISTENING) 1.12f + 0.25f * lvl else 1.14f)
+            val ringW = r * 0.05f
+            when (state) {
+                OrbState.IDLE -> drawCircle(Tempo.Line, radius = ringR, center = c, style = Stroke(width = ringW))
+                OrbState.THINKING -> {
+                    drawCircle(Tempo.Line, radius = ringR, center = c, style = Stroke(width = ringW))
+                    drawArc(
+                        Tempo.Orange, startAngle = rot - 90f, sweepAngle = 70f, useCenter = false,
+                        topLeft = Offset(c.x - ringR, c.y - ringR), size = Size(ringR * 2, ringR * 2), style = Stroke(width = ringW * 1.4f),
+                    )
+                }
+                else -> drawCircle(Tempo.Orange.copy(alpha = if (state == OrbState.SPEAKING) 0.35f + 0.4f * (breathe - 0.94f) / 0.11f else 0.6f), radius = ringR, center = c, style = Stroke(width = ringW))
             }
-            drawCircle(
-                Brush.radialGradient(listOf(Color(0xFF2C1F66), Color(0xFF0D0B1E)), center = c, radius = r * 0.9f * scale),
-                radius = r * 0.9f * scale, center = c,
-            )
-            drawCircle(
-                Brush.radialGradient(
-                    listOf(Tempo.Violet.copy(alpha = 0.5f), Color.Transparent),
-                    center = Offset(c.x - r * 0.25f, c.y - r * 0.3f), radius = r * 0.75f,
-                ),
-                radius = r * 0.88f * scale, center = c,
-            )
+            drawCircle(Tempo.Orange, radius = r * scale, center = c)
         }
-        Icon(painterResource(R.drawable.ic_mic), null, tint = Color.White, modifier = Modifier.size(size * 0.36f))
+        Icon(painterResource(R.drawable.ic_mic), null, tint = Tempo.OnAccent, modifier = Modifier.size(size * 0.36f))
     }
 }
 
@@ -209,7 +201,7 @@ fun LangToggle(lang: String, onChange: (String) -> Unit, compact: Boolean = fals
                         .semantics { contentDescription = if (code == "el") "Speak Greek" else "Speak English" },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, color = if (sel) Color.White else Tempo.Muted)
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = if (sel) Tempo.OnAccent else Tempo.Muted)
                 }
             }
         }
@@ -252,12 +244,6 @@ fun NextUpCard(next: Pair<Entry, LocalDateTime>?, now: LocalDateTime, compact: B
     val shape = RoundedCornerShape(if (compact) 22.dp else 26.dp)
     Box(
         modifier.fillMaxWidth()
-            .drawBehind {
-                drawCircle(
-                    Brush.radialGradient(listOf(Tempo.Violet.copy(alpha = 0.28f), Color.Transparent), center = Offset(size.width * 0.85f, 0f), radius = size.width * 0.7f),
-                    radius = size.width * 0.7f, center = Offset(size.width * 0.85f, 0f),
-                )
-            }
             .clip(shape)
             .background(Tempo.brandSoft)
             .border(1.dp, Tempo.edge, shape)
@@ -278,7 +264,7 @@ fun NextUpCard(next: Pair<Entry, LocalDateTime>?, now: LocalDateTime, compact: B
                     Text("NEXT UP", style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan)
                     Spacer(Modifier.weight(1f))
                     Box(Modifier.clip(RoundedCornerShape(50)).background(Tempo.brand).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                        Text(relative(now, at), color = Color.White, style = MaterialTheme.typography.labelLarge)
+                        Text(relative(now, at), color = Tempo.OnAccent, style = MaterialTheme.typography.labelLarge)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -288,7 +274,7 @@ fun NextUpCard(next: Pair<Entry, LocalDateTime>?, now: LocalDateTime, compact: B
                 )
                 Spacer(Modifier.height(4.dp))
                 val day = if (at.toLocalDate() == now.toLocalDate()) "" else dayLabel(at.toLocalDate(), now.toLocalDate()) + " · "
-                Text(day + at.format(HHMM), color = Color(0xFFD9D4F5), style = MaterialTheme.typography.titleMedium)
+                Text(day + at.format(HHMM), color = Tempo.Paper, style = MaterialTheme.typography.titleMedium)
                 e.location?.let {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
                         Icon(Icons.Filled.LocationOn, null, tint = Tempo.Muted, modifier = Modifier.size(15.dp))
@@ -321,14 +307,14 @@ fun DayStrip(selected: LocalDate, today: LocalDate, hasEntries: (LocalDate) -> B
             ) {
                 Text(
                     d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).uppercase(),
-                    style = MaterialTheme.typography.labelSmall, color = if (sel) Color.White.copy(alpha = 0.85f) else Tempo.Muted,
+                    style = MaterialTheme.typography.labelSmall, color = if (sel) Tempo.OnAccent else Tempo.Muted,
                 )
-                Text("${d.dayOfMonth}", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                Text("${d.dayOfMonth}", style = MaterialTheme.typography.titleLarge, color = if (sel) Tempo.OnAccent else Color.White)
                 Box(
                     Modifier.size(5.dp).clip(CircleShape).background(
                         when {
                             !hasEntries(d) -> Color.Transparent
-                            sel -> Color.White
+                            sel -> Tempo.OnAccent
                             else -> Tempo.Cyan
                         },
                     ),
@@ -463,7 +449,7 @@ fun RoundCheck(checked: Boolean, onToggle: (Boolean) -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             AnimatedVisibility(visible = checked, enter = scaleIn(), exit = scaleOut()) {
-                Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                Icon(Icons.Filled.Check, null, tint = Tempo.OnAccent, modifier = Modifier.size(16.dp))
             }
         }
     }

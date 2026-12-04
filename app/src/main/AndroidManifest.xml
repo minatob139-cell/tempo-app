@@ -45,7 +45,7 @@
         <receiver
             android:name=".widget.TempoWidget"
             android:exported="true"
-            android:label="Tempo">
+            android:label="Vektor">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

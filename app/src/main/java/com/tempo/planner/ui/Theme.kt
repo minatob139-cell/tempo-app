@@ -6,47 +6,63 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.tempo.planner.core.Category
 
-/** Dark & premium: near-black surfaces, violet/indigo glow, cyan and amber accents. */
+/**
+ * "Ceramic Night": matte black hardware, warm off-white text and one safety-orange signal.
+ * Orange is kept for what matters now: the mic, today, the next event and selections.
+ *
+ * The old colour names (Violet, Cyan, ...) are kept as aliases so every screen picks up the
+ * new look without being rewritten.
+ */
 object Tempo {
-    val Indigo = Color(0xFF6366F1)
-    val Violet = Color(0xFFA855F7)
-    val Pink = Color(0xFFEC4899)
-    val Cyan = Color(0xFF22D3EE)
-    val Amber = Color(0xFFFBBF24)
-    val Green = Color(0xFF34D399)
-    val Red = Color(0xFFF87171)
-    val Ink = Color(0xFF050508)
-    val Card = Color(0xFF101018)
-    val CardHigh = Color(0xFF171722)
-    val Line = Color(0xFF262636)
-    val Muted = Color(0xFF9A98AE)
+    val Orange = Color(0xFFFF5A1F)
+    val OrangeSoft = Color(0xFFFF8A5C)
+    /** Text and icons drawn on top of orange. */
+    val OnAccent = Color(0xFF151513)
+    val Paper = Color(0xFFEDEBE6)
 
-    val brand: Brush get() = Brush.linearGradient(listOf(Indigo, Violet, Pink))
-    val brandSoft: Brush get() = Brush.linearGradient(listOf(Color(0xFF1E1A4A), Color(0xFF2A1545), Color(0xFF14101F)))
-    val edge: Brush get() = Brush.linearGradient(listOf(Violet.copy(alpha = 0.55f), Indigo.copy(alpha = 0.15f), Cyan.copy(alpha = 0.35f)))
+    // Legacy names, now mapped onto the new palette.
+    val Indigo = Orange
+    val Violet = Orange
+    val Pink = Orange
+    val Cyan = Orange
+    val Amber = Color(0xFFE8B04A)
+    val Green = Color(0xFF7BC99A)
+    val Red = Color(0xFFF2775F)
+    val Ink = Color(0xFF121211)
+    val Card = Color(0xFF1C1B19)
+    val CardHigh = Color(0xFF262422)
+    val Line = Color(0xFF2E2C29)
+    val Muted = Color(0xFFA39E94)
+
+    /** Solid orange (a Brush so existing call sites keep working). */
+    val brand: Brush get() = SolidColor(Orange)
+    /** Raised surface for cards that used to carry a purple wash. */
+    val brandSoft: Brush get() = SolidColor(CardHigh)
+    val edge: Brush get() = SolidColor(Line)
 }
 
 private val Scheme = darkColorScheme(
-    primary = Color(0xFFB9A6FF), onPrimary = Color(0xFF160B33),
-    primaryContainer = Color(0xFF2E1F5E), onPrimaryContainer = Color(0xFFE9E3FF),
-    secondary = Tempo.Cyan, onSecondary = Color(0xFF032830),
-    secondaryContainer = Color(0xFF0E3A44), onSecondaryContainer = Color(0xFFCFF7FF),
-    tertiary = Tempo.Amber, onTertiary = Color(0xFF3B2600),
-    tertiaryContainer = Color(0xFF4A3410), onTertiaryContainer = Color(0xFFFFEFC7),
-    error = Tempo.Red, onError = Color(0xFF3A0A0A),
-    background = Tempo.Ink, onBackground = Color(0xFFF1F0F7),
-    surface = Tempo.Ink, onSurface = Color(0xFFF1F0F7),
-    surfaceVariant = Color(0xFF1A1A26), onSurfaceVariant = Tempo.Muted,
-    surfaceContainerLowest = Color.Black, surfaceContainerLow = Color(0xFF0C0C13),
+    primary = Tempo.Orange, onPrimary = Tempo.OnAccent,
+    primaryContainer = Color(0xFF3A2318), onPrimaryContainer = Color(0xFFFFDBCC),
+    secondary = Tempo.OrangeSoft, onSecondary = Tempo.OnAccent,
+    secondaryContainer = Tempo.CardHigh, onSecondaryContainer = Tempo.Paper,
+    tertiary = Tempo.Amber, onTertiary = Color(0xFF2E2000),
+    tertiaryContainer = Color(0xFF3D2F12), onTertiaryContainer = Color(0xFFFFEFC7),
+    error = Tempo.Red, onError = Color(0xFF2A0A05),
+    background = Tempo.Ink, onBackground = Tempo.Paper,
+    surface = Tempo.Ink, onSurface = Tempo.Paper,
+    surfaceVariant = Tempo.CardHigh, onSurfaceVariant = Tempo.Muted,
+    surfaceContainerLowest = Color(0xFF0A0A09), surfaceContainerLow = Color(0xFF171715),
     surfaceContainer = Tempo.Card, surfaceContainerHigh = Tempo.CardHigh,
-    surfaceContainerHighest = Color(0xFF1F1F2C),
-    outline = Color(0xFF34344A), outlineVariant = Tempo.Line,
-    inverseSurface = Color(0xFFEDEBFA), inverseOnSurface = Color(0xFF15131F), inversePrimary = Color(0xFF5B45C9),
+    surfaceContainerHighest = Color(0xFF2E2C29),
+    outline = Color(0xFF4A4741), outlineVariant = Tempo.Line,
+    inverseSurface = Tempo.Paper, inverseOnSurface = Tempo.OnAccent, inversePrimary = Color(0xFFB83A0A),
 )
 
 private val Type = Typography(
@@ -68,4 +84,4 @@ fun TempoTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = Scheme, typography = Type, content = content)
 }
 
-fun categoryColor(c: Category): Color = if (c == Category.PERSONAL) Tempo.Amber else Color(0xFFB9A6FF)
+fun categoryColor(c: Category): Color = if (c == Category.PERSONAL) Tempo.Amber else Tempo.Paper

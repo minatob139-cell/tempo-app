@@ -19,7 +19,7 @@
             android:layout_weight="1"
             android:letterSpacing="0.12"
             android:text="NEXT UP"
-            android:textColor="#B9A6FF"
+            android:textColor="#FF8A5C"
             android:textSize="11sp"
             android:textStyle="bold" />
 
@@ -28,7 +28,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Today"
-            android:textColor="#9A98AE"
+            android:textColor="#A39E94"
             android:textSize="11sp" />
     </LinearLayout>
 
@@ -40,7 +40,7 @@
         android:ellipsize="end"
         android:maxLines="2"
         android:text="Nothing scheduled"
-        android:textColor="#FFFFFF"
+        android:textColor="#EDEBE6"
         android:textSize="17sp"
         android:textStyle="bold" />
 
@@ -52,7 +52,7 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:text="Tap the mic to add something"
-        android:textColor="#C9C6DA"
+        android:textColor="#C9C5BC"
         android:textSize="13sp" />
 
     <FrameLayout
@@ -70,8 +70,8 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Tap to talk to Tempo"
-            android:textColor="#8F8CA6"
+            android:text="Tap to talk to Vektor"
+            android:textColor="#A39E94"
             android:textSize="12sp" />
 
         <ImageButton
@@ -79,9 +79,10 @@
             android:layout_width="52dp"
             android:layout_height="52dp"
             android:background="@drawable/widget_mic_bg"
-            android:contentDescription="Talk to Tempo"
+            android:contentDescription="Talk to Vektor"
             android:padding="13dp"
             android:scaleType="fitCenter"
-            android:src="@drawable/ic_mic" />
+            android:src="@drawable/ic_mic"
+            android:tint="#FF151513" />
     </LinearLayout>
 </LinearLayout>
