@@ -115,7 +115,7 @@ object Notifications {
         else listOfNotNull(
             if (timed > 0) "$timed appointment" + (if (timed > 1) "s" else "") else null,
             if (tasks > 0) "$tasks task" + (if (tasks > 1) "s" else "") else null,
-        ).joinToString(" · ") + " · tap to hear it"
+        ).joinToString(" · ") + " · tap Read aloud to hear it"
         val style = NotificationCompat.InboxStyle()
         lines.take(7).forEach { l -> style.addLine((l.time?.format(DateTimeFormatter.ofPattern("HH:mm"))?.plus("  ") ?: "☐  ") + l.title) }
         val n = NotificationCompat.Builder(ctx, BRIEFING_CHANNEL)
@@ -127,6 +127,7 @@ object Notifications {
             .setColor(0xFF8B5CF6.toInt())
             .setAutoCancel(true)
             .setContentIntent(openApp(ctx, speakBriefing = true))
+            .addAction(0, "Read aloud", openApp(ctx, speakBriefing = true))
             .build()
         post(ctx, 4343, n)
     }

@@ -191,7 +191,7 @@ object NewsParser {
         }
         NAMED.forEach { (k, v) -> s = s.replace(k, v) }
         s = s.replace(TAG, " ") // markup that was hidden behind entities
-        s = s.filter { !it.isISOControl() || it == ' ' }
+        s = buildString { s.forEach { append(if (it.isISOControl()) ' ' else it) } }
         s = s.replace(SPACE, " ").trim()
         if (s.length < 3) return null
         if (s.length > MAX_TITLE) s = s.take(MAX_TITLE - 1).trimEnd() + "…"
