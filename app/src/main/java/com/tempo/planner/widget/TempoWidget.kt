@@ -43,6 +43,16 @@ class TempoWidget : AppWidgetProvider() {
             val open = a.timed.count { !it.isDoneOn(today) && LocalDateTime.of(today, it.time).isAfter(now) } +
                 a.tasks.count { !it.isDoneOn(today) } + a.carriedOver.size
             val v = RemoteViews(ctx.packageName, R.layout.widget_next)
+            // "Next move" countdown, ticking on the widget itself (cover screen too)
+            val untilMs = next?.let { java.time.Duration.between(now, it.second).toMillis() } ?: -1L
+            if (untilMs in 1 until 24 * 3600_000L) {
+                v.setChronometer(R.id.widget_countdown, android.os.SystemClock.elapsedRealtime() + untilMs, "in %s", true)
+                v.setChronometerCountDown(R.id.widget_countdown, true)
+                v.setViewVisibility(R.id.widget_countdown, android.view.View.VISIBLE)
+            } else {
+                v.setChronometer(R.id.widget_countdown, android.os.SystemClock.elapsedRealtime(), null, false)
+                v.setViewVisibility(R.id.widget_countdown, android.view.View.GONE)
+            }
             if (next == null) {
                 v.setTextViewText(R.id.widget_title, "Nothing scheduled")
                 v.setTextViewText(R.id.widget_when, "Tap the mic to add something")

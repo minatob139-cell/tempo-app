@@ -34,6 +34,7 @@ object BackupFile {
     /** Settings that belong to this phone, not to the schedule: never copied to another phone. */
     val DEVICE_ONLY_SETTINGS = setOf(
         "askedNotif", SecurityKeys.APP_LOCK, SecurityKeys.LAST_BACKUP, SecurityKeys.LAST_NUDGE, SecurityKeys.FIRST_USE,
+        "lastCarOffer",
     )
 
     fun build(contents: BackupContents): String = JSONObject().apply {

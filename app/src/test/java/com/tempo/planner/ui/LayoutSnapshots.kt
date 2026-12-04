@@ -196,6 +196,7 @@ class LayoutSnapshots(private val c: Cfg) {
             "form_new" to FormState(parsed.draft, parsed),
             "form_greek" to FormState(greek.draft, greek),
             "form_edit_series" to FormState(Draft(title = "Call with Visa", date = TODAY, time = LocalTime.of(12, 30), recurrence = Recurrence.WEEKLY), existing = sample()[3], occurrence = TODAY),
+            "form_birthday" to VoiceParser.parse("Maria's birthday is on 12 March", NOW).let { FormState(it.draft, it) },
             "form_edit" to FormState(Draft(title = existing.title, date = existing.date, time = existing.time, location = existing.location, reminders = existing.reminders), existing = existing),
         ).forEach { (name, f) ->
             shot(name) {
@@ -221,6 +222,14 @@ class LayoutSnapshots(private val c: Cfg) {
             AssistantOverlay(Dictation.State.Failed("Didn't catch that. Check your connection or try again.", true), OrbState.IDLE, null, "en", c.cover, {}, {}, null, {}, {}, { _, _ -> })
         }
         shot("lock") { LockScreen {} }
+        shot("wrap_dialog") {
+            val open = listOf(
+                Entry(title = "Send the signed contract to Papadopoulos", date = TODAY),
+                Entry(title = "Call the bank", date = TODAY.minusDays(2)),
+                Entry(title = "Book flights for Thessaloniki", date = TODAY),
+            )
+            WrapDialog(vm(), open)
+        }
     }
 
     @Test
@@ -232,6 +241,7 @@ class LayoutSnapshots(private val c: Cfg) {
             v.findViewById<TextView>(R.id.widget_title).text = "Συνάντηση με τον Παπαδόπουλο για την ανανέωση της σύμβασης"
             v.findViewById<TextView>(R.id.widget_when).text = "Today · 11:00 · Γραφεία Αθηνών, Λεωφόρος Κηφισίας 124"
             v.findViewById<TextView>(R.id.widget_today).text = "Today · 9 open"
+            v.findViewById<TextView>(R.id.widget_countdown).apply { text = "in 42:07"; visibility = View.VISIBLE }
             val d = paparazzi.context.resources.displayMetrics.density
             val frame = FrameLayout(paparazzi.context).apply {
                 setBackgroundColor(0xFF2A2A2A.toInt())

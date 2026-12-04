@@ -4,7 +4,7 @@ name: Check pull request
 # It never publishes a release: only pushes to main do that (build.yml).
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'claude/**']
     paths-ignore: ['**.md']
 
 permissions:

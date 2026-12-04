@@ -17,7 +17,11 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.tempo.planner.R
 import com.tempo.planner.core.Entry
+import com.tempo.planner.core.PersonalDates
 import com.tempo.planner.core.Privacy
+import com.tempo.planner.core.Quiet
+import com.tempo.planner.core.Wrap
+import com.tempo.planner.data.SmartPrefs
 import com.tempo.planner.data.SecurityPrefs
 import com.tempo.planner.ui.MainActivity
 import java.time.Duration
@@ -28,11 +32,25 @@ import java.time.format.DateTimeFormatter
 object Notifications {
     const val CHANNEL = "reminders_v1"
     const val BRIEFING_CHANNEL = "briefing_v1"
+    /** Same reminders without sound or vibration: used by quiet mode (meetings, night). */
+    const val QUIET_CHANNEL = "reminders_quiet_v1"
     const val EXTRA_SPEAK_BRIEFING = "speak_briefing"
 
     fun ensureChannel(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CHANNEL) != null && nm.getNotificationChannel(BRIEFING_CHANNEL) != null) return
+        if (nm.getNotificationChannel(CHANNEL) != null && nm.getNotificationChannel(BRIEFING_CHANNEL) != null &&
+            nm.getNotificationChannel(QUIET_CHANNEL) != null
+        ) return
+        if (nm.getNotificationChannel(QUIET_CHANNEL) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(QUIET_CHANNEL, "Quiet reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "Reminders during appointments or at night (quiet mode): no sound or vibration"
+                    setSound(null, null)
+                    enableVibration(false)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                },
+            )
+        }
         val ch = NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "Appointment and task reminders"
             enableVibration(true)
@@ -161,18 +179,25 @@ object Notifications {
         } else if (e.promise) {
             val who = e.promisedTo?.let { " to $it" } ?: ""
             (if (date.isAfter(LocalDate.now())) "Promise$who · due tomorrow" else "Promise$who · due today") + where
+        } else if (date.isAfter(LocalDate.now())) {
+            // Early reminder, e.g. a birthday in 3 days
+            PersonalDates.earlyText(date, LocalDate.now()) + where
         } else {
-            "Task for today$where"
+            (if (PersonalDates.isPersonalDate(e)) "Today" else "Task for today") + where
         }
-        val n = NotificationCompat.Builder(ctx, CHANNEL)
+        val quiet = isQuietNow(ctx, e.id)
+        val cake = if (PersonalDates.isPersonalDate(e)) "🎂 " else ""
+        val n = NotificationCompat.Builder(ctx, if (quiet) QUIET_CHANNEL else CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(if (startingNow) "▶ ${e.title}" else e.title)
+            .setContentTitle(if (startingNow) "▶ ${e.title}" else cake + e.title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text + (e.notes?.let { "\n$it" } ?: "")))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(if (quiet) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setDefaults(if (quiet) 0 else NotificationCompat.DEFAULT_ALL)
+            .setSilent(quiet)
+            .setSubText(if (quiet) "Quiet mode" else null)
             .setColor(0xFFFF5A1F.toInt())
             .setAutoCancel(true)
             .setContentIntent(openApp(ctx))
@@ -182,6 +207,105 @@ object Notifications {
             .build()
         post(ctx, notifId(e.id, date), n)
     }
+
+    /** Quiet mode (Settings): during another appointment or at night, notifications make no sound. */
+    fun isQuietNow(ctx: Context, exceptId: String? = null): Boolean = runCatching {
+        Quiet.reason(LocalDateTime.now(), com.tempo.planner.data.Repo.entries.value, SmartPrefs(ctx).quiet, exceptId) != null
+    }.getOrDefault(false)
+
+    private fun greek(ctx: Context) = com.tempo.planner.data.Prefs(ctx).language == "el"
+
+    private fun openWrap(ctx: Context): PendingIntent {
+        val i = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .setAction(MainActivity.ACTION_WRAP)
+        return PendingIntent.getActivity(ctx, 5, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    /** Evening wrap: "What's still open?" with one-tap "Move all to tomorrow". Tap = Vektor asks by voice. */
+    fun showWrap(ctx: Context, items: List<Wrap.Item>) {
+        ensureChannel(ctx)
+        val gr = greek(ctx)
+        val quiet = isQuietNow(ctx)
+        val style = NotificationCompat.InboxStyle()
+        items.take(6).forEach { style.addLine("☐  " + it.entry.title) }
+        if (items.size > 6) style.addLine(if (gr) "και ${items.size - 6} ακόμα" else "and ${items.size - 6} more")
+        val move = PendingIntent.getBroadcast(
+            ctx, 0, Intent(ctx, ReminderReceiver::class.java).setAction(Reminders.ACTION_WRAP_MOVE).setData(Uri.parse("tempo://wrap/move")),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val n = NotificationCompat.Builder(ctx, if (quiet) QUIET_CHANNEL else BRIEFING_CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(Wrap.title(gr))
+            .setContentText(Wrap.summary(items, gr))
+            .setStyle(style)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setSilent(quiet)
+            .setColor(0xFFFF5A1F.toInt())
+            .setAutoCancel(true)
+            .setContentIntent(openWrap(ctx))
+            .addAction(0, if (gr) "Όλα για αύριο" else "Move all to tomorrow", move)
+            .addAction(0, if (gr) "Έλεγχος" else "Review", openWrap(ctx))
+            .hideDetailsIfAsked(ctx, BRIEFING_CHANNEL, "${items.size} open", title = Wrap.title(false))
+            .build()
+        post(ctx, WRAP_ID, n)
+    }
+
+    fun showWrapDone(ctx: Context, count: Int) {
+        ensureChannel(ctx)
+        val n = NotificationCompat.Builder(ctx, QUIET_CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(Wrap.movedSpeech(count, greek(ctx)))
+            .setColor(0xFFFF5A1F.toInt())
+            .setAutoCancel(true)
+            .setTimeoutAfter(8000)
+            .setContentIntent(openApp(ctx))
+            .build()
+        post(ctx, WRAP_ID, n)
+    }
+
+    /** Car mode: "Connected to <car>. Read today's plan?" The button reads it without unlocking the phone. */
+    fun showCarOffer(ctx: Context, carName: String?) {
+        ensureChannel(ctx)
+        val gr = greek(ctx)
+        val read = PendingIntent.getForegroundService(
+            ctx, 6, Intent(ctx, CarReadService::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val car = carName ?: if (gr) "το αυτοκίνητο" else "your car"
+        val n = NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(if (gr) "Συνδέθηκε με $car" else "Connected to $car")
+            .setContentText(if (gr) "Να σας διαβάσω το πρόγραμμα της ημέρας;" else "Shall I read you today's plan?")
+            .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setColor(0xFFFF5A1F.toInt())
+            .setAutoCancel(true)
+            .setTimeoutAfter(10 * 60_000L)
+            .setContentIntent(read)
+            .addAction(0, if (gr) "Διάβασέ το" else "Read it", read)
+            .build()
+        post(ctx, CAR_ID, n)
+    }
+
+    fun cancelCarOffer(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(CAR_ID)
+
+    /** Shown while the plan is being read in the car (required for reading with the screen off). */
+    fun readingNotification(ctx: Context, stop: PendingIntent): Notification {
+        ensureChannel(ctx)
+        val gr = greek(ctx)
+        return NotificationCompat.Builder(ctx, QUIET_CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(if (gr) "Διαβάζω το πρόγραμμά σας" else "Reading your plan")
+            .setColor(0xFFFF5A1F.toInt())
+            .setOngoing(true)
+            .setSilent(true)
+            .addAction(0, if (gr) "Σταμάτα" else "Stop", stop)
+            .build()
+    }
+
+    const val WRAP_ID = 4345
+    const val CAR_ID = 4346
+    const val READING_ID = 4347
 
     fun showTest(ctx: Context) {
         ensureChannel(ctx)

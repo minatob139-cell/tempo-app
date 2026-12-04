@@ -31,6 +31,7 @@ object EntryJson {
         put("createdAt", e.createdAt)
         if (e.promise) put("promise", true)
         e.promisedTo?.let { put("promisedTo", it) }
+        if (e.advanceDays > 0) put("advanceDays", e.advanceDays)
     }
 
     fun fromJson(o: JSONObject): Entry {
@@ -69,6 +70,7 @@ object EntryJson {
             createdAt = o.optLong("createdAt", System.currentTimeMillis()),
             promise = o.optBoolean("promise", false),
             promisedTo = str("promisedTo"),
+            advanceDays = o.optInt("advanceDays", 0),
         )
     }
 

@@ -6,6 +6,7 @@ import android.content.Intent
 import com.tempo.planner.data.NewsStore
 import com.tempo.planner.data.Prefs
 import com.tempo.planner.data.Repo
+import com.tempo.planner.core.Wrap
 import com.tempo.planner.widget.TempoWidget
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -20,6 +21,12 @@ class ReminderReceiver : BroadcastReceiver() {
             Reminders.ACTION_FIRE -> {
                 if (intent.getBooleanExtra(Reminders.EXTRA_TEST, false)) {
                     Notifications.showTest(ctx); return
+                }
+                if (intent.getBooleanExtra(Reminders.EXTRA_WRAP, false)) {
+                    Reminders.scheduleWrap(ctx)
+                    val items = Wrap.openItems(Repo.entries.value, LocalDate.now())
+                    if (items.isNotEmpty()) Notifications.showWrap(ctx, items)
+                    return
                 }
                 if (intent.getBooleanExtra(Reminders.EXTRA_BRIEFING, false)) {
                     Reminders.scheduleBriefing(ctx)
@@ -58,6 +65,13 @@ class ReminderReceiver : BroadcastReceiver() {
             Reminders.ACTION_DONE -> {
                 if (id != null) Repo.setDone(ctx, id, date, true)
                 if (id != null) Notifications.cancel(ctx, id, date)
+            }
+            Reminders.ACTION_WRAP_MOVE -> {
+                val today = LocalDate.now()
+                val items = Wrap.openItems(Repo.entries.value, today)
+                val (change, _) = Wrap.moveAllToTomorrow(items, today)
+                change.upserts.forEach { Repo.upsert(ctx, it) }
+                Notifications.showWrapDone(ctx, items.size)
             }
             Reminders.ACTION_SNOOZE -> {
                 if (id != null) {

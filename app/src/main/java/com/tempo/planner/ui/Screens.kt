@@ -398,7 +398,7 @@ fun HomeCover(vm: MainViewModel, entries: List<Entry>, orbState: OrbState, onOrb
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.Center,
             ) {
-                NextUpCard(next, vm.now, compact = true, onClick = { e, d -> vm.edit(e, d) })
+                NextMoveCard(next, vm.now, onClick = { e, d -> vm.edit(e, d) })
             }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

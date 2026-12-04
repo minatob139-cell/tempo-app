@@ -173,6 +173,8 @@ fun SettingsScreen(
 
             PrivacyBackupSettings(vm)
 
+            SmartModesSettings(compact)
+
             Section("Layout") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("auto" to "Automatic", "compact" to "Cover style", "full" to "Full").forEach { (m, l) ->
