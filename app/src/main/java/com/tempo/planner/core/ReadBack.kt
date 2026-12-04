@@ -33,6 +33,7 @@ object ReadBack {
 
     /** "Call with Visa, Tuesday 8 December at 15:00. Reminder 30 minutes before." */
     fun summary(d: Draft, today: LocalDate, greek: Boolean): String {
+        if (d.promise && d.time == null) return promise(d, today, greek)
         val sb = StringBuilder(d.title.trim().trimEnd('.'))
         sb.append(", ").append(day(d.date, today, greek))
         d.time?.let { sb.append(if (greek) " στις " else " at ").append(VoiceParser.fmtTime(it)) }
@@ -51,8 +52,26 @@ object ReadBack {
     fun saved(d: Draft, today: LocalDate, greek: Boolean): String =
         (if (greek) "Αποθηκεύτηκε. " else "Saved. ") + summary(d, today, greek)
 
+    /** "Promise: The numbers for Maria, due Thursday 10 December. I'll remind you the day before." */
+    fun promise(d: Draft, today: LocalDate, greek: Boolean): String {
+        val sb = StringBuilder(if (greek) "Υπόσχεση: " else "Promise: ")
+        sb.append(d.title.trim().trimEnd('.')).append(", ").append(Commitments.due(d.date, today, greek)).append(". ")
+        if (d.taskReminderTime != null) {
+            val dayBefore = d.date.minusDays(1)
+            sb.append(
+                when {
+                    dayBefore.isAfter(today) -> if (greek) "Θα σας το θυμίσω την προηγούμενη μέρα." else "I'll remind you the day before."
+                    !d.date.isBefore(today) -> if (greek) "Θα σας το θυμίσω στις ${VoiceParser.fmtTime(d.taskReminderTime)}." else "I'll remind you at ${VoiceParser.fmtTime(d.taskReminderTime)}."
+                    else -> ""
+                },
+            )
+        }
+        return sb.toString().trim()
+    }
+
     fun question(c: Clarification, greek: Boolean): String = when (c.kind) {
-        Clarification.Kind.DATE -> if (greek) "Ποια μέρα εννοείτε;" else c.question
+        Clarification.Kind.DATE -> if (c.anyDate) (if (greek) "Μέχρι πότε;" else c.question)
+        else if (greek) "Ποια μέρα εννοείτε;" else c.question
         Clarification.Kind.TIME -> if (greek) "Πρωί ή απόγευμα;" else c.question
     }
 }

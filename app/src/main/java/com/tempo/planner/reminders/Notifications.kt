@@ -127,6 +127,9 @@ object Notifications {
                 else -> "on ${date.format(DateTimeFormatter.ofPattern("EEE d MMM"))}"
             }
             if (startingNow) "Starting now · ${e.time.format(hhmm)}$where" else "${e.time.format(hhmm)} · starts $rel$where"
+        } else if (e.promise) {
+            val who = e.promisedTo?.let { " to $it" } ?: ""
+            (if (date.isAfter(LocalDate.now())) "Promise$who · due tomorrow" else "Promise$who · due today") + where
         } else {
             "Task for today$where"
         }

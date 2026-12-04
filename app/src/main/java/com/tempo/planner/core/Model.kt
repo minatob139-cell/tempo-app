@@ -38,6 +38,10 @@ data class Entry(
     /** Occurrence dates that were marked complete. */
     val completedDates: Set<LocalDate> = emptySet(),
     val createdAt: Long = System.currentTimeMillis(),
+    /** A promise made to someone ("I promised Maria the numbers by Thursday"): a task due on [date]. */
+    val promise: Boolean = false,
+    /** Who the promise was made to, as spoken ("Maria", "my boss"); null if not said. */
+    val promisedTo: String? = null,
 ) {
     val isTimed: Boolean get() = time != null
     val isRecurring: Boolean get() = recurrence != Recurrence.NONE
@@ -71,12 +75,14 @@ data class Entry(
     /** All reminder trigger times for the occurrence on [d]. */
     fun triggersOn(d: LocalDate): List<LocalDateTime> =
         if (time != null) reminders.map { LocalDateTime.of(d, time).minusMinutes(it.toLong()) }
+        // Promises nudge the day before the deadline and again on the day.
+        else if (promise) listOfNotNull(taskReminderTime?.let { LocalDateTime.of(d.minusDays(1), it) }, taskReminderTime?.let { LocalDateTime.of(d, it) })
         else listOfNotNull(taskReminderTime?.let { LocalDateTime.of(d, it) })
 
     /** Earliest reminder strictly after [after]: (occurrence date, trigger time). */
     fun nextReminder(after: LocalDateTime): Pair<LocalDate, LocalDateTime>? {
         if (!hasReminder) return null
-        val maxLeadDays = if (time != null) (reminders.maxOrNull() ?: 0) / 1440L + 1 else 0L
+        val maxLeadDays = if (time != null) (reminders.maxOrNull() ?: 0) / 1440L + 1 else if (promise) 1L else 0L
         var d = after.toLocalDate()
         if (date.isAfter(d)) d = date
         var best: Pair<LocalDate, LocalDateTime>? = null

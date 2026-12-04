@@ -16,6 +16,11 @@ Tempo keeps its **own local schedule** (no Google/Outlook/Samsung Calendar sync)
 - **Dark premium design:** assistant orb, timeline, swipe right = done / left = delete, haptics, **Day / Week / Month** views.
 - **Widget** (home screen, and cover screen where One UI allows): next appointment + a mic that opens Tempo listening.
 
+## Morning game plan and promises
+
+- **Morning game plan:** tap the morning notification (or say "What's my game plan?", "Brief me", «Ενημέρωσέ με») and it speaks a short plan: how many meetings, the big one (board, client, review, presentation…), your free hours (each meeting counts as one hour), tasks, and promises due today or tomorrow.
+- **Promises:** say "I promised Maria the numbers by Thursday", "I told Nikos I'd send the deck by Friday", "I owe the client a proposal by Monday", «Υποσχέθηκα στη Μαρία τα νούμερα μέχρι την Πέμπτη». It saves a promise due that day and reminds you the day before and on the day. No deadline? It asks "By when?". Ask "What did I promise (Maria)?" / «Τι υποσχέθηκα;», or tap **Promises** at the top of the main screen.
+
 Greek speech output needs a Greek text-to-speech voice: Settings → General management → Text-to-speech → Preferred engine → Install voice data → Ελληνικά.
 
 ---|---|

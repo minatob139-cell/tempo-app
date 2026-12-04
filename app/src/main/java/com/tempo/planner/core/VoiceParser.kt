@@ -23,6 +23,8 @@ data class Draft(
     val location: String? = null,
     val notes: String? = null,
     val category: Category = Category.WORK,
+    val promise: Boolean = false,
+    val promisedTo: String? = null,
 ) {
     fun toEntry(existing: Entry? = null): Entry {
         val base = existing ?: Entry(title = title, date = date)
@@ -38,6 +40,8 @@ data class Draft(
             location = location?.trim()?.takeIf { it.isNotEmpty() },
             notes = notes?.trim()?.takeIf { it.isNotEmpty() },
             category = category,
+            promise = promise,
+            promisedTo = promisedTo?.trim()?.takeIf { it.isNotEmpty() },
         )
     }
 
@@ -46,13 +50,20 @@ data class Draft(
             title = e.title, date = occurrence ?: e.date, time = e.time, reminders = e.reminders,
             taskReminderTime = e.taskReminderTime, recurrence = e.recurrence, weekDays = e.weekDays,
             monthlyWeek = e.monthlyWeek, location = e.location, notes = e.notes, category = e.category,
+            promise = e.promise, promisedTo = e.promisedTo,
         )
     }
 }
 
 data class ClarOption(val label: String, val date: LocalDate? = null, val time: LocalTime? = null)
 
-data class Clarification(val kind: Kind, val question: String, val options: List<ClarOption>) {
+data class Clarification(
+    val kind: Kind,
+    val question: String,
+    val options: List<ClarOption>,
+    /** DATE only: any spoken date is a valid answer, not just the options (e.g. a promise's deadline). */
+    val anyDate: Boolean = false,
+) {
     enum class Kind { DATE, TIME }
 }
 
