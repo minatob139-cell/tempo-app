@@ -70,6 +70,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,6 +85,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import com.tempo.planner.core.Entry
+import com.tempo.planner.core.Folding
 import com.tempo.planner.core.Schedule
 import com.tempo.planner.speech.Dictation
 import java.time.DayOfWeek
@@ -171,7 +173,8 @@ fun HomeFull(vm: MainViewModel, entries: List<Entry>, snackbar: SnackbarHostStat
                     ViewMode.MONTH -> MonthView(vm, entries, today)
                 }
             }
-            Spacer(Modifier.height(40.dp))
+            // Room under the last row so it can scroll fully clear of the Add / mic / EN-EL bar.
+            Spacer(Modifier.height(96.dp))
         }
     }
 }
@@ -191,14 +194,20 @@ fun DayView(vm: MainViewModel, entries: List<Entry>, today: LocalDate, compact: 
         }
         SectionHeader("Schedule", agenda.timed.size)
         if (agenda.timed.isEmpty()) EmptyHint("No appointments. Try “Meeting with the sales team at 11”.")
-        agenda.timed.forEachIndexed { i, e ->
+        var timedOpen by rememberSaveable(day) { mutableStateOf(false) }
+        val timed = Folding.fold(agenda.timed, Folding.LIST, timedOpen, Folding.focusIndex(agenda.timed, day, vm.now))
+        FoldTop(timed) { timedOpen = true }
+        timed.visible.forEachIndexed { i, e ->
             SwipeActions(onDone = { vm.setDone(e, day, true) }, onDelete = { vm.swipeDelete(e, day) }) {
-                TimelineRow(e, day, vm.now, compact, isLast = i == agenda.timed.lastIndex) { vm.edit(e, day) }
+                TimelineRow(e, day, vm.now, compact, isLast = i == timed.visible.lastIndex && timed.hiddenAfter == 0) { vm.edit(e, day) }
             }
         }
+        FoldBottom(timed, timedOpen, canFold = agenda.timed.size > Folding.LIST + 1) { timedOpen = !timedOpen }
         if (agenda.carriedOver.isNotEmpty()) {
             SectionHeader("Carried over", agenda.carriedOver.size)
-            agenda.carriedOver.forEach { e ->
+            var carriedOpen by rememberSaveable(day) { mutableStateOf(false) }
+            val carried = Folding.fold(agenda.carriedOver, Folding.WEEK_CARD, carriedOpen)
+            carried.visible.forEach { e ->
                 SwipeActions(onDone = { vm.setDone(e, e.date, true) }, onDelete = { vm.swipeDelete(e, e.date) }) {
                     TaskRow(
                         e, e.date, compact, onToggle = { vm.setDone(e, e.date, it) }, onClick = { vm.edit(e, e.date) },
@@ -212,14 +221,19 @@ fun DayView(vm: MainViewModel, entries: List<Entry>, today: LocalDate, compact: 
                     )
                 }
             }
+            FoldBottom(carried, carriedOpen, canFold = agenda.carriedOver.size > Folding.WEEK_CARD + 1) { carriedOpen = !carriedOpen }
         }
         SectionHeader("Tasks", agenda.tasks.count { !it.isDoneOn(day) })
         if (agenda.tasks.isEmpty()) EmptyHint("No tasks. Try “Add a task to follow up with the partner on Friday”.")
-        agenda.tasks.forEach { e ->
+        var tasksOpen by rememberSaveable(day) { mutableStateOf(false) }
+        // Open tasks are listed first, so the window starts at the top.
+        val tasks = Folding.fold(agenda.tasks, Folding.LIST, tasksOpen)
+        tasks.visible.forEach { e ->
             SwipeActions(onDone = if (e.isDoneOn(day)) null else ({ vm.setDone(e, day, true) }), onDelete = { vm.swipeDelete(e, day) }) {
                 TaskRow(e, day, compact, onToggle = { vm.setDone(e, day, it) }, onClick = { vm.edit(e, day) })
             }
         }
+        FoldBottom(tasks, tasksOpen, canFold = agenda.tasks.size > Folding.LIST + 1) { tasksOpen = !tasksOpen }
         if (!compact) EmptyHint("Swipe right to complete · left to delete", Modifier.padding(top = 12.dp))
     }
 }
@@ -245,8 +259,10 @@ fun WeekView(vm: MainViewModel, entries: List<Entry>, today: LocalDate) {
             val d = start.plusDays(i)
             val a = Schedule.agenda(entries, d, today)
             val items = a.timed + a.tasks
+            var open by rememberSaveable(d) { mutableStateOf(false) }
+            val fold = Folding.fold(items, Folding.WEEK_CARD, open, Folding.focusIndex(items, d, vm.now))
             PremiumCard(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                Column(Modifier.padding(vertical = 6.dp)) {
+                Column(Modifier.padding(vertical = 6.dp).animateContentSize()) {
                     Row(
                         Modifier.fillMaxWidth().clickable { vm.selectedDate = d; vm.changeView(ViewMode.DAY) }.padding(horizontal = 14.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -262,7 +278,9 @@ fun WeekView(vm: MainViewModel, entries: List<Entry>, today: LocalDate) {
                         Spacer(Modifier.weight(1f))
                         Text(if (items.isEmpty()) "Free" else "${items.size}", style = MaterialTheme.typography.labelLarge, color = Tempo.Muted)
                     }
-                    items.forEach { e -> MiniRow(e, d) { vm.edit(e, d) } }
+                    FoldTop(fold) { open = true }
+                    fold.visible.forEach { e -> MiniRow(e, d) { vm.edit(e, d) } }
+                    FoldBottom(fold, open, canFold = items.size > Folding.WEEK_CARD + 1) { open = !open }
                 }
             }
         }
@@ -323,10 +341,20 @@ fun MonthView(vm: MainViewModel, entries: List<Entry>, today: LocalDate) {
             }
         }
         val a = Schedule.agenda(entries, sel, today)
-        SectionHeader(dayLabel(sel, today), (a.timed + a.tasks).size, Modifier.padding(start = 0.dp))
-        if (a.timed.isEmpty() && a.tasks.isEmpty()) EmptyHint("Nothing planned.", Modifier.padding(start = 0.dp))
-        PremiumCard(modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(vertical = 4.dp)) { (a.timed + a.tasks).forEach { e -> MiniRow(e, sel) { vm.edit(e, sel) } } }
+        val items = a.timed + a.tasks
+        SectionHeader(dayLabel(sel, today), items.size, Modifier.padding(start = 0.dp))
+        if (items.isEmpty()) {
+            EmptyHint("Nothing planned.", Modifier.padding(start = 0.dp))
+        } else {
+            var open by rememberSaveable(sel) { mutableStateOf(false) }
+            val fold = Folding.fold(items, Folding.LIST, open, Folding.focusIndex(items, sel, vm.now))
+            PremiumCard(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(vertical = 4.dp).animateContentSize()) {
+                    FoldTop(fold) { open = true }
+                    fold.visible.forEach { e -> MiniRow(e, sel) { vm.edit(e, sel) } }
+                    FoldBottom(fold, open, canFold = items.size > Folding.LIST + 1) { open = !open }
+                }
+            }
         }
     }
 }
@@ -379,17 +407,25 @@ fun CoverToday(vm: MainViewModel, entries: List<Entry>) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             val agenda = Schedule.agenda(entries, today, today)
             if (agenda.isEmpty) EmptyHint("Nothing for today.")
-            agenda.timed.forEachIndexed { i, e ->
+            var timedOpen by rememberSaveable(today) { mutableStateOf(false) }
+            val timed = Folding.fold(agenda.timed, Folding.LIST, timedOpen, Folding.focusIndex(agenda.timed, today, vm.now))
+            FoldTop(timed) { timedOpen = true }
+            timed.visible.forEachIndexed { i, e ->
                 SwipeActions(onDone = { vm.setDone(e, today, true) }, onDelete = { vm.swipeDelete(e, today) }) {
-                    TimelineRow(e, today, vm.now, compact = true, isLast = i == agenda.timed.lastIndex) { vm.edit(e, today) }
+                    TimelineRow(e, today, vm.now, compact = true, isLast = i == timed.visible.lastIndex && timed.hiddenAfter == 0) { vm.edit(e, today) }
                 }
             }
-            (agenda.carriedOver + agenda.tasks).forEach { e ->
+            FoldBottom(timed, timedOpen, canFold = agenda.timed.size > Folding.LIST + 1) { timedOpen = !timedOpen }
+            val taskList = agenda.carriedOver + agenda.tasks
+            var tasksOpen by rememberSaveable(today) { mutableStateOf(false) }
+            val tasks = Folding.fold(taskList, Folding.LIST, tasksOpen)
+            tasks.visible.forEach { e ->
                 val d = if (e in agenda.carriedOver) e.date else today
                 SwipeActions(onDone = { vm.setDone(e, d, true) }, onDelete = { vm.swipeDelete(e, d) }) {
                     TaskRow(e, d, compact = true, onToggle = { vm.setDone(e, d, it) }, onClick = { vm.edit(e, d) })
                 }
             }
+            FoldBottom(tasks, tasksOpen, canFold = taskList.size > Folding.LIST + 1) { tasksOpen = !tasksOpen }
             Spacer(Modifier.height(12.dp))
         }
     }

@@ -41,6 +41,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
@@ -516,5 +518,47 @@ fun MiniRow(e: Entry, date: LocalDate, onClick: () -> Unit) {
             textDecoration = if (done) TextDecoration.LineThrough else null, color = if (done) Tempo.Muted else Color.White,
             modifier = Modifier.weight(1f),
         )
+    }
+}
+
+/**
+ * Small "Show 12 more ⌄" / "Show less ⌃" control for folded lists.
+ * [up] points the arrow up (used for "Show N earlier" above a list and for "Show less").
+ */
+@Composable
+fun ShowMoreRow(label: String, up: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val haptics = LocalHapticFeedback.current
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .clickable { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            Modifier.clip(RoundedCornerShape(50)).background(Tempo.CardHigh)
+                .border(1.dp, Tempo.Line, RoundedCornerShape(50)).padding(start = 14.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = MaterialTheme.typography.labelLarge, color = Tempo.Cyan)
+                Spacer(Modifier.width(2.dp))
+                Icon(if (up) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, Modifier.size(18.dp), tint = Tempo.Cyan)
+            }
+        }
+    }
+}
+
+/** "Show N earlier" above a folded list. Shows nothing when nothing is hidden above. */
+@Composable
+fun <T> FoldTop(fold: com.tempo.planner.core.Fold<T>, onExpand: () -> Unit) {
+    if (fold.hiddenBefore > 0) ShowMoreRow("Show ${fold.hiddenBefore} earlier", up = true, onClick = onExpand)
+}
+
+/** "Show N more" below a folded list, or "Show less" once it is open. */
+@Composable
+fun <T> FoldBottom(fold: com.tempo.planner.core.Fold<T>, expanded: Boolean, canFold: Boolean, onToggle: () -> Unit) {
+    when {
+        fold.hiddenAfter > 0 -> ShowMoreRow("Show ${fold.hiddenAfter} more", up = false, onClick = onToggle)
+        expanded && canFold -> ShowMoreRow("Show less", up = true, onClick = onToggle)
     }
 }
