@@ -4,10 +4,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -16,8 +18,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,15 +94,23 @@ fun DayDial(timed: List<Entry>, day: LocalDate, now: LocalDateTime, modifier: Mo
                 drawCircle(Tempo.Orange, radius = 5.dp.toPx(), center = c)
             }
         }
-        if (isToday) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.align(Alignment.Center)) {
-                // Sits under the centre pin, above and below it, so the hand never hides it fully.
-                Text(day.format(DIAL_DATE).uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted)
-                Box(Modifier.size(width = 1.dp, height = 22.dp))
-                Text(now.format(DIAL_TIME), fontSize = 26.sp, style = MaterialTheme.typography.headlineSmall, color = Tempo.Paper)
+        // The dial has a fixed size, so its labels grow at most 30 % with the phone's font size
+        // (the same date and time are also shown in larger text elsewhere on the screen).
+        val d = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.3f))) {
+            if (isToday) {
+                // Date above the centre pin, time below it, so the pin and hand never cover them.
+                Text(
+                    day.format(DIAL_DATE).uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted,
+                    maxLines = 1, modifier = Modifier.align(Alignment.Center).offset(y = -size * 0.13f),
+                )
+                Text(
+                    now.format(DIAL_TIME), fontSize = 26.sp, style = MaterialTheme.typography.headlineSmall, color = Tempo.Paper,
+                    maxLines = 1, modifier = Modifier.align(Alignment.Center).offset(y = size * 0.15f),
+                )
+            } else {
+                Text(day.format(DIAL_DATE).uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted, maxLines = 1)
             }
-        } else {
-            Text(day.format(DIAL_DATE).uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted)
         }
     }
 }

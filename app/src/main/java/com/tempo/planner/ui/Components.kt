@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -302,16 +303,17 @@ fun DayStrip(selected: LocalDate, today: LocalDate, hasEntries: (LocalDate) -> B
         items(days) { d ->
             val sel = d == selected
             Column(
-                Modifier.width(50.dp).clip(RoundedCornerShape(18.dp))
+                Modifier.widthIn(min = 50.dp).clip(RoundedCornerShape(18.dp))
                     .background(if (sel) Tempo.brand else Brush.linearGradient(listOf(Tempo.Card, Tempo.Card)))
                     .border(1.dp, if (d == today && !sel) Tempo.Violet.copy(alpha = 0.6f) else Color.Transparent, RoundedCornerShape(18.dp))
                     .clickable { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelect(d) }
-                    .padding(vertical = 10.dp),
+                    .padding(vertical = 10.dp, horizontal = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
                     d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).uppercase(),
                     style = MaterialTheme.typography.labelSmall, color = if (sel) Tempo.OnAccent else Tempo.Muted,
+                    maxLines = 1, softWrap = false,
                 )
                 Text("${d.dayOfMonth}", style = MaterialTheme.typography.titleLarge, color = if (sel) Tempo.OnAccent else Color.White)
                 Box(
@@ -383,8 +385,8 @@ fun TimelineRow(e: Entry, date: LocalDate, now: LocalDateTime, compact: Boolean,
         Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = if (compact) 8.dp else 16.dp)
             .alpha(if (past || done) 0.5f else 1f),
     ) {
-        Column(Modifier.width(if (compact) 46.dp else 52.dp).padding(top = 16.dp)) {
-            Text(e.time!!.format(HHMM), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = if (live) Tempo.Cyan else Color.White)
+        Column(Modifier.widthIn(min = if (compact) 46.dp else 52.dp).padding(top = 16.dp)) {
+            Text(e.time!!.format(HHMM), maxLines = 1, softWrap = false, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = if (live) Tempo.Cyan else Color.White)
         }
         Box(Modifier.width(22.dp).fillMaxHeight()) {
             Box(Modifier.width(2.dp).fillMaxHeight(if (isLast) 0.3f else 1f).align(Alignment.TopCenter).background(Tempo.Line))
@@ -500,7 +502,7 @@ fun MiniRow(e: Entry, date: LocalDate, onClick: () -> Unit) {
     ) {
         Box(Modifier.size(7.dp).clip(CircleShape).background(categoryColor(e.category)))
         Spacer(Modifier.width(10.dp))
-        Text(e.time?.format(HHMM) ?: "Task", style = MaterialTheme.typography.labelLarge, color = if (e.time != null) Color.White else Tempo.Muted, modifier = Modifier.width(48.dp))
+        Text(e.time?.format(HHMM) ?: "Task", style = MaterialTheme.typography.labelLarge, color = if (e.time != null) Color.White else Tempo.Muted, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 48.dp).padding(end = 6.dp))
         Text(
             e.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
             textDecoration = if (done) TextDecoration.LineThrough else null, color = if (done) Tempo.Muted else Color.White,

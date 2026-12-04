@@ -152,6 +152,6 @@ object Voices {
     }
 
     fun sampleLine(greek: Boolean): String =
-        if (greek) "Γεια σας. Είμαι το Tempo. Αύριο στις δέκα έχετε κλήση με τη Visa."
-        else "Hello, I'm Tempo. Tomorrow at ten you have a call with Visa."
+        if (greek) "Γεια σας. Είμαι ο Vektor. Αύριο στις δέκα έχετε κλήση με τη Visa."
+        else "Hello, I'm Vektor. Tomorrow at ten you have a call with Visa."
 }

@@ -326,7 +326,7 @@ object Notifications {
      * (e.g. "Appointment at 15:00"); the full notification appears once the phone is unlocked.
      */
     private fun NotificationCompat.Builder.hideDetailsIfAsked(
-        ctx: Context, channel: String, publicText: String, title: String = "Tempo",
+        ctx: Context, channel: String, publicText: String, title: String = "Vektor",
     ): NotificationCompat.Builder {
         if (!SecurityPrefs(ctx).hideOnLockScreen) return this
         val public = NotificationCompat.Builder(ctx, channel)

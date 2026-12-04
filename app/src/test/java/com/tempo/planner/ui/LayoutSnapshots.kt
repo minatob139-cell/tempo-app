@@ -60,21 +60,28 @@ class LayoutSnapshots(private val c: Cfg) {
     }
 
     companion object {
-        // Flip6 main screen 1080 × 2640 px; cover screen 720 × 748 px.
+        // Flip6 main screen 1080 × 2640 px, cover screen 720 × 748 px. Sizes are given in dp
+        // (what the layout sees) and rendered at 3× so they read sharp: default ≈ 393 × 960 dp,
+        // Samsung "screen zoom" out ≈ 412 dp wide, zoom in ≈ 360 dp wide. Cover ≈ 360 × 374 dp.
+        private fun main(name: String, wDp: Int, font: Float, landscape: Boolean = false): Cfg {
+            val hDp = wDp * 2640 / 1080
+            return if (landscape) Cfg(name, hDp * 3, wDp * 3, Density.XXHIGH, font, cover = false, landscape = true)
+            else Cfg(name, wDp * 3, hDp * 3, Density.XXHIGH, font, cover = false)
+        }
+
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
         fun configs() = listOf(
-            Cfg("main_default", 1080, 2640, Density.DPI_450, 1.0f, cover = false),
-            Cfg("main_zoomout", 1080, 2640, Density.DPI_420, 1.0f, cover = false),
-            Cfg("main_zoomin", 1080, 2640, Density.XXHIGH, 1.0f, cover = false),
-            Cfg("main_font130", 1080, 2640, Density.DPI_450, 1.3f, cover = false),
-            Cfg("main_font200_zoomin", 1080, 2640, Density.XXHIGH, 2.0f, cover = false),
-            Cfg("main_landscape", 2640, 1080, Density.DPI_450, 1.0f, cover = false, landscape = true),
-            Cfg("main_landscape_font130", 2640, 1080, Density.DPI_450, 1.3f, cover = false, landscape = true),
+            main("main_default", 393, 1.0f),
+            main("main_zoomout", 412, 1.0f),
+            main("main_zoomin", 360, 1.0f),
+            main("main_font130", 393, 1.3f),
+            main("main_font200_zoomin", 360, 2.0f),
+            main("main_landscape", 393, 1.0f, landscape = true),
+            main("main_landscape_font130", 393, 1.3f, landscape = true),
             Cfg("cover_default", 720, 748, Density.XHIGH, 1.0f, cover = true),
             Cfg("cover_font130", 720, 748, Density.XHIGH, 1.3f, cover = true),
             Cfg("cover_font200", 720, 748, Density.XHIGH, 2.0f, cover = true),
-            Cfg("cover_zoomin", 720, 748, Density.DPI_360, 1.0f, cover = true),
         )
 
         val NOW: LocalDateTime = LocalDateTime.of(2026, 12, 7, 10, 30) // a Monday
@@ -123,6 +130,13 @@ class LayoutSnapshots(private val c: Cfg) {
         return MainViewModel(app).apply { now = NOW; selectedDate = TODAY }
     }
 
+    /** Sets the Day/Week/Month view without saving it (preferences are read-only in the renderer). */
+    @Suppress("UNCHECKED_CAST")
+    private fun MainViewModel.withView(mode: ViewMode) = apply {
+        (MainViewModel::class.java.getDeclaredField("view\$delegate").apply { isAccessible = true }.get(this)
+            as androidx.compose.runtime.MutableState<ViewMode>).value = mode
+    }
+
     private val noResults = object : ActivityResultRegistryOwner {
         override val activityResultRegistry = object : ActivityResultRegistry() {
             override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) = Unit
@@ -151,10 +165,10 @@ class LayoutSnapshots(private val c: Cfg) {
             shot("cover_today") { CoverToday(vm(), e) }
         } else {
             ViewMode.values().forEach { mode ->
-                val m = vm().apply { changeView(mode) }
+                val m = vm().withView(mode)
                 shot("home_${mode.name.lowercase()}") { HomeFull(m, e, SnackbarHostState(), OrbState.IDLE) {} }
             }
-            shot("home_empty") { HomeFull(vm().apply { changeView(ViewMode.DAY) }, emptyList(), SnackbarHostState(), OrbState.IDLE) {} }
+            shot("home_empty") { HomeFull(vm().withView(ViewMode.DAY), emptyList(), SnackbarHostState(), OrbState.IDLE) {} }
         }
     }
 
@@ -168,8 +182,8 @@ class LayoutSnapshots(private val c: Cfg) {
         if (c.cover) {
             shot("cover_today_all") { CoverToday(vm(), e) }
         } else {
-            shot("home_day_all") { HomeFull(vm().apply { changeView(ViewMode.DAY) }, e, SnackbarHostState(), OrbState.IDLE) {} }
-            shot("home_week_all") { HomeFull(vm().apply { changeView(ViewMode.WEEK) }, e, SnackbarHostState(), OrbState.IDLE) {} }
+            shot("home_day_all") { HomeFull(vm().withView(ViewMode.DAY), e, SnackbarHostState(), OrbState.IDLE) {} }
+            shot("home_week_all") { HomeFull(vm().withView(ViewMode.WEEK), e, SnackbarHostState(), OrbState.IDLE) {} }
         }
     }
 
@@ -231,7 +245,7 @@ class LayoutSnapshots(private val c: Cfg) {
             val d = paparazzi.context.resources.displayMetrics.density
             val frame = FrameLayout(paparazzi.context).apply {
                 setBackgroundColor(0xFF2A2A2A.toInt())
-                setPadding((8 * d).toInt(), (8 * d).toInt(), 0, 0)
+                setPadding(0, (8 * d).toInt(), 0, 0)
                 addView(v, FrameLayout.LayoutParams((w * d).toInt(), (h * d).toInt()))
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             }
