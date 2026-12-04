@@ -13,6 +13,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -36,6 +37,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -127,7 +129,8 @@ fun App(vm: MainViewModel = viewModel()) {
     val ctx = LocalContext.current
     val entries by vm.entries.collectAsState()
     val dictation = remember { Dictation(ctx) }
-    val speaker = remember { Speaker(ctx) }
+    val speaker = remember { Speaker(ctx, vm.voice) }
+    SideEffect { speaker.settings = vm.voice }
     val snackbar = remember { SnackbarHostState() }
     val compact = isCompact(vm.layoutMode)
     var statusTick by remember { mutableIntStateOf(0) }
@@ -135,7 +138,8 @@ fun App(vm: MainViewModel = viewModel()) {
 
     DisposableEffect(Unit) { onDispose { dictation.release(); speaker.shutdown() } }
     LaunchedEffect(Unit) { while (true) { vm.tick(); delay(20_000) } }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { statusTick++; vm.tick() }
+    // Re-read voices on return, e.g. after downloading one in the phone's speech settings.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { statusTick++; vm.tick(); speaker.refreshVoices() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { speaker.stop() }
 
     LaunchedEffect(vm.message) {
@@ -212,6 +216,18 @@ fun App(vm: MainViewModel = viewModel()) {
         when (vm.screen) {
             Screen.SETTINGS -> SettingsScreen(
                 vm, compact, status,
+                voiceUi = VoiceUi(
+                    voices = speaker.voices, loaded = speaker.loaded, engineName = speaker.engineName,
+                    onPreview = { greek, name, rate, pitch ->
+                        speaker.preview(greek, name, rate, pitch)
+                        if (greek && !speaker.isGreekAvailable()) vm.message = UiMessage("No Greek voice installed yet. Tap Get voices.")
+                    },
+                    onOpenSpeechSettings = {
+                        runCatching { ctx.startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
+                            .recoverCatching { ctx.startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) }
+                            .onFailure { vm.message = UiMessage("Open Settings → General management → Text-to-speech") }
+                    },
+                ),
                 onFixNotifications = {
                     ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
                 },
@@ -226,14 +242,6 @@ fun App(vm: MainViewModel = viewModel()) {
                     }.onFailure { ctx.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
                 },
                 onFixMic = { if (!granted(ctx, Manifest.permission.RECORD_AUDIO)) micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
-                onTestVoice = {
-                    val greek = vm.language == "el"
-                    speaker.speak(
-                        if (greek) "Γεια σας. Είμαι το Tempo. Πείτε μου τι έχετε σήμερα." else "Hello. I'm Tempo. Tell me what's on your mind today.",
-                        greek,
-                    )
-                    if (greek && !speaker.isGreekAvailable()) vm.message = UiMessage("No Greek voice installed — see the note above.")
-                },
             )
             Screen.TODAY_LIST -> if (compact) CoverToday(vm, entries) else HomeFull(vm, entries, snackbar, orbState, onOrb)
             Screen.HOME -> if (compact) HomeCover(vm, entries, orbState, onOrb) else HomeFull(vm, entries, snackbar, orbState, onOrb)
