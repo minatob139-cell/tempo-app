@@ -163,7 +163,10 @@ fun HomeFull(vm: MainViewModel, entries: List<Entry>, snackbar: SnackbarHostStat
                 IconButton(onClick = { vm.screen = Screen.SETTINGS }) { Icon(Icons.Filled.Settings, "Settings", tint = Tempo.Muted) }
             }
             // Promises sits beside Day / Week / Month (with how many are open), so the greeting
-            // and date above keep the full width at large font sizes.
+            // and date above keep the full width. With very large text it moves to its own line
+            // so the three view names stay readable.
+            val openPromises = remember(entries) { GamePlanner.openPromises(entries).size }
+            val bigText = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.4f
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
                     ViewMode.values().forEachIndexed { i, v ->
@@ -175,8 +178,15 @@ fun HomeFull(vm: MainViewModel, entries: List<Entry>, snackbar: SnackbarHostStat
                         }
                     }
                 }
-                Spacer(Modifier.width(8.dp))
-                PromisesButton(open = remember(entries) { GamePlanner.openPromises(entries).size }) { vm.screen = Screen.PROMISES }
+                if (!bigText) {
+                    Spacer(Modifier.width(8.dp))
+                    PromisesButton(openPromises) { vm.screen = Screen.PROMISES }
+                }
+            }
+            if (bigText) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+                    PromisesButton(openPromises) { vm.screen = Screen.PROMISES }
+                }
             }
             AnimatedContent(
                 targetState = vm.view,
