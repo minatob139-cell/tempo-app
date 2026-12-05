@@ -19,12 +19,12 @@ The workflow restores it to `keystore/tempo.jks` during the build only. Without 
 app/src/main/java/com/tempo/planner/
   core/       Pure Kotlin, unit-tested: Model (entries, repeats, Schedule), VoiceParser (EN/EL),
               Assistant, ReadBack, GamePlan, Commitments (promises), DayModes (wrap, quiet, countdown, birthdays), Fold,
-              Dial, DayLine, Voices, News/NewsFetcher, BackupCrypto, Privacy
+              Dial, DayLine, QuickAdd, Voices, News/NewsFetcher, BackupCrypto, Privacy
   data/       Repo (JSON storage + settings), EntryJson, BackupFile, SecurityPrefs, NewsStore
   reminders/  Reminders (alarms), Receivers, Notifications
   speech/     Dictation (in-app speech recognition), Speaker (text-to-speech)
   ui/         MainActivity, MainViewModel, Screens (main, cover, assistant), SettingsScreen,
-              EntryForm, Components, DayTimeline, DayExtras, NewsCard, PromisesScreen, SmartModesUi, BackupUi, AppLock, Theme
+              EntryForm, Components, DayTimeline, DayExtras, QuickAddSheet, SwipeRow, NewsCard, PromisesScreen, SmartModesUi, BackupUi, AppLock, Theme
   widget/     TempoWidget (next appointment + mic)
 app/src/test/ Unit tests for core and data, plus LayoutSnapshots (screens at Flip6 sizes)
 ```

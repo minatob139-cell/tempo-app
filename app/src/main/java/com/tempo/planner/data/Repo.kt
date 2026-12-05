@@ -136,6 +136,11 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("newsSpeak", true)
         set(v) = sp.edit().putBoolean("newsSpeak", v).apply()
 
+    /** Long swipes used so far; the "Swipe right to complete" hint hides after a few. */
+    var swipesUsed: Int
+        get() = sp.getInt("swipesUsed", 0)
+        set(v) = sp.edit().putInt("swipesUsed", v).apply()
+
     var briefingTime: LocalTime
         get() = runCatching { LocalTime.parse(sp.getString("briefingTime", "07:30")) }.getOrDefault(LocalTime.of(7, 30))
         set(v) = sp.edit().putString("briefingTime", v.toString()).apply()

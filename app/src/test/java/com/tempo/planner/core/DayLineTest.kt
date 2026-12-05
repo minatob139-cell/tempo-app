@@ -64,4 +64,14 @@ class DayLineTest {
         )
         assertEquals(listOf("overdue", "today", "tomorrow"), DayLine.promisesDue(list, today).map { it.id })
     }
+
+    @Test fun weekSummaryLines() {
+        fun task(t: String) = Entry(title = t, date = today)
+        assertEquals("Free", DayLine.weekSummary(emptyList(), emptyList()))
+        assertEquals("17:30 Dentist", DayLine.weekSummary(listOf(at("Dentist", 17, 30)), emptyList()))
+        assertEquals("3 appointments · 09:00–18:30", DayLine.weekSummary(listOf(at("b", 11), at("c", 18, 30), at("a", 9)), emptyList()))
+        assertEquals("Task: Γενέθλια Μαρίας", DayLine.weekSummary(emptyList(), listOf(task("Γενέθλια Μαρίας"))))
+        assertEquals("2 tasks", DayLine.weekSummary(emptyList(), listOf(task("x"), task("y"))))
+        assertEquals("17:30 Dentist · 1 task", DayLine.weekSummary(listOf(at("Dentist", 17, 30)), listOf(task("x"))))
+    }
 }

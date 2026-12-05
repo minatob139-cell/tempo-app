@@ -201,6 +201,14 @@ class LayoutSnapshots(private val c: Cfg) {
 
     @Test
     fun forms() {
+        listOf("quick_add" to "Lunch with Eleni tomorrow 13:30", "quick_add_empty" to "").forEach { (name, text) ->
+            shot(name) {
+                QuickAddContent(
+                    initial = text, selectedDate = TODAY, now = NOW, defaultReminder = 15, taskReminderTime = LocalTime.of(9, 0),
+                    onSave = {}, onMore = {}, autoFocus = false,
+                )
+            }
+        }
         val parsed = VoiceParser.parse("Meeting with the regional sales team on Tuesday at 5 about the new distribution contract", NOW)
         val greek = VoiceParser.parse("Συνάντηση με τον Παπαδόπουλο την Πέμπτη στις 11 στα γραφεία της Κηφισίας", NOW)
         val existing = sample()[2]

@@ -57,7 +57,9 @@ Matte black, warm off-white text and one safety-orange signal colour, used only 
 - **Voice picker** (Settings → Voice): choose the English and the Greek voice from the phone's own free voices, with speed, pitch and preview.
 
 ### Your day
-- **Day / Week / Month** views. Swipe right = done, left = delete.
+- **Day / Week / Month** views. The Week view shows each day as one row with a mini day strip.
+- **Swipe:** a long swipe right = done. A short swipe left shows Done, Tomorrow and Delete (a long swipe left deletes). Undo is always offered.
+- **Quick add:** tap Add and type it like you'd say it ("Lunch with Eleni tomorrow 13:30"); tap chips to fix the day, time or reminder.
 - Busy days stay short: lists show the first few items and a **Show N more** button; today starts at the first appointment that has not finished.
 - **Repeats:** daily, chosen weekdays, monthly ("every first Monday", "on the 5th of every month").
 - **Several reminders** per appointment, plus an optional **"Starting now"** notification for every appointment (Settings → Reminders, on by default).

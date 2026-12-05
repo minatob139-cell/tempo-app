@@ -16,6 +16,7 @@ import com.tempo.planner.core.ClarOption
 import com.tempo.planner.core.Draft
 import com.tempo.planner.core.Entry
 import com.tempo.planner.core.Headline
+import com.tempo.planner.core.QuickAdd
 import com.tempo.planner.core.NewsSpeech
 import com.tempo.planner.core.GamePlanner
 import com.tempo.planner.core.ParseResult
@@ -42,6 +43,9 @@ enum class ViewMode { DAY, WEEK, MONTH }
 enum class Scope { THIS, ALL }
 
 /** The entry being confirmed (after voice / quick add) or edited. */
+/** Long swipes before the "Swipe right to complete" hint goes away. */
+private const val SWIPE_HINT_UNTIL = 3
+
 data class FormState(
     val draft: Draft,
     val parse: ParseResult? = null,
@@ -524,6 +528,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             Repo.delete(getApplication(), e.id)
             message = UiMessage("Deleted · ${e.title}", "Undo") { Repo.upsert(getApplication(), e) }
+        }
+    }
+
+    /** Swipe → Tomorrow: a one-off entry moves a day later (repeating ones aren't offered this). */
+    fun moveToNextDay(e: Entry, from: LocalDate) {
+        if (e.isRecurring) return
+        moveTo(e, from.plusDays(1))
+    }
+
+    /** Show the swipe hint until a few long swipes have been used. */
+    var showSwipeHint by mutableStateOf(prefs.swipesUsed < SWIPE_HINT_UNTIL)
+        private set
+
+    fun swipeUsed() {
+        val n = prefs.swipesUsed + 1
+        runCatching { prefs.swipesUsed = n }
+        if (n >= SWIPE_HINT_UNTIL) showSwipeHint = false
+    }
+
+    // ----- quick add -----
+    /** The Quick add sheet is open, with this text to start from. */
+    var quickAdd by mutableStateOf<String?>(null)
+        private set
+
+    fun openQuickAdd(text: String = "") { convo = null; quickAdd = text }
+    fun closeQuickAdd() { quickAdd = null }
+
+    /** Save from Quick add, or open the full form when something still needs answering. */
+    fun quickSave(r: QuickAdd.Result) {
+        quickAdd = null
+        if (r.needsForm) { form = FormState(draft = r.draft, parse = r.parse); return }
+        form = FormState(draft = r.draft)
+        save()
+    }
+
+    /** "More options": the full form with everything filled in so far. */
+    fun quickMore(r: QuickAdd.Result?) {
+        quickAdd = null
+        form = when {
+            r == null || r.draft.title.isBlank() -> FormState(draft = Draft(date = selectedDate, taskReminderTime = null))
+            r.needsForm -> FormState(draft = r.draft, parse = r.parse)
+            else -> FormState(draft = r.draft)
         }
     }
 

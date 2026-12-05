@@ -92,3 +92,26 @@ fun DayTimeline(timed: List<Entry>, day: LocalDate, now: LocalDateTime, modifier
     }
 }
 
+
+/** The Week view's small strip: same colours as the day strip, no labels. */
+@Composable
+fun MiniStrip(line: DayLine.Line, modifier: Modifier = Modifier) {
+    val done = Color(0xFF4A4741)
+    Canvas(modifier.fillMaxWidth().height(12.dp)) {
+        val w = size.width
+        val h = size.height
+        val top = 1.dp.toPx()
+        val barH = h - 2 * top
+        drawRoundRect(Tempo.CardHigh, Offset(0f, top), Size(w, barH), CornerRadius(4.dp.toPx()))
+        line.blocks.forEach { b ->
+            val x = w * line.fraction(b.startMinute)
+            val bw = (w * line.fraction(b.endMinute) - x - 1.dp.toPx()).coerceAtLeast(3.dp.toPx())
+            val c = when (b.state) { Dial.State.DONE -> done; Dial.State.NEXT -> Tempo.Orange; Dial.State.LATER -> Tempo.Paper }
+            drawRoundRect(c, Offset(x, top), Size(bw, barH), CornerRadius(3.dp.toPx()))
+        }
+        line.nowMinute?.let { m ->
+            val x = (w * line.fraction(m)).coerceIn(1.dp.toPx(), w - 1.dp.toPx())
+            drawLine(Tempo.Orange, Offset(x, 0f), Offset(x, h), strokeWidth = 2.dp.toPx())
+        }
+    }
+}

@@ -73,4 +73,24 @@ object DayLine {
     fun promisesDue(entries: List<Entry>, today: LocalDate): List<Entry> =
         GamePlanner.openPromises(entries).filter { !it.date.isAfter(today.plusDays(1)) }
 
+    /**
+     * One line for a day in the Week view: "Free", "17:30 Dentist", "6 appointments · 08:30–19:00",
+     * with open tasks after it ("· 2 tasks"), or a lone task's title ("Task: Γενέθλια Μαρίας").
+     */
+    fun weekSummary(timed: List<Entry>, openTasks: List<Entry>): String {
+        val times = timed.mapNotNull { it.time }.sorted()
+        val t = openTasks.size
+        val main = when (timed.size) {
+            0 -> null
+            1 -> "${times.first().format(HHMM)} ${timed.first().title}"
+            else -> "${timed.size} appointments · ${times.first().format(HHMM)}–${times.last().format(HHMM)}"
+        }
+        return when {
+            main == null && t == 0 -> "Free"
+            main == null && t == 1 -> "Task: ${openTasks.first().title}"
+            main == null -> "$t tasks"
+            t == 0 -> main
+            else -> main + " · " + if (t == 1) "1 task" else "$t tasks"
+        }
+    }
 }

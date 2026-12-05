@@ -56,3 +56,33 @@ fun HeadlineCard(h: Headline, modifier: Modifier = Modifier) {
     }
 }
 
+
+private val EXAMPLES_EN = listOf("Lunch with Nikos tomorrow at 1 pm", "Remind me to call the bank tomorrow", "Meeting with the sales team on Friday at 11")
+private val EXAMPLES_EL = listOf("Ραντεβού με τη Μαρία την Παρασκευή στις 6 το απόγευμα", "Θύμισέ μου να πάρω την τράπεζα αύριο", "Μεσημεριανό με τον Νίκο αύριο στη 1")
+
+/**
+ * A day with nothing on it: a friendly card instead of two grey hints. Each example opens
+ * Quick add with that sentence filled in, so the person can change it before saving.
+ */
+@Composable
+fun EmptyDayCard(isToday: Boolean, greek: Boolean, modifier: Modifier = Modifier, onTry: (String) -> Unit) {
+    PremiumCard(modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(if (isToday) "Nothing planned today" else "Nothing planned", style = MaterialTheme.typography.headlineSmall, color = Tempo.Paper)
+            Text("A free day. Tap the mic and say something like:", style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted)
+            val examples = if (greek) EXAMPLES_EL else EXAMPLES_EN.take(2) + EXAMPLES_EL.first()
+            examples.forEach { ex ->
+                OutlinedButton(
+                    onClick = { onTry(ex) },
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, Tempo.Line),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("“$ex”", color = Tempo.Paper, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.fillMaxWidth())
+                }
+            }
+            Text("Or tap one to start from it.", style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
+        }
+    }
+}

@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -142,7 +143,7 @@ fun HomeFull(vm: MainViewModel, entries: List<Entry>, snackbar: SnackbarHostStat
                     .navigationBarsPadding().padding(horizontal = 16.dp, vertical = 4.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    FilledTonalButton(onClick = vm::newManual, modifier = Modifier.height(46.dp)) {
+                    FilledTonalButton(onClick = { vm.openQuickAdd() }, modifier = Modifier.height(46.dp)) {
                         Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Add")
                     }
                     Spacer(Modifier.weight(1f))
@@ -225,20 +226,27 @@ fun DayView(vm: MainViewModel, entries: List<Entry>, today: LocalDate, compact: 
         } else {
             Text(day.format(LONG_DATE), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 20.dp, top = 20.dp))
         }
+        // On today, promises due by tomorrow get their own block, so they leave the lists below.
+        val promisesDue = remember(entries, day, today) { if (day == today) DayLine.promisesDue(entries, today) else emptyList() }
+        val dueIds = remember(promisesDue) { promisesDue.map { it.id }.toSet() }
+        val emptyDay = !compact && agenda.timed.isEmpty() && agenda.tasks.isEmpty() && agenda.carriedOver.isEmpty() && promisesDue.isEmpty()
+        if (emptyDay) {
+            EmptyDayCard(isToday = day == today, greek = vm.language == "el", modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp)) { vm.openQuickAdd(it) }
+        } else {
         SectionHeader("Schedule", agenda.timed.size)
         if (agenda.timed.isEmpty()) EmptyHint("No appointments. Try “Meeting with the sales team at 11”.")
         var timedOpen by rememberSaveable(day) { mutableStateOf(false) }
         val timed = Folding.fold(agenda.timed, Folding.LIST, timedOpen, Folding.focusIndex(agenda.timed, day, vm.now))
         FoldTop(timed) { timedOpen = true }
         timed.visible.forEachIndexed { i, e ->
-            SwipeActions(onDone = { vm.setDone(e, day, true) }, onDelete = { vm.swipeDelete(e, day) }) {
+            SwipeActions(
+                onDone = { vm.setDone(e, day, true) }, onDelete = { vm.swipeDelete(e, day) },
+                onMove = if (e.isRecurring) null else ({ vm.moveToNextDay(e, day) }), onSwiped = vm::swipeUsed,
+            ) {
                 TimelineRow(e, day, vm.now, compact, isLast = i == timed.visible.lastIndex && timed.hiddenAfter == 0) { vm.edit(e, day) }
             }
         }
         FoldBottom(timed, timedOpen, canFold = agenda.timed.size > Folding.LIST + 1) { timedOpen = !timedOpen }
-        // On today, promises due by tomorrow get their own block, so they leave the lists below.
-        val promisesDue = remember(entries, day, today) { if (day == today) DayLine.promisesDue(entries, today) else emptyList() }
-        val dueIds = remember(promisesDue) { promisesDue.map { it.id }.toSet() }
         if (promisesDue.isNotEmpty()) {
             SectionHeader("Promises due", promisesDue.size)
             promisesDue.forEach { e ->
@@ -246,7 +254,10 @@ fun DayView(vm: MainViewModel, entries: List<Entry>, today: LocalDate, compact: 
                     e.date.isBefore(today) -> "Overdue since ${dayLabel(e.date, today)}"
                     else -> "Due ${dayLabel(e.date, today)}" + (e.promisedTo?.let { " · to $it" } ?: "")
                 }
-                SwipeActions(onDone = { vm.setDone(e, e.date, true) }, onDelete = { vm.swipeDelete(e, e.date) }) {
+                SwipeActions(
+                    onDone = { vm.setDone(e, e.date, true) }, onDelete = { vm.swipeDelete(e, e.date) },
+                    onMove = if (e.isRecurring) null else ({ vm.moveToNextDay(e, maxOf(e.date, today)) }), onSwiped = vm::swipeUsed,
+                ) {
                     TaskRow(e, e.date, compact, onToggle = { vm.setDone(e, e.date, it) }, onClick = { vm.edit(e, e.date) }, subtitle = due)
                 }
             }
@@ -257,7 +268,7 @@ fun DayView(vm: MainViewModel, entries: List<Entry>, today: LocalDate, compact: 
             var carriedOpen by rememberSaveable(day) { mutableStateOf(false) }
             val carried = Folding.fold(carriedList, Folding.WEEK_CARD, carriedOpen)
             carried.visible.forEach { e ->
-                SwipeActions(onDone = { vm.setDone(e, e.date, true) }, onDelete = { vm.swipeDelete(e, e.date) }) {
+                SwipeActions(onDone = { vm.setDone(e, e.date, true) }, onDelete = { vm.swipeDelete(e, e.date) }, onSwiped = vm::swipeUsed) {
                     TaskRow(
                         e, e.date, compact, onToggle = { vm.setDone(e, e.date, it) }, onClick = { vm.edit(e, e.date) },
                         subtitle = "from " + dayLabel(e.date, today),
@@ -279,16 +290,20 @@ fun DayView(vm: MainViewModel, entries: List<Entry>, today: LocalDate, compact: 
         // Open tasks are listed first, so the window starts at the top.
         val tasks = Folding.fold(taskList, Folding.LIST, tasksOpen)
         tasks.visible.forEach { e ->
-            SwipeActions(onDone = if (e.isDoneOn(day)) null else ({ vm.setDone(e, day, true) }), onDelete = { vm.swipeDelete(e, day) }) {
+            SwipeActions(
+                onDone = if (e.isDoneOn(day)) null else ({ vm.setDone(e, day, true) }), onDelete = { vm.swipeDelete(e, day) },
+                onMove = if (e.isRecurring || e.isDoneOn(day)) null else ({ vm.moveToNextDay(e, day) }), onSwiped = vm::swipeUsed,
+            ) {
                 TaskRow(e, day, compact, onToggle = { vm.setDone(e, day, it) }, onClick = { vm.edit(e, day) })
             }
         }
         FoldBottom(tasks, tasksOpen, canFold = taskList.size > Folding.LIST + 1) { tasksOpen = !tasksOpen }
+        }
         val headline = vm.headline
         if (!compact && day == today && headline != null) {
             HeadlineCard(headline, Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp))
         }
-        if (!compact) EmptyHint("Swipe right to complete · left to delete", Modifier.padding(top = 12.dp))
+        if (!compact && !emptyDay && vm.showSwipeHint) EmptyHint("Swipe right to complete · swipe left for Tomorrow and Delete", Modifier.padding(top = 12.dp))
     }
 }
 
@@ -309,35 +324,49 @@ fun WeekView(vm: MainViewModel, entries: List<Entry>, today: LocalDate) {
             }
             IconButton(onClick = { start = start.plusWeeks(1) }) { Icon(Icons.Filled.KeyboardArrowRight, "Next week") }
         }
-        (0L..6L).forEach { i ->
-            val d = start.plusDays(i)
-            val a = Schedule.agenda(entries, d, today)
-            val items = a.timed + a.tasks
-            var open by rememberSaveable(d) { mutableStateOf(false) }
-            val fold = Folding.fold(items, Folding.WEEK_CARD, open, Folding.focusIndex(items, d, vm.now))
-            PremiumCard(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                Column(Modifier.padding(vertical = 6.dp).animateContentSize()) {
-                    Row(
-                        Modifier.fillMaxWidth().clickable { vm.selectedDate = d; vm.changeView(ViewMode.DAY) }.padding(horizontal = 14.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).uppercase(), style = MaterialTheme.typography.labelSmall, color = if (d == today) Tempo.Cyan else Tempo.Muted, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 38.dp).padding(end = 4.dp))
-                        Text("${d.dayOfMonth}", style = MaterialTheme.typography.titleLarge, color = Color.White)
-                        if (d == today) {
-                            Spacer(Modifier.width(8.dp))
-                            Box(Modifier.clip(RoundedCornerShape(50)).background(Tempo.brand).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                                Text("Today", style = MaterialTheme.typography.labelMedium, color = Tempo.OnAccent)
-                            }
-                        }
-                        Spacer(Modifier.weight(1f))
-                        Text(if (items.isEmpty()) "Free" else "${items.size}", style = MaterialTheme.typography.labelLarge, color = Tempo.Muted)
+        // One row per day: a one-line summary over a mini day strip, all strips on the same hours.
+        val days = remember(entries, start, today, vm.now) {
+            (0L..6L).map { i ->
+                val d = start.plusDays(i)
+                val a = Schedule.agenda(entries, d, today)
+                Triple(d, a, DayLine.line(a.timed, d, vm.now))
+            }
+        }
+        val firstHour = days.minOf { it.third.startHour }
+        days.forEach { (d, a, line) ->
+            val openTasks = a.tasks.filter { !it.isDoneOn(d) }
+            val summary = DayLine.weekSummary(a.timed, openTasks)
+            val isToday = d == today
+            val shape = RoundedCornerShape(18.dp)
+            Surface(
+                onClick = { vm.selectedDate = d; vm.changeView(ViewMode.DAY) },
+                shape = shape, color = Tempo.Card,
+                border = BorderStroke(1.dp, if (isToday) Tempo.Orange else Tempo.Line),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+            ) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.widthIn(min = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).uppercase(), style = MaterialTheme.typography.labelSmall,
+                            color = if (isToday) Tempo.Orange else Tempo.Muted, maxLines = 1, softWrap = false,
+                        )
+                        Text("${d.dayOfMonth}", style = MaterialTheme.typography.titleLarge, color = if (isToday) Tempo.Orange else Color.White, maxLines = 1)
                     }
-                    FoldTop(fold) { open = true }
-                    fold.visible.forEach { e -> MiniRow(e, d) { vm.edit(e, d) } }
-                    FoldBottom(fold, open, canFold = items.size > Folding.WEEK_CARD + 1) { open = !open }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            summary, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            color = if (a.timed.isEmpty() && openTasks.isEmpty()) Tempo.Muted else Tempo.Paper,
+                        )
+                        if (a.timed.isNotEmpty() || isToday) MiniStrip(line.copy(startHour = firstHour), Modifier.padding(top = 6.dp))
+                    }
                 }
             }
         }
+        Text(
+            "Tap a day to open it.", style = MaterialTheme.typography.labelMedium, color = Tempo.Muted,
+            modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+        )
     }
 }
 

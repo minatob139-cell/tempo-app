@@ -50,10 +50,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -328,47 +325,6 @@ fun DayStrip(selected: LocalDate, today: LocalDate, hasEntries: (LocalDate) -> B
             }
         }
     }
-}
-
-// =====================================================================
-// Swipe: right = complete, left = delete
-// =====================================================================
-@Composable
-fun SwipeActions(onDone: (() -> Unit)?, onDelete: () -> Unit, content: @Composable () -> Unit) {
-    val haptic = LocalHapticFeedback.current
-    val state = rememberSwipeToDismissBoxState(
-        confirmValueChange = { v ->
-            when (v) {
-                SwipeToDismissBoxValue.StartToEnd -> { if (onDone != null) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onDone() } }
-                SwipeToDismissBoxValue.EndToStart -> { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onDelete() }
-                SwipeToDismissBoxValue.Settled -> {}
-            }
-            false
-        },
-    )
-    SwipeToDismissBox(
-        state = state,
-        enableDismissFromStartToEnd = onDone != null,
-        backgroundContent = {
-            val dir = state.dismissDirection
-            val done = dir == SwipeToDismissBoxValue.StartToEnd
-            val color by animateColorAsState(
-                when (dir) { SwipeToDismissBoxValue.StartToEnd -> Tempo.Green.copy(alpha = 0.25f); SwipeToDismissBoxValue.EndToStart -> Tempo.Red.copy(alpha = 0.25f); else -> Color.Transparent },
-                label = "swipeBg",
-            )
-            Row(
-                Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(20.dp)).background(color).padding(horizontal = 20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = if (done) Arrangement.Start else Arrangement.End,
-            ) {
-                if (dir != SwipeToDismissBoxValue.Settled) {
-                    Icon(if (done) Icons.Filled.Check else Icons.Filled.Delete, null, tint = if (done) Tempo.Green else Tempo.Red)
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (done) "Done" else "Delete", color = if (done) Tempo.Green else Tempo.Red, style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        },
-    ) { content() }
 }
 
 // =====================================================================

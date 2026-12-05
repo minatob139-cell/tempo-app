@@ -312,6 +312,28 @@ fun App(vm: MainViewModel = viewModel()) {
             ) { formContent(false, Modifier) }
         }
 
+        // ---------- quick add ----------
+        val quick = vm.quickAdd
+        if (quick != null && form == null) {
+            val quickContent: @Composable () -> Unit = {
+                QuickAddContent(
+                    initial = quick, selectedDate = vm.selectedDate, now = vm.now,
+                    defaultReminder = vm.defaultReminder, taskReminderTime = vm.taskReminderTime,
+                    onSave = vm::quickSave, onMore = vm::quickMore,
+                )
+            }
+            if (compact) {
+                BackHandler { vm.closeQuickAdd() }
+                Surface(Modifier.fillMaxSize(), color = Tempo.Ink) { Box(Modifier.safeDrawingPadding().padding(top = 8.dp)) { quickContent() } }
+            } else {
+                ModalBottomSheet(
+                    onDismissRequest = vm::closeQuickAdd,
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    containerColor = Tempo.Card,
+                ) { quickContent() }
+            }
+        }
+
         // ---------- assistant overlay (questions, actions, listening) ----------
         val showOverlay = form == null && (vm.convo != null || ds != Dictation.State.Idle)
         if (showOverlay) {
