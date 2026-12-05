@@ -35,16 +35,14 @@ class ReminderReceiver : BroadcastReceiver() {
                         Notifications.showBriefing(ctx)
                         return
                     }
-                    // Fetch headlines off the main thread (a few seconds at most). Whatever happens
-                    // online, the briefing itself is always shown.
+                    // The briefing goes up right away; headlines follow off the main thread (a few seconds at most).
+                    // So a slow network, or Android stopping the work early, can never cost you the briefing.
+                    runCatching { Notifications.showBriefing(ctx) }
                     val pending = goAsync()
                     Thread {
                         try {
                             val news = runCatching { NewsStore.briefing(ctx) }.getOrDefault(emptyList())
-                            Notifications.showBriefing(ctx)
                             runCatching { Notifications.showHeadlines(ctx, news) }
-                        } catch (_: Throwable) {
-                            runCatching { Notifications.showBriefing(ctx) }
                         } finally {
                             pending.finish()
                         }
