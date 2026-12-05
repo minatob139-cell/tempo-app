@@ -7,7 +7,7 @@ Vektor (called Tempo until v0.2) is a private, voice-first planner. You talk to 
 The app's internal id stays `com.tempo.planner`, so every new version installs over the old one and keeps your data.
 
 <p>
-  <img src="docs/screenshots/day.png" alt="Day view with the 24-hour dial" width="240">
+  <img src="docs/screenshots/day.png" alt="Day view with the day strip" width="240">
   <img src="docs/screenshots/week.png" alt="Week view" width="240">
   <img src="docs/screenshots/cover.png" alt="Cover screen: next move, Type, mic and Today" width="300">
 </p>
@@ -45,7 +45,7 @@ Updates install over each other only because every release is signed with the sa
 ## What it does
 
 ### Look: "Ceramic Night"
-Matte black, warm off-white text and one safety-orange signal colour, used only for what matters now: the mic, today, the next event and your selections. The Day view has a **24-hour dial**: done entries dim, the next one orange, later ones white, with a hand at the current time.
+Matte black, warm off-white text and one safety-orange signal colour, used only for what matters now: the mic, today, the next event and your selections. The Day view has a slim **day strip** from 06:00 to midnight: done entries dim, the next one orange, later ones white, with an orange line at the current time. Under it: how many appointments are left, **Promises due** (today and tomorrow) and, with News on, the top headline.
 
 ### Talk to it (English and Greek)
 - **Forgot how to say something?** Say "help" / «βοήθεια», or open **Settings → Voice commands**: every command, grouped, in English or Greek. Tap an example to hear it; questions have **Ask** to try them at once.

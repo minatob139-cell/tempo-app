@@ -19,12 +19,12 @@ The workflow restores it to `keystore/tempo.jks` during the build only. Without 
 app/src/main/java/com/tempo/planner/
   core/       Pure Kotlin, unit-tested: Model (entries, repeats, Schedule), VoiceParser (EN/EL),
               Assistant, ReadBack, GamePlan, Commitments (promises), DayModes (wrap, quiet, countdown, birthdays), Fold,
-              Dial, Voices, News/NewsFetcher, BackupCrypto, Privacy
+              Dial, DayLine, Voices, News/NewsFetcher, BackupCrypto, Privacy
   data/       Repo (JSON storage + settings), EntryJson, BackupFile, SecurityPrefs, NewsStore
   reminders/  Reminders (alarms), Receivers, Notifications
   speech/     Dictation (in-app speech recognition), Speaker (text-to-speech)
   ui/         MainActivity, MainViewModel, Screens (main, cover, assistant), SettingsScreen,
-              EntryForm, Components, DayDial, NewsCard, PromisesScreen, SmartModesUi, BackupUi, AppLock, Theme
+              EntryForm, Components, DayTimeline, DayExtras, NewsCard, PromisesScreen, SmartModesUi, BackupUi, AppLock, Theme
   widget/     TempoWidget (next appointment + mic)
 app/src/test/ Unit tests for core and data, plus LayoutSnapshots (screens at Flip6 sizes)
 ```
@@ -40,7 +40,7 @@ The layout is checked on the Flip6's tall main screen (about 393 × 960 dp) and 
 
 - Times and weekday labels never break onto two lines; long titles end with "…".
 - On the cover screen the Type, mic and Today buttons always stay on screen; with very large fonts, Today shows just the count.
-- In landscape the dial is left out so the schedule stays visible.
+- The Day view's day strip (DayTimeline, geometry in core/DayLine) is short, so it shows in landscape too. The news line uses NewsStore.top(): saved headlines, downloaded again at most every 2 hours, News on only.
 - Half-folded (Flex mode), the screen keeps its normal layout; the mic and the Add / EN-ΕΛ bar sit on the lower half, within thumb reach.
 
 ---

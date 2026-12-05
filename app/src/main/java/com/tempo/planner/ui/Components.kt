@@ -253,7 +253,7 @@ fun NextUpCard(next: Pair<Entry, LocalDateTime>?, now: LocalDateTime, compact: B
             .background(Tempo.brandSoft)
             .border(1.dp, Tempo.edge, shape)
             .clickable(enabled = next != null) { next?.let { onClick(it.first, it.second.toLocalDate()) } }
-            .padding(if (compact) 14.dp else 20.dp),
+            .padding(if (compact) 14.dp else 16.dp),
     ) {
         if (next == null) {
             Column {
@@ -385,19 +385,19 @@ fun TimelineRow(e: Entry, date: LocalDate, now: LocalDateTime, compact: Boolean,
         Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = if (compact) 8.dp else 16.dp)
             .alpha(if (past || done) 0.5f else 1f),
     ) {
-        Column(Modifier.widthIn(min = if (compact) 46.dp else 52.dp).padding(top = 16.dp)) {
+        Column(Modifier.widthIn(min = if (compact) 46.dp else 52.dp).padding(top = if (compact) 16.dp else 13.dp)) {
             Text(e.time!!.format(HHMM), maxLines = 1, softWrap = false, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = if (live) Tempo.Cyan else Color.White)
         }
         Box(Modifier.width(22.dp).fillMaxHeight()) {
             Box(Modifier.width(2.dp).fillMaxHeight(if (isLast) 0.3f else 1f).align(Alignment.TopCenter).background(Tempo.Line))
             Box(
-                Modifier.padding(top = 18.dp).size(if (live) 14.dp else 10.dp).align(Alignment.TopCenter)
+                Modifier.padding(top = if (compact) 18.dp else 15.dp).size(if (live) 14.dp else 10.dp).align(Alignment.TopCenter)
                     .then(if (live) Modifier.drawBehind { drawCircle(Tempo.Cyan.copy(alpha = 0.35f), radius = size.minDimension) } else Modifier)
                     .clip(CircleShape).background(if (live) Tempo.Cyan else accent),
             )
         }
         PremiumCard(onClick = onClick, modifier = Modifier.weight(1f).padding(vertical = 4.dp)) {
-            Column(Modifier.padding(horizontal = 14.dp, vertical = if (compact) 11.dp else 13.dp)) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = if (compact) 11.dp else 10.dp)) {
                 if (live) Text("NOW", style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan)
                 Text(
                     e.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,

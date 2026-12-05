@@ -152,7 +152,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun changeNews(b: Boolean) {
         newsEnabled = b; prefs.newsEnabled = b
         if (!b) NewsStore.clear(getApplication())
+        refreshHeadline()
     }
+    /** Top headline for the Day view (News on only). */
+    var headline by mutableStateOf<Headline?>(null)
+        internal set
+
+    /** Loads the Day view's headline in the background; called when the app comes to the front. */
+    fun refreshHeadline() {
+        if (!newsEnabled) { headline = null; return }
+        val ctx = getApplication<Application>()
+        viewModelScope.launch {
+            headline = withContext(Dispatchers.IO) { runCatching { NewsStore.top(ctx) }.getOrNull() }
+        }
+    }
+
     fun changeNewsSpeak(b: Boolean) { newsSpeak = b; prefs.newsSpeak = b }
 
     fun tick() {

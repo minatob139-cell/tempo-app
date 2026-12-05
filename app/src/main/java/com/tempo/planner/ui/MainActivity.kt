@@ -159,7 +159,7 @@ fun App(vm: MainViewModel = viewModel()) {
     DisposableEffect(Unit) { onDispose { dictation.release(); speaker.shutdown() } }
     LaunchedEffect(Unit) { while (true) { vm.tick(); delay(20_000) } }
     // Re-read voices on return, e.g. after downloading one in the phone's speech settings.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { statusTick++; vm.tick(); speaker.refreshVoices() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { statusTick++; vm.tick(); speaker.refreshVoices(); vm.refreshHeadline() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { speaker.stop() }
 
     LaunchedEffect(vm.message) {

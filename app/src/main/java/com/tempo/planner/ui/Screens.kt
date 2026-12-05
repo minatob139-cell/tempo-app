@@ -89,7 +89,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import com.tempo.planner.core.DayLine
 import com.tempo.planner.core.Entry
+import com.tempo.planner.core.GamePlanner
 import com.tempo.planner.core.Folding
 import com.tempo.planner.core.Schedule
 import com.tempo.planner.speech.Dictation
@@ -155,21 +157,26 @@ fun HomeFull(vm: MainViewModel, entries: List<Entry>, snackbar: SnackbarHostStat
         ) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    // Promises sits on the greeting line so the date keeps the full width.
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(greeting(vm.now.hour), style = MaterialTheme.typography.labelLarge, color = Tempo.Cyan, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { vm.screen = Screen.PROMISES }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Promises") }
-                    }
+                    Text(greeting(vm.now.hour), style = MaterialTheme.typography.labelLarge, color = Tempo.Cyan)
                     Text(today.format(LONG_DATE), style = MaterialTheme.typography.headlineMedium, color = Color.White)
                 }
                 IconButton(onClick = { vm.screen = Screen.SETTINGS }) { Icon(Icons.Filled.Settings, "Settings", tint = Tempo.Muted) }
             }
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                ViewMode.values().forEachIndexed { i, v ->
-                    SegmentedButton(selected = vm.view == v, onClick = { vm.changeView(v) }, shape = SegmentedButtonDefaults.itemShape(i, 3)) {
-                        Text(v.name.lowercase().replaceFirstChar { it.titlecase() })
+            // Promises sits beside Day / Week / Month (with how many are open), so the greeting
+            // and date above keep the full width at large font sizes.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
+                    ViewMode.values().forEachIndexed { i, v ->
+                        SegmentedButton(
+                            selected = vm.view == v, onClick = { vm.changeView(v) }, shape = SegmentedButtonDefaults.itemShape(i, 3),
+                            icon = {},
+                        ) {
+                            Text(v.name.lowercase().replaceFirstChar { it.titlecase() }, maxLines = 1, softWrap = false)
+                        }
                     }
                 }
+                Spacer(Modifier.width(8.dp))
+                PromisesButton(open = remember(entries) { GamePlanner.openPromises(entries).size }) { vm.screen = Screen.PROMISES }
             }
             AnimatedContent(
                 targetState = vm.view,
@@ -196,9 +203,13 @@ fun DayView(vm: MainViewModel, entries: List<Entry>, today: LocalDate, compact: 
     Column(Modifier.fillMaxWidth().animateContentSize()) {
         Spacer(Modifier.height(8.dp))
         DayStrip(day, today, { d -> Schedule.hasEntries(entries, d) }, { vm.selectedDate = it })
-        // In landscape (or a short window) the dial would fill the whole screen, so leave it out.
-        val tall = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 600
-        if (!compact && tall) DayDial(agenda.timed, day, vm.now, Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp))
+        if (!compact) {
+            DayTimeline(agenda.timed, day, vm.now, Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp))
+            val summary = remember(agenda.timed, day, vm.now) { DayLine.summary(agenda.timed, day, vm.now) }
+            if (summary.isNotEmpty()) {
+                Text(summary, style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp))
+            }
+        }
         if (day == today) {
             NextUpCard(next, vm.now, compact = false, onClick = { e, d -> vm.edit(e, d) }, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
         } else {
@@ -215,10 +226,26 @@ fun DayView(vm: MainViewModel, entries: List<Entry>, today: LocalDate, compact: 
             }
         }
         FoldBottom(timed, timedOpen, canFold = agenda.timed.size > Folding.LIST + 1) { timedOpen = !timedOpen }
-        if (agenda.carriedOver.isNotEmpty()) {
-            SectionHeader("Carried over", agenda.carriedOver.size)
+        // On today, promises due by tomorrow get their own block, so they leave the lists below.
+        val promisesDue = remember(entries, day, today) { if (day == today) DayLine.promisesDue(entries, today) else emptyList() }
+        val dueIds = remember(promisesDue) { promisesDue.map { it.id }.toSet() }
+        if (promisesDue.isNotEmpty()) {
+            SectionHeader("Promises due", promisesDue.size)
+            promisesDue.forEach { e ->
+                val due = when {
+                    e.date.isBefore(today) -> "Overdue since ${dayLabel(e.date, today)}"
+                    else -> "Due ${dayLabel(e.date, today)}" + (e.promisedTo?.let { " · to $it" } ?: "")
+                }
+                SwipeActions(onDone = { vm.setDone(e, e.date, true) }, onDelete = { vm.swipeDelete(e, e.date) }) {
+                    TaskRow(e, e.date, compact, onToggle = { vm.setDone(e, e.date, it) }, onClick = { vm.edit(e, e.date) }, subtitle = due)
+                }
+            }
+        }
+        val carriedList = agenda.carriedOver.filter { it.id !in dueIds }
+        if (carriedList.isNotEmpty()) {
+            SectionHeader("Carried over", carriedList.size)
             var carriedOpen by rememberSaveable(day) { mutableStateOf(false) }
-            val carried = Folding.fold(agenda.carriedOver, Folding.WEEK_CARD, carriedOpen)
+            val carried = Folding.fold(carriedList, Folding.WEEK_CARD, carriedOpen)
             carried.visible.forEach { e ->
                 SwipeActions(onDone = { vm.setDone(e, e.date, true) }, onDelete = { vm.swipeDelete(e, e.date) }) {
                     TaskRow(
@@ -233,19 +260,24 @@ fun DayView(vm: MainViewModel, entries: List<Entry>, today: LocalDate, compact: 
                     )
                 }
             }
-            FoldBottom(carried, carriedOpen, canFold = agenda.carriedOver.size > Folding.WEEK_CARD + 1) { carriedOpen = !carriedOpen }
+            FoldBottom(carried, carriedOpen, canFold = carriedList.size > Folding.WEEK_CARD + 1) { carriedOpen = !carriedOpen }
         }
-        SectionHeader("Tasks", agenda.tasks.count { !it.isDoneOn(day) })
-        if (agenda.tasks.isEmpty()) EmptyHint("No tasks. Try “Add a task to follow up with the partner on Friday”.")
+        val taskList = agenda.tasks.filter { it.id !in dueIds }
+        SectionHeader("Tasks", taskList.count { !it.isDoneOn(day) })
+        if (taskList.isEmpty()) EmptyHint("No tasks. Try “Add a task to follow up with the partner on Friday”.")
         var tasksOpen by rememberSaveable(day) { mutableStateOf(false) }
         // Open tasks are listed first, so the window starts at the top.
-        val tasks = Folding.fold(agenda.tasks, Folding.LIST, tasksOpen)
+        val tasks = Folding.fold(taskList, Folding.LIST, tasksOpen)
         tasks.visible.forEach { e ->
             SwipeActions(onDone = if (e.isDoneOn(day)) null else ({ vm.setDone(e, day, true) }), onDelete = { vm.swipeDelete(e, day) }) {
                 TaskRow(e, day, compact, onToggle = { vm.setDone(e, day, it) }, onClick = { vm.edit(e, day) })
             }
         }
-        FoldBottom(tasks, tasksOpen, canFold = agenda.tasks.size > Folding.LIST + 1) { tasksOpen = !tasksOpen }
+        FoldBottom(tasks, tasksOpen, canFold = taskList.size > Folding.LIST + 1) { tasksOpen = !tasksOpen }
+        val headline = vm.headline
+        if (!compact && day == today && headline != null) {
+            HeadlineCard(headline, Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp))
+        }
         if (!compact) EmptyHint("Swipe right to complete · left to delete", Modifier.padding(top = 12.dp))
     }
 }

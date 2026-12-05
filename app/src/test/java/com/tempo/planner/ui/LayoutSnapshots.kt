@@ -29,6 +29,8 @@ import com.tempo.planner.core.AnswerLine
 import com.tempo.planner.core.Category
 import com.tempo.planner.core.Draft
 import com.tempo.planner.core.Entry
+import com.tempo.planner.core.Headline
+import com.tempo.planner.core.NewsTopic
 import com.tempo.planner.core.Recurrence
 import com.tempo.planner.core.Reply
 import com.tempo.planner.core.VoiceOption
@@ -87,6 +89,12 @@ class LayoutSnapshots(private val c: Cfg) {
         val NOW: LocalDateTime = LocalDateTime.of(2026, 12, 7, 10, 30) // a Monday
         val TODAY: LocalDate = NOW.toLocalDate()
 
+        /** Sample headline for the Day view's news line (made-up text, no real outlet). */
+        val HEADLINE = Headline(
+            title = "Winter tourism in Athens reaches a new high as more flights are added for the holidays",
+            link = "https://example.com/story", source = "World news", topic = NewsTopic.WORLD, published = null,
+        )
+
         fun sample(): List<Entry> {
             val t = TODAY
             return listOf(
@@ -101,6 +109,8 @@ class LayoutSnapshots(private val c: Cfg) {
                 Entry(title = "Πληρωμή λογαριασμού ρεύματος και ενοικίου", date = t, category = Category.PERSONAL),
                 Entry(title = "Approve Q1 budget", date = t),
                 Entry(title = "Follow up with the logistics supplier about the delayed shipment", date = t.minusDays(2)),
+                Entry(title = "Send the pricing sheet to Nikos", date = t, promise = true, promisedTo = "Nikos"),
+                Entry(title = "Στείλε τα νούμερα στη Μαρία", date = t.plusDays(1), promise = true, promisedTo = "Μαρία"),
                 Entry(title = "Dentist", date = t.plusDays(1), time = LocalTime.of(17, 30), category = Category.PERSONAL),
                 Entry(title = "Board meeting", date = t.plusDays(3), time = LocalTime.of(10, 0)),
                 Entry(title = "Γενέθλια Μαρίας", date = t.plusDays(5), category = Category.PERSONAL),
@@ -127,7 +137,7 @@ class LayoutSnapshots(private val c: Cfg) {
         val app = Application()
         ContextWrapper::class.java.getDeclaredMethod("attachBaseContext", Context::class.java)
             .apply { isAccessible = true }.invoke(app, paparazzi.context)
-        return MainViewModel(app).apply { now = NOW; selectedDate = TODAY }
+        return MainViewModel(app).apply { now = NOW; selectedDate = TODAY; headline = HEADLINE }
     }
 
     /** Sets the Day/Week/Month view without saving it (preferences are read-only in the renderer). */
