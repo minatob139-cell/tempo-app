@@ -73,12 +73,13 @@ Check that the feeds still work: `TEMPO_LIVE_FEEDS=1 ./gradlew testDebugUnitTest
 - A time or a day in the request makes it a reminder, not a call ("call the bank on Friday"). «Πάρε τη Μαρία» is "loose" (it can also mean take/buy): if no contact fits, it's understood as a normal request.
 - READ_CONTACTS is asked the first time you ask to call someone, CALL_PHONE the first time a call is placed (once). Without CALL_PHONE the dialler opens with the number filled in.
 - Reminder notifications whose title is a call get a **Call** button (`Notifications.callAction`).
+- Messages: `core/Messaging.kt` parses "text Maria …" / «στείλε μήνυμα στη Μαρία ότι …». Without a split word ("that", «ότι»), the name is the longest start (up to 3 words) that is a contact. Every message is read back and waits for a yes or Send. SMS via SmsManager (SEND_SMS asked once; otherwise Messages opens prefilled). WhatsApp: `wa.me/<number>?text=` (Greek numbers without a country code get +30). Viber: `viber://forward?text=` (Viber can't be pointed at a person).
 
 ---
 
 ## Weather, lists, timers, places, birthdays
 
-Voice routing order (MainViewModel.onUtterance, mirrored in VoiceCommandsTest): help → news → weather → timers/alarms → place reminders → lists/notes → calls → the assistant. Each parser only takes whole requests ("Weather station call at 3" stays an appointment); `ExtrasTest.appointmentsStillReachTheAssistant` guards that.
+Voice routing order (MainViewModel.onUtterance, mirrored in VoiceCommandsTest): help → news → weather → timers/alarms → place reminders → messages → lists/notes → calls → the assistant. Each parser only takes whole requests ("Weather station call at 3" stays an appointment); `ExtrasTest.appointmentsStillReachTheAssistant` guards that.
 
 - **Weather** (`core/Weather.kt`, `data/Extras.kt` WeatherStore): Open-Meteo, no key. Only `api.open-meteo.com` over HTTPS, no redirects, 256 KB cap, short timeouts. The position is rounded to 0.1° (about 10 km) before it's saved or sent. It comes from the phone's last known location when the app opens (ACCESS_COARSE_LOCATION, asked on the first weather question), so the morning notification can use it with the app closed; home is the fallback. Forecast cached for an hour. Briefing: spoken line after "Good morning", short line on the briefing notification.
 - **Lists and notes** (`core/Lists.kt`): stored as JSON in the settings file (`lists`), so encrypted backups include them. Shopping list aliases: groceries, supermarket, «ψώνια», «σούπερ μάρκετ». "I bought milk" ticks it off only if it's on the list. Screen: list button at the top of the main screen.

@@ -23,6 +23,8 @@ object VoiceCommands {
         CALL,
         /** A reminder whose notification has a Call button. */
         CALL_REMINDER,
+        /** A message: read back, sent after a yes (SMS), or opened ready in WhatsApp / Viber. */
+        MESSAGE,
         /** Weather for a day (needs the rough location). */
         WEATHER(true), RAIN(true),
         LIST_ADD, LIST_READ(true), LIST_REMOVE, NOTE, NOTES_READ(true),
@@ -80,14 +82,16 @@ object VoiceCommands {
             ),
         ),
         Group(
-            "Calls", "Κλήσεις",
-            "Say a name from your contacts, in Greek or English: Nikos finds Νίκος too. If two people fit, Vektor asks which one.",
-            "Πείτε ένα όνομα από τις επαφές σας, στα ελληνικά ή στα αγγλικά: το Νίκος βρίσκει και τον Nikos. Αν ταιριάζουν δύο, σας ρωτάει ποιον.",
+            "Calls and messages", "Κλήσεις και μηνύματα",
+            "Say a name from your contacts, in Greek or English: Nikos finds Νίκος too. If two people fit, Vektor asks which one. Messages are read back and sent only after your yes; WhatsApp and Viber open with the message ready.",
+            "Πείτε ένα όνομα από τις επαφές σας, στα ελληνικά ή στα αγγλικά: το Νίκος βρίσκει και τον Nikos. Αν ταιριάζουν δύο, σας ρωτάει ποιον. Τα μηνύματα διαβάζονται πρώτα και στέλνονται μόνο με το «ναι» σας· το WhatsApp και το Viber ανοίγουν με το μήνυμα έτοιμο.",
             listOf(
                 Example("Call Maria", "Πάρε τη Μαρία τηλέφωνο", Check.CALL),
                 Example("Call mum", "Τηλεφώνησε στη μαμά", Check.CALL),
                 Example("Remind me to call Nikos at 5pm", "Θύμισέ μου να πάρω τον Νίκο στις 5 το απόγευμα", Check.CALL_REMINDER,
                     "The reminder has a Call button.", "Η υπενθύμιση έχει κουμπί Κλήση."),
+                Example("Text Maria that I'm running late", "Στείλε μήνυμα στη Μαρία ότι αργώ", Check.MESSAGE),
+                Example("WhatsApp Nikos that I'm on my way", "Στείλε viber στον Νίκο ότι έρχομαι", Check.MESSAGE),
             ),
         ),
         Group(

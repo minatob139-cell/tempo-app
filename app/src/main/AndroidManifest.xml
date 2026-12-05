@@ -22,6 +22,8 @@
     <!-- Calls ("call Maria"): asked the first time you use them. Contacts are read on the phone only. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- Messages ("text Maria I'm late"): sent only after you say yes. Asked the first time. -->
+    <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <!-- Weather: the rough position (about 10 km), asked the first time you ask about the weather. -->
@@ -45,6 +47,9 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- Opening WhatsApp / Viber with a message ready -->
+        <package android:name="com.whatsapp" />
+        <package android:name="com.viber.voip" />
     </queries>
 
     <application

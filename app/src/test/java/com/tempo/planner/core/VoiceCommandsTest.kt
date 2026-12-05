@@ -15,7 +15,7 @@ import java.time.LocalTime
 
 /**
  * Every example on the "Voice commands" screen, in English and Greek, must do what the screen says.
- * The routing mirrors MainViewModel.onUtterance: help first, then news, then calls, then the assistant.
+ * The routing mirrors MainViewModel.onUtterance: help first, then news, then messages and calls, then the assistant.
  */
 class VoiceCommandsTest {
     /** Friday 4 December 2026, 15:00 (afternoon, so "today" still has open items). */
@@ -39,6 +39,7 @@ class VoiceCommandsTest {
         WeatherSpeech.parse(text, now) != null -> WeatherSpeech.parse(text, now)!!
         Clock.parse(text, now) != null -> Clock.parse(text, now)!!
         Places.parse(text) != null -> Places.parse(text)!!
+        Messaging.parse(text) != null -> Check.MESSAGE
         Lists.parse(text) != null -> Lists.parse(text)!!
         Calling.parse(text, now) != null -> Check.CALL
         else -> Assistant.interpret(text, entries, now)
@@ -94,6 +95,12 @@ class VoiceCommandsTest {
             Check.CALL -> {
                 assertEquals(label, Check.CALL, r)
                 assertNotNull("$label: no name", Calling.parse(text, now)?.name)
+            }
+            Check.MESSAGE -> {
+                assertEquals(label, Check.MESSAGE, r)
+                val m = Messaging.parse(text)!!
+                assertNotNull("$label: no name", m.name)
+                assertTrue("$label: no text", !m.body.isNullOrBlank())
             }
             Check.WEATHER -> assertTrue("$label: $r", r is WeatherAsk && r.date == tomorrow && !r.aboutRain)
             Check.RAIN -> assertTrue("$label: $r", r is WeatherAsk && r.date == today && r.aboutRain)

@@ -217,6 +217,20 @@ fun App(vm: MainViewModel = viewModel()) {
         pendingNumber?.let { PhoneCalls.call(ctx, it) }
         pendingNumber = null
     }
+    var pendingSms by remember { mutableStateOf<CallEffect.Send?>(null) }
+    val sendSms: (CallEffect.Send) -> Unit = { e ->
+        val m = e.message
+        if (PhoneCalls.canSendSms(ctx)) vm.messageDone(m, sent = PhoneCalls.sendSms(ctx, m.number, m.body), opened = false, greek = e.greek)
+        else {
+            // No permission: the Messages app opens with everything filled in, you press send.
+            val opened = runCatching { ctx.startActivity(PhoneCalls.smsAppIntent(m.number, m.body)) }.isSuccess
+            vm.messageDone(m, sent = false, opened = opened, greek = e.greek)
+        }
+    }
+    val smsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        pendingSms?.let(sendSms)
+        pendingSms = null
+    }
     LaunchedEffect(vm.callEffect) {
         val e = vm.callEffect ?: return@LaunchedEffect
         vm.callEffect = null
@@ -225,6 +239,27 @@ fun App(vm: MainViewModel = viewModel()) {
             is CallEffect.NeedContacts -> {
                 pendingContacts = e
                 contactsLauncher.launch(Manifest.permission.READ_CONTACTS)
+            }
+            is CallEffect.Send -> {
+                speaker.stop()
+                val m = e.message
+                if (m.app == com.tempo.planner.core.MessageApp.SMS) {
+                    val prefs = Prefs(ctx)
+                    if (!PhoneCalls.canSendSms(ctx) && !prefs.askedSendSms) {
+                        prefs.askedSendSms = true
+                        pendingSms = e
+                        smsLauncher.launch(Manifest.permission.SEND_SMS)
+                    } else sendSms(e)
+                } else {
+                    val opened = PhoneCalls.openChat(ctx, m.app, m.number, m.body)
+                    if (opened) vm.messageDone(m, sent = false, opened = true, greek = e.greek)
+                    else {
+                        // WhatsApp / Viber not installed: the Messages app instead.
+                        vm.message = UiMessage("${if (m.app == com.tempo.planner.core.MessageApp.WHATSAPP) "WhatsApp" else "Viber"} isn't installed. Opening Messages.")
+                        val sms = runCatching { ctx.startActivity(PhoneCalls.smsAppIntent(m.number, m.body)) }.isSuccess
+                        vm.messageDone(m, sent = false, opened = sms, greek = e.greek)
+                    }
+                }
             }
             is CallEffect.Dial -> {
                 speaker.stop()
@@ -402,7 +437,9 @@ fun App(vm: MainViewModel = viewModel()) {
                         .onFailure { vm.message = UiMessage("No system voice input available") }
                 },
                 onOpenEntry = { id, date -> vm.entries.value.find { it.id == id }?.let { vm.edit(it, date) } },
-                onCall = { c -> vm.dial(c) },
+                onCall = { c -> vm.pickForMessage(c) },
+                onSend = { m -> vm.sendMessage(m) },
+                onCancelMessage = { speaker.stop(); dictation.cancel(); vm.cancelMessage() },
                 onOpenLists = { dictation.cancel(); speaker.stop(); vm.openLists() },
             )
         }
