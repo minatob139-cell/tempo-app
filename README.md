@@ -94,7 +94,7 @@ Checked on the tall main screen and the small cover screen, with display zoom in
 ---
 
 ## Privacy and safety
-- Your schedule lives **only on the phone**, separate from other calendars. Nothing is uploaded, there is no account, and there are no ads or trackers. Uninstalling deletes it, so make a backup first.
+- Your schedule lives **only on the phone**, separate from other calendars. Nothing is uploaded (Google's automatic phone backup is switched off for Vektor too), there is no account, and there are no ads or trackers. Uninstalling deletes it, so make a backup first.
 - Speech is handled by the phone's own speech services.
 - **The only thing Vektor does online** is fetch the morning headlines, and only while *News in the briefing* is on. It downloads public headline titles from a fixed list of outlets (BBC, Financial Times, CNBC, The Guardian, DW, Al Jazeera, France 24, NPR) over a secure HTTPS connection, sends nothing about you, and keeps only titles and links. Turn it off and Vektor never goes online.
 - Backups are encrypted with your password; without it nobody can open them.
