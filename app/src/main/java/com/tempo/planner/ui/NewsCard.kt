@@ -64,7 +64,7 @@ fun NewsCard(news: List<Headline>, loading: Boolean, greek: Boolean) {
 }
 
 /** Opens the article in the phone's browser. Only https links are ever opened. */
-private fun openArticle(ctx: Context, link: String) {
+internal fun openArticle(ctx: Context, link: String) {
     val safe = NewsParser.cleanLink(link) ?: return
     val i = Intent(Intent.ACTION_VIEW, Uri.parse(safe))
         .addCategory(Intent.CATEGORY_BROWSABLE)

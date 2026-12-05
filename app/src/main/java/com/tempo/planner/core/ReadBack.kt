@@ -76,7 +76,7 @@ object ReadBack {
         return sb.toString().trim()
     }
 
-    fun question(c: Clarification, greek: Boolean): String = when (c.kind) {
+    fun question(c: Clarification, greek: Boolean): String = if (greek && c.questionGreek != null) c.questionGreek else when (c.kind) {
         Clarification.Kind.DATE -> if (c.anyDate) (if (greek) "Μέχρι πότε;" else c.question)
         else if (greek) "Ποια μέρα εννοείτε;" else c.question
         Clarification.Kind.TIME -> if (greek) "Πρωί ή απόγευμα;" else c.question

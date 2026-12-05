@@ -67,6 +67,8 @@ data class Clarification(
     val options: List<ClarOption>,
     /** DATE only: any spoken date is a valid answer, not just the options (e.g. a promise's deadline). */
     val anyDate: Boolean = false,
+    /** Spoken/Greek wording, when the generic Greek question would not fit. */
+    val questionGreek: String? = null,
 ) {
     enum class Kind { DATE, TIME }
 }
@@ -78,9 +80,15 @@ data class ParseResult(
     val greek: Boolean,
     /** True when no date was spoken (so the date may roll to tomorrow once a time is chosen). */
     val dateImplicit: Boolean,
+    /**
+     * A repeat Vektor can't store yet ("every other Friday", "every 2 weeks", "until Christmas") was said.
+     * The words stay in the title and the entry is never saved without the user seeing it.
+     */
+    val unsupportedRepeat: Boolean = false,
 ) {
     /** A spoken date and time, nothing ambiguous: safe to save without confirmation. */
-    val isComplete: Boolean get() = clarifications.isEmpty() && draft.time != null && !dateImplicit && draft.title.isNotBlank()
+    val isComplete: Boolean get() = clarifications.isEmpty() && draft.time != null && !dateImplicit && draft.title.isNotBlank() && !unsupportedRepeat
+
 }
 
 /**
@@ -151,6 +159,23 @@ object VoiceParser {
         return EN_NUM[s] ?: GR_NUM[s]
     }
 
+    /** Repeats the model can't hold yet: every other week, every N weeks/days/months, fortnightly. */
+    private val UNSUPPORTED_REPEAT = Regex(
+        "(?<![\\p{L}])(?:every other|every (?:second|2nd|2|two|3|three|4|four|6|six) (?:days?|weeks?|months?|years?)|" +
+            "biweekly|bi-weekly|fortnightly|every fortnight|" +
+            "καθε δευτερη|καθε δευτερο|καθε (?:2|δυο|3|τρεισ|15|δεκαπεντε) (?:μερεσ|ημερεσ|εβδομαδεσ|βδομαδεσ|μηνεσ)|ανα (?:2|δυο) (?:εβδομαδεσ|βδομαδεσ|μηνεσ))(?![\\p{L}])",
+    )
+    /** An end to a repeat ("until Christmas", «μέχρι τον Μάρτιο»), which isn't stored yet. */
+    private val REPEAT_END = Regex("(?<![\\p{L}])(?:until|till|through|μεχρι|εωσ)(?![\\p{L}])")
+
+    /** Activities that happen in the evening: a bare "at 8" with one of these means 20:00. */
+    private val EVENING_WORDS = Regex(
+        "(?<![\\p{L}])(?:dinner|supper|drinks|cocktails?|movies?|cinema|theat(?:re|er)|concert|opera|date night|" +
+            "δειπνο|ποτο|ποτα|σινεμα|κινηματογραφ|θεατρο|συναυλια|ταβερνα)(?![\\p{L}])",
+    )
+    /** Activities that happen in the morning: a bare "at 7" with one of these means 07:00. */
+    private val MORNING_WORDS = Regex("(?<![\\p{L}])(?:breakfast|πρωινο)(?![\\p{L}])")
+
     private val PERSONAL_WORDS = listOf(
         "dog", "walk", "gym", "run ", "doctor", "dentist", "mom", "mum", "dad", "kids", "school",
         "groceries", "shopping", "birthday", "dinner", "family", "wife", "husband", "pharmacy",
@@ -166,6 +191,7 @@ object VoiceParser {
                 var n = Normalizer.normalize(c.toString(), Normalizer.Form.NFD)[0].lowercaseChar()
                 if (n == 'ς') n = 'σ'
                 if (n == '’' || n == '‘') n = '\''
+                if (n == '\u00A0' || n == '\u202F' || n == '\u2007' || n == '\u2009') n = ' '
                 append(n)
             }
         }
@@ -188,6 +214,11 @@ object VoiceParser {
         taskReminderDefault: LocalTime = FLEX_REMINDER_TIME,
         /** Days of early warning for birthdays and other personal dates. */
         personalLeadDays: Int = PersonalDates.DEFAULT_LEAD_DAYS,
+        /**
+         * For a new entry: ask instead of guessing when "tomorrow" is said just after midnight,
+         * or when the time has already passed. Off for edits, answers and queries, which read words literally.
+         */
+        askIfUnsure: Boolean = false,
     ): ParseResult {
         val text = input.trim()
         val b = Buf(text)
@@ -198,6 +229,9 @@ object VoiceParser {
         var date: LocalDate? = null
         var time: LocalTime? = null
         var dayPart: DayPart? = null
+        /** "tonight", "at night", «το βράδυ», «απόψε»: 12 means midnight, 1-4 mean the small hours. */
+        var night = false
+        var saidTomorrow = false
         val reminders = mutableListOf<Int>()
         var recurrence = Recurrence.NONE
         var weekDays = emptySet<DayOfWeek>()
@@ -343,11 +377,19 @@ object VoiceParser {
                 yearFor(m.groupValues[2].toInt(), m.groupValues[1].toInt(), m.groupValues[3].ifEmpty { null })
                     ?.let { date = it; b.consume(m); return@run }
             }
+            // 12.12 or 12.12.2026, as dates are written in Greece. Not after "at"/«στις» (that's a time, "at 9.05"),
+            // and the month must be 1-12, so "10.30" stays a time.
+            b.find(rx("${B0}(?<!(?:at|by|around|from|στισ|στη|στην) )(?:on |την |τη )?(\\d{1,2})\\.(\\d{1,2})(?:\\.(\\d{2,4}))?$B1(?!\\s*(?:[ap]\\.?\\s?m|[πμ]\\.? ?μ|€|eur|euro|ευρω|%))"))?.let { m ->
+                val month = m.groupValues[2].toInt()
+                if (month !in 1..12) return@let
+                yearFor(month, m.groupValues[1].toInt(), m.groupValues[3].ifEmpty { null })
+                    ?.let { date = it; b.consume(m); return@run }
+            }
             // relative words
             b.find(rx("${B0}(?:the )?day after tomorrow$B1|${B0}μεθαυριο$B1"))
                 ?.let { date = today.plusDays(2); b.consume(it); return@run }
-            b.find(rx("${B0}tomorrow$B1|${B0}αυριο$B1"))?.let { date = today.plusDays(1); b.consume(it); return@run }
-            b.find(rx("${B0}tonight$B1|${B0}αποψε$B1"))?.let { date = today; dayPart = DayPart.PM; b.consume(it); return@run }
+            b.find(rx("${B0}tomorrow$B1|${B0}αυριο$B1"))?.let { date = today.plusDays(1); saidTomorrow = true; b.consume(it); return@run }
+            b.find(rx("${B0}tonight$B1|${B0}αποψε$B1"))?.let { date = today; dayPart = DayPart.PM; night = true; b.consume(it); return@run }
             b.find(rx("${B0}today$B1|${B0}σημερα$B1"))?.let { date = today; b.consume(it); return@run }
             b.find(rx("${B0}in (a|one|$NUMX_EN) (days?|weeks?)$B1"))?.let { m ->
                 val n = if (m.groupValues[1] == "a") 1 else num(m.groupValues[1]) ?: 1
@@ -405,24 +447,53 @@ object VoiceParser {
         var hour: Int? = null
         var minute = 0
         var explicitAmPm: DayPart? = null
+        fun grMinutes(sign: String, part: String, h: Int) {
+            val mins = when (part) { "" -> 0; "μιση" -> 30; "τεταρτο" -> 15; else -> num(part) ?: 0 }
+            if (sign == "παρα") { hour = (h + 23) % 24; minute = 60 - mins } else { hour = h; minute = mins }
+        }
+        // a.m. / p.m. as speech recognisers write it: "pm", "p.m.", "P M", "p. m."
+        val ampm = "(?:\\s*([ap])\\.?\\s?m(?:\\.|$B1))"
+        // A day-part word right after a bare number: "3 in the afternoon", «3 το απόγευμα», «3 μ.μ.»
+        val partAheadEn = "(?= (?:in the |this |at )?(?:morning|afternoon|evening|night)$B1| tonight$B1)"
+        val partAheadGr = "(?= (?:το )?(?:πρωι|μεσημερι|απογευμα|βραδυ)$B1| ?[πμ]\\.? ?μ\\.?(?![\\p{L}])| τα ξημερωματα$B1)"
         run {
             if (time != null) return@run
-            b.find(rx("${B0}(?:at |by |around )?(?:noon|midday)$B1|${B0}(?:στισ )?12 το μεσημερι$B1"))?.let {
+            b.find(rx("${B0}(?:at |by |around )?(?:(?:12|twelve) )?(?:noon|midday)$B1|${B0}(?:στισ )?(?:12|δωδεκα) (?:το )?μεσημερι$B1"))?.let {
                 hour = 12; explicitAmPm = DayPart.PM; b.consume(it); return@run
             }
-            b.find(rx("${B0}(?:at |by |around )?midnight$B1|${B0}τα μεσανυχτα$B1"))?.let {
+            b.find(rx("${B0}(?:at |by |around )?(?:(?:12|twelve) )?midnight$B1|${B0}(?:στισ )?(?:12 |δωδεκα )?(?:τα )?μεσανυχτα$B1"))?.let {
                 hour = 0; explicitAmPm = DayPart.AM; b.consume(it); return@run
             }
-            val ampm = "(?:\\s*([ap])\\.?\\s?m(?:\\.|$B1))"
-            // 15:30 / 3:30 pm / 3.30 p.m.
-            b.find(rx("${B0}(?:at |by |around |from |στισ |στη |στην |γυρω στισ |κατα τισ )?(\\d{1,2})[:.](\\d{2})$ampm?"))?.let { m ->
-                hour = m.groupValues[1].toInt(); minute = m.groupValues[2].toInt()
-                if (m.groupValues[3].isNotEmpty()) explicitAmPm = if (m.groupValues[3] == "a") DayPart.AM else DayPart.PM
+            // 15:30 / 3:30 pm / at 3.30 / 3.30 p.m. / 12:30. A bare "3.50" (no "at", no am/pm) is more
+            // likely money ("pay 3.50 euros"), so it is only read as a time at the very end, if nothing else was said.
+            val clockPrefix = "(?:at |by |around |from |στισ |στη |στην |γυρω στισ |κατα τισ )"
+            b.find(rx("${B0}$clockPrefix?(\\d{1,2}):(\\d{2})(?!\\d)$ampm?|${B0}$clockPrefix(\\d{1,2})\\.(\\d{2})(?!\\d)$ampm?|${B0}(\\d{1,2})\\.(\\d{2})$ampm"))?.let { m ->
+                val g = m.groupValues
+                val (hs, ms, ap) = when {
+                    g[1].isNotEmpty() -> Triple(g[1], g[2], g[3])
+                    g[4].isNotEmpty() -> Triple(g[4], g[5], g[6])
+                    else -> Triple(g[7], g[8], g[9])
+                }
+                val h = hs.toInt(); val mm = ms.toInt()
+                // "25:00" or "9:75" is a mishearing: leave it out so the time is asked for instead of guessed.
+                if (h > 24 || mm > 59) { b.consume(m); return@run }
+                hour = h; minute = mm
+                if (ap.isNotEmpty()) explicitAmPm = if (ap == "a") DayPart.AM else DayPart.PM
                 b.consume(m); return@run
             }
-            // 3 pm / three p.m.
-            b.find(rx("${B0}(?:at |by |around |from )?$NUM_EN$ampm"))?.let { m ->
-                hour = num(m.groupValues[1]); explicitAmPm = if (m.groupValues[2] == "a") DayPart.AM else DayPart.PM
+            // 330 pm / 1230am (recognisers sometimes drop the colon)
+            b.find(rx("${B0}(?:at |by |around |from )?(\\d{1,2})(\\d{2})$ampm"))?.let { m ->
+                val h = m.groupValues[1].toInt(); val mm = m.groupValues[2].toInt()
+                if (h !in 1..12 || mm > 59) return@let
+                hour = h; minute = mm; explicitAmPm = if (m.groupValues[3] == "a") DayPart.AM else DayPart.PM
+                b.consume(m); return@run
+            }
+            // 3 pm / three p.m. / 3 thirty pm
+            b.find(rx("${B0}(?:at |by |around |from )?$NUM_EN(?: (\\d{2}|thirty|fifteen|forty five|forty-five))?$ampm"))?.let { m ->
+                val h = num(m.groupValues[1]) ?: return@let
+                if (h !in 0..12) return@let
+                hour = h; minute = num(m.groupValues[2].ifEmpty { null }) ?: 0
+                explicitAmPm = if (m.groupValues[3] == "a") DayPart.AM else DayPart.PM
                 b.consume(m); return@run
             }
             // half past three / quarter past / quarter to
@@ -444,23 +515,59 @@ object VoiceParser {
                 hour = h; minute = num(m.groupValues[2].ifEmpty { null }) ?: 0
                 b.consume(m); return@run
             }
+            // 3 in the afternoon / seven thirty in the evening (no "at")
+            b.find(rx("${B0}$NUM_EN(?: (\\d{2}|thirty|fifteen|forty five|forty-five))?$partAheadEn"))?.let { m ->
+                val h = num(m.groupValues[1]) ?: return@let
+                if (h !in 1..12) return@let
+                hour = h; minute = num(m.groupValues[2].ifEmpty { null }) ?: 0
+                b.consume(m); return@run
+            }
             // Greek: στις 9 / στις εννέα / στη μία, + και μισή / και τέταρτο / και 20 / παρά τέταρτο
             b.find(rx("${B0}(?:γυρω |κατα |περιπου )?(?:στισ|στη|στην|τισ) $NUM_GR(?: (και|παρα) (μιση|τεταρτο|$NUM_GR))?$B1(?! ?(?:λεπτα|ωρεσ|μερεσ))"))?.let { m ->
                 val h = num(m.groupValues[1]) ?: return@let
                 if (h > 24) return@let
-                hour = h
-                val sign = m.groupValues[2]; val part = m.groupValues[3]
-                val mins = when (part) { "" -> 0; "μιση" -> 30; "τεταρτο" -> 15; else -> num(part) ?: 0 }
-                if (sign == "παρα") { hour = (h + 23) % 24; minute = 60 - mins } else minute = mins
+                grMinutes(m.groupValues[2], m.groupValues[3], h)
                 b.consume(m); return@run
+            }
+            // Greek without «στις»: «3 το απόγευμα», «τρεις μ.μ.», «10 και μισή το πρωί»
+            b.find(rx("${B0}$NUM_GR(?: (και|παρα) (μιση|τεταρτο|$NUM_GR))?$partAheadGr"))?.let { m ->
+                val h = num(m.groupValues[1]) ?: return@let
+                if (h !in 1..12) return@let
+                grMinutes(m.groupValues[2], m.groupValues[3], h)
+                b.consume(m); return@run
+            }
+        }
+        // Last resort: a bare "15.30" when no other time was said (and it isn't money).
+        if (hour == null && time == null) {
+            b.find(rx("${B0}(\\d{1,2})\\.(\\d{2})$B1(?!\\s*(?:€|eur|euro|ευρω|dollar|\\$|%|kg|km))"))?.let { m ->
+                val h = m.groupValues[1].toInt(); val mm = m.groupValues[2].toInt()
+                if (h <= 23 && mm <= 59) { hour = h; minute = mm; b.consume(m) }
             }
         }
         // day part words (after the time, e.g. "in the morning", "το πρωί", "π.μ.")
         run {
-            b.find(rx("${B0}(?:in the |this )?morning$B1|${B0}(?:το )?πρωι$B1|${B0}π\\.? ?μ\\.?(?![\\p{L}])|${B0}τα ξημερωματα$B1"))?.let {
+            // written a.m./p.m. in Greek count as explicit, like "pm"
+            b.find(rx("${B0}π\\.? ?μ\\.?(?![\\p{L}])"))?.let {
+                if (explicitAmPm == null) explicitAmPm = DayPart.AM
+                b.consume(it); return@run
+            }
+            b.find(rx("${B0}μ\\.? ?μ\\.?(?![\\p{L}])"))?.let {
+                if (explicitAmPm == null) explicitAmPm = DayPart.PM
+                b.consume(it); return@run
+            }
+            b.find(rx("${B0}(?:in the |this )?morning$B1|${B0}(?:το )?πρωι$B1|${B0}τα ξημερωματα$B1"))?.let {
                 dayPart = DayPart.AM; b.consume(it); return@run
             }
-            b.find(rx("${B0}(?:in the |this )?(afternoon|evening)$B1|${B0}at night$B1|${B0}(?:το )?(απογευμα|βραδυ)$B1|${B0}μ\\.? ?μ\\.?(?![\\p{L}])"))?.let {
+            b.find(rx("${B0}(?:at|in the) night$B1|${B0}(?:το )?βραδυ$B1"))?.let {
+                dayPart = DayPart.PM; night = true; b.consume(it); return@run
+            }
+            // "tomorrow night" / "Friday night" (the day word is already taken, so look at the original)
+            b.find(rx("${B0}night$B1"))?.let {
+                val before = b.norm.substring(0, it.range.first).trimEnd()
+                if (!Regex("(?:tomorrow|this|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?$").containsMatchIn(before)) return@let
+                dayPart = DayPart.PM; night = true; b.consume(it); return@run
+            }
+            b.find(rx("${B0}(?:in the |this )?(afternoon|evening)$B1|${B0}(?:το )?απογευμα$B1"))?.let {
                 dayPart = DayPart.PM; b.consume(it); return@run
             }
             b.find(rx("${B0}(?:το )?μεσημερι$B1|${B0}lunchtime$B1|${B0}at lunch$B1"))?.let {
@@ -470,30 +577,48 @@ object VoiceParser {
         }
         if (hour == null && dayPart != null && time == null) {
             // "tomorrow morning" without a clock time
-            hour = if (dayPart == DayPart.AM) 9 else 18
+            hour = if (dayPart == DayPart.AM) 9 else if (night) 21 else 18
         }
         hour?.let { h0 ->
             val h = h0.coerceIn(0, 23)
             val m = minute.coerceIn(0, 59)
-            val part = explicitAmPm ?: dayPart
+            fun ask(q: String, qGr: String, a: LocalTime, aLabel: String, p: LocalTime, pLabel: String, guess: LocalTime): LocalTime {
+                clar += Clarification(
+                    Clarification.Kind.TIME, q,
+                    listOf(ClarOption("${fmtTime(a)} ($aLabel)", time = a), ClarOption("${fmtTime(p)} ($pLabel)", time = p)),
+                    questionGreek = qGr,
+                )
+                return guess
+            }
             time = when {
                 h >= 13 || h == 0 -> LocalTime.of(h, m)
-                part == DayPart.PM -> LocalTime.of(if (h == 12) 12 else h + 12, m)
-                part == DayPart.AM -> LocalTime.of(if (h == 12) 0 else h, m)
+                // Written "am"/"pm" (or π.μ./μ.μ.) always wins.
+                explicitAmPm == DayPart.PM -> LocalTime.of(if (h == 12) 12 else h + 12, m)
+                explicitAmPm == DayPart.AM -> LocalTime.of(if (h == 12) 0 else h, m)
+                // "tonight at 12:30" / «12 το βράδυ» = just after midnight; "at 2 at night" = 02:00
+                night && h == 12 -> LocalTime.of(0, m)
+                night && h in 1..4 -> LocalTime.of(h, m)
+                dayPart == DayPart.PM -> LocalTime.of(if (h == 12) 12 else h + 12, m)
+                // "12:30 in the morning": people mean either, so ask rather than guess midnight.
+                dayPart == DayPart.AM && h == 12 -> ask(
+                    "Just after midnight or midday?", "Μετά τα μεσάνυχτα ή το μεσημέρι;",
+                    LocalTime.of(0, m), "after midnight", LocalTime.of(12, m), "midday", LocalTime.of(12, m),
+                )
+                dayPart == DayPart.AM -> LocalTime.of(h, m)
+                // A bare 12 is midday: nobody says "at 12:30" meaning half past midnight.
                 h == 12 -> LocalTime.of(12, m)
+                // "Dinner at 8", "drinks at 7": the activity says evening. "Breakfast at 7": morning.
+                h in 5..11 && EVENING_WORDS.containsMatchIn(b.norm) -> LocalTime.of(h + 12, m)
+                h in 5..11 && MORNING_WORDS.containsMatchIn(b.norm) -> LocalTime.of(h, m)
                 // Business-day reading: 8-11 = morning, 1-4 = afternoon. Only 5-7 are truly ambiguous.
                 h in 8..11 -> LocalTime.of(h, m)
                 h in 1..4 -> LocalTime.of(h + 12, m)
-                else -> {
-                    val am = LocalTime.of(h, m); val pm = LocalTime.of(h + 12, m)
-                    clar += Clarification(
-                        Clarification.Kind.TIME,
-                        "Morning or evening?",
-                        listOf(ClarOption("${fmtTime(am)} (morning)", time = am), ClarOption("${fmtTime(pm)} (afternoon/evening)", time = pm)),
-                    )
+                else -> ask(
+                    "Morning or evening?", "Πρωί ή απόγευμα;",
+                    LocalTime.of(h, m), "morning", LocalTime.of(h + 12, m), "afternoon/evening",
                     // working-hours guess until the user picks
-                    if (h in 7..11) am else pm
-                }
+                    if (h == 7) LocalTime.of(h, m) else LocalTime.of(h + 12, m),
+                )
             }
         }
 
@@ -540,6 +665,42 @@ object VoiceParser {
         val dateImplicit = date == null
         var d = date ?: today
         if (dateImplicit && time != null && !LocalDateTime.of(d, time).isAfter(now)) d = d.plusDays(1)
+        val t0 = time
+        val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+        val dayFmtGr = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.forLanguageTag("el"))
+        // "Friday night at 1" / "tonight at 12:30" = the small hours of the NEXT day
+        // (but not when it's already the small hours: "tonight at 2" said at 00:50 means today).
+        if (!dateImplicit && night && t0 != null && t0.hour < 5 && !(d == today && now.hour < 5)) d = d.plusDays(1)
+        // Just after midnight, "tomorrow" often still means the day that has just started.
+        if (askIfUnsure && saidTomorrow && now.hour < 5 && recurrence == Recurrence.NONE && d == today.plusDays(1) && clar.none { it.kind == Clarification.Kind.DATE } &&
+            (t0 == null || LocalDateTime.of(today, t0).isAfter(now))
+        ) {
+            d = today
+            clar += Clarification(
+                Clarification.Kind.DATE,
+                "It's after midnight. Do you mean today, ${today.format(dayFmt)}, or ${today.plusDays(1).format(dayFmt)}?",
+                listOf(ClarOption("Today, ${today.format(dayFmt)}", date = today), ClarOption(today.plusDays(1).format(dayFmt), date = today.plusDays(1))),
+                questionGreek = "Είναι μετά τα μεσάνυχτα. Εννοείτε σήμερα, ${today.format(dayFmtGr)}, ή ${today.plusDays(1).format(dayFmtGr)};",
+            )
+        }
+        // Never save into the past without asking: "today at 9" said at 13:00, or a misheard a.m.
+        if (askIfUnsure && !dateImplicit && t0 != null && recurrence == Recurrence.NONE && clar.isEmpty() &&
+            LocalDateTime.of(d, t0).isBefore(now.withSecond(0).withNano(0))
+        ) {
+            val opts = mutableListOf<ClarOption>()
+            if (explicitAmPm == null && t0.hour in 1..11 && LocalDateTime.of(d, t0.plusHours(12)).isAfter(now)) {
+                opts += ClarOption("${fmtTime(t0.plusHours(12))} ${if (d == today) "today" else d.format(dayFmt)}", date = d, time = t0.plusHours(12))
+            }
+            val next = maxOf(d, today).let { if (LocalDateTime.of(it, t0).isAfter(now)) it else it.plusDays(1) }
+            opts += ClarOption("${fmtTime(t0)} ${if (next == today.plusDays(1)) "tomorrow" else next.format(dayFmt)}", date = next, time = t0)
+            opts += ClarOption("Keep ${fmtTime(t0)} ${if (d == today) "today" else d.format(dayFmt)} (already passed)", date = d, time = t0)
+            clar += Clarification(
+                Clarification.Kind.DATE,
+                "${fmtTime(t0)} ${if (d == today) "today" else "on " + d.format(dayFmt)} has already passed. What did you mean?",
+                opts,
+                questionGreek = "Οι ${fmtTime(t0)} ${if (d == today) "σήμερα" else d.format(dayFmtGr)} έχουν ήδη περάσει. Τι εννοείτε;",
+            )
+        }
         if (recurrence == Recurrence.WEEKLY && weekDays.isNotEmpty() && d.dayOfWeek !in weekDays) {
             while (d.dayOfWeek !in weekDays) d = d.plusDays(1)
         }
@@ -583,6 +744,9 @@ object VoiceParser {
         val lowerAll = b.norm
         val category = if (personalDate || PERSONAL_WORDS.any { lowerAll.contains(it) }) Category.PERSONAL else Category.WORK
 
+        val unsupported = UNSUPPORTED_REPEAT.containsMatchIn(b.norm) ||
+            (recurrence != Recurrence.NONE && REPEAT_END.containsMatchIn(b.norm))
+
         return ParseResult(
             draft = Draft(
                 title = title, date = d, time = time, reminders = finalReminders, taskReminderTime = taskReminder,
@@ -593,6 +757,7 @@ object VoiceParser {
             transcript = text,
             greek = greek,
             dateImplicit = dateImplicit,
+            unsupportedRepeat = unsupported,
         )
     }
 

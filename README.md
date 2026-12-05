@@ -1,13 +1,13 @@
 # Vektor: personal voice scheduler for the Galaxy Z Flip6
 
-Version 0.3.1 · Kotlin + Jetpack Compose · Android 8.0+ (made for Android 14–16 / One UI 6.1–8)
+Version 0.4.0 · Kotlin + Jetpack Compose · Android 8.0+ (made for Android 14–16 / One UI 6.1–8)
 
 Vektor (called Tempo until v0.2) is a private, voice-first planner. You talk to it in English or Greek, it writes the appointment or task, reminds you on time and reads your day back to you. It keeps its **own schedule on the phone** (no Google, Outlook or Samsung Calendar sync, no account) and is built for one person's daily use, not for sale.
 
 The app's internal id stays `com.tempo.planner`, so every new version installs over the old one and keeps your data.
 
 <p>
-  <img src="docs/screenshots/day.png" alt="Day view with the 24-hour dial" width="240">
+  <img src="docs/screenshots/day.png" alt="Day view with the day strip" width="240">
   <img src="docs/screenshots/week.png" alt="Week view" width="240">
   <img src="docs/screenshots/cover.png" alt="Cover screen: next move, Type, mic and Today" width="300">
 </p>
@@ -45,9 +45,10 @@ Updates install over each other only because every release is signed with the sa
 ## What it does
 
 ### Look: "Ceramic Night"
-Matte black, warm off-white text and one safety-orange signal colour, used only for what matters now: the mic, today, the next event and your selections. The Day view has a **24-hour dial**: done entries dim, the next one orange, later ones white, with a hand at the current time.
+Matte black, warm off-white text and one safety-orange signal colour, used only for what matters now: the mic, today, the next event and your selections. The Day view has a slim **day strip** from 06:00 to midnight: done entries dim, the next one orange, later ones white, with an orange line at the current time. Under it: how many appointments are left, **Promises due** (today and tomorrow) and, with News on, the top headline.
 
 ### Talk to it (English and Greek)
+- **Forgot how to say something?** Say "help" / «βοήθεια», or open **Settings → Voice commands**: every command, grouped, in English or Greek. Tap an example to hear it; questions have **Ask** to try them at once.
 - **Tell it:** "Call with Visa next Tuesday at 3 pm, remind me 30 minutes before", "Add a task to follow up with the partner on Friday", «Θύμισέ μου αύριο στις 9 να καλέσω τον πελάτη».
 - **Ask it:** "What's next?", "What do I have tomorrow?", "Am I free tomorrow at 3?", «Τι έχω αύριο;», "What's the news?", «Τι νέα;».
 - **Change things:** "Cancel the call with Visa", "Move the call with Visa to 5 pm", "Mark the partner follow-up as done". Every change has **Undo**. For a repeating entry, only the next occurrence changes.
@@ -56,7 +57,9 @@ Matte black, warm off-white text and one safety-orange signal colour, used only 
 - **Voice picker** (Settings → Voice): choose the English and the Greek voice from the phone's own free voices, with speed, pitch and preview.
 
 ### Your day
-- **Day / Week / Month** views. Swipe right = done, left = delete.
+- **Day / Week / Month** views. The Week view shows each day as one row with a mini day strip.
+- **Swipe:** a long swipe right = done. A short swipe left shows Done, Tomorrow and Delete (a long swipe left deletes). Undo is always offered.
+- **Quick add:** tap Add and type it like you'd say it ("Lunch with Eleni tomorrow 13:30"); tap chips to fix the day, time or reminder.
 - Busy days stay short: lists show the first few items and a **Show N more** button; today starts at the first appointment that has not finished.
 - **Repeats:** daily, chosen weekdays, monthly ("every first Monday", "on the 5th of every month").
 - **Several reminders** per appointment, plus an optional **"Starting now"** notification for every appointment (Settings → Reminders, on by default).
@@ -94,7 +97,7 @@ Checked on the tall main screen and the small cover screen, with display zoom in
 ---
 
 ## Privacy and safety
-- Your schedule lives **only on the phone**, separate from other calendars. Nothing is uploaded, there is no account, and there are no ads or trackers. Uninstalling deletes it, so make a backup first.
+- Your schedule lives **only on the phone**, separate from other calendars. Nothing is uploaded (Google's automatic phone backup is switched off for Vektor too), there is no account, and there are no ads or trackers. Uninstalling deletes it, so make a backup first.
 - Speech is handled by the phone's own speech services.
 - **The only thing Vektor does online** is fetch the morning headlines, and only while *News in the briefing* is on. It downloads public headline titles from a fixed list of outlets (BBC, Financial Times, CNBC, The Guardian, DW, Al Jazeera, France 24, NPR) over a secure HTTPS connection, sends nothing about you, and keeps only titles and links. Turn it off and Vektor never goes online.
 - Backups are encrypted with your password; without it nobody can open them.

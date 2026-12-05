@@ -16,12 +16,14 @@ import com.tempo.planner.core.ClarOption
 import com.tempo.planner.core.Draft
 import com.tempo.planner.core.Entry
 import com.tempo.planner.core.Headline
+import com.tempo.planner.core.QuickAdd
 import com.tempo.planner.core.NewsSpeech
 import com.tempo.planner.core.GamePlanner
 import com.tempo.planner.core.ParseResult
 import com.tempo.planner.core.ReadBack
 import com.tempo.planner.core.Recurrence
 import com.tempo.planner.core.Reply
+import com.tempo.planner.core.VoiceCommands
 import com.tempo.planner.core.VoiceSettings
 import com.tempo.planner.core.Voices
 import com.tempo.planner.data.NewsStore
@@ -36,11 +38,14 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-enum class Screen { HOME, TODAY_LIST, SETTINGS, PROMISES }
+enum class Screen { HOME, TODAY_LIST, SETTINGS, PROMISES, VOICE_HELP }
 enum class ViewMode { DAY, WEEK, MONTH }
 enum class Scope { THIS, ALL }
 
 /** The entry being confirmed (after voice / quick add) or edited. */
+/** Long swipes before the "Swipe right to complete" hint goes away. */
+private const val SWIPE_HINT_UNTIL = 3
+
 data class FormState(
     val draft: Draft,
     val parse: ParseResult? = null,
@@ -151,7 +156,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun changeNews(b: Boolean) {
         newsEnabled = b; prefs.newsEnabled = b
         if (!b) NewsStore.clear(getApplication())
+        refreshHeadline()
     }
+    /** Top headline for the Day view (News on only). */
+    var headline by mutableStateOf<Headline?>(null)
+        internal set
+
+    /** Loads the Day view's headline in the background; called when the app comes to the front. */
+    fun refreshHeadline() {
+        if (!newsEnabled) { headline = null; return }
+        val ctx = getApplication<Application>()
+        viewModelScope.launch {
+            headline = withContext(Dispatchers.IO) { runCatching { NewsStore.top(ctx) }.getOrNull() }
+        }
+    }
+
     fun changeNewsSpeak(b: Boolean) { newsSpeak = b; prefs.newsSpeak = b }
 
     fun tick() {
@@ -215,6 +234,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         retries = 0
+        if (VoiceCommands.isHelpRequest(text)) {
+            lastWasNews = false
+            convo = null
+            openVoiceHelp()
+            say(VoiceCommands.openSpeech(greek), greek)
+            return
+        }
         if (NewsSpeech.isNewsRequest(text) || NewsSpeech.isMoreNews(text, afterNews = lastWasNews)) { news(heard = text, speak = true); return }
         lastWasNews = false
         val reply = Assistant.interpret(text, entries.value, LocalDateTime.now(), defaultReminder, taskReminderTime, smart.personalLeadDays)
@@ -273,6 +299,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun dismissConvo() { convo = null }
+
+    // ---------- Voice commands list ----------
+    /** Where Back goes from the Voice commands list (Settings when opened from there). */
+    private var helpReturn = Screen.HOME
+
+    fun openVoiceHelp(from: Screen = screen) {
+        helpReturn = if (from == Screen.VOICE_HELP) helpReturn else from
+        screen = Screen.VOICE_HELP
+    }
+
+    /** Back from any secondary screen. */
+    fun back() { screen = if (screen == Screen.VOICE_HELP) helpReturn else Screen.HOME }
+
+    /** Read an example aloud, so you hear how to say it (always, even with Talk back off). */
+    fun speakExample(text: String, greek: Boolean) { effect = SpeakEffect(text, greek, listenAfter = false) }
+
+    /** Ask a question from the list as if it was said (questions only: they never change anything). */
+    fun tryExample(text: String) {
+        screen = Screen.HOME
+        onUtterance(text)
+    }
 
     // =====================================================================
     // End-of-day wrap
@@ -394,6 +441,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Typed text in quick add: same understanding as voice, but no speaking. */
     fun parseTyped(text: String) {
+        if (VoiceCommands.isHelpRequest(text)) { form = null; openVoiceHelp(); return }
         val r = Assistant.interpret(text, entries.value, LocalDateTime.now(), defaultReminder, taskReminderTime, smart.personalLeadDays)
         if (r is Reply.Create) form = FormState(draft = r.parse.draft, parse = r.parse)
         else { form = null; onUtterance(text) }
@@ -443,10 +491,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         selectedDate = saved.nextOccurrence(LocalDate.now()) ?: saved.date
         val next = saved.nextReminder(LocalDateTime.now())
         val fmt = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.ENGLISH)
+        // Always say WHEN it was saved for, so a misheard time is obvious at a glance.
+        val whenText = saved.time?.let { "Saved for ${LocalDateTime.of(saved.nextOccurrence(LocalDate.now()) ?: saved.date, it).format(fmt)}" } ?: "Saved"
         val text = when {
-            next != null -> "Saved · reminder ${next.second.format(fmt)}"
-            saved.hasReminder -> "Saved · reminder time has already passed"
-            else -> "Saved"
+            next != null -> "$whenText · reminder ${next.second.format(DateTimeFormatter.ofPattern("HH:mm"))}"
+            saved.hasReminder -> "$whenText · that time has already passed"
+            else -> whenText
         }
         message = UiMessage(text, "Undo") { apply(undo) }
         if (spokenGreek != null) say(ReadBack.saved(Draft.from(saved), LocalDate.now(), spokenGreek), spokenGreek)
@@ -478,6 +528,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             Repo.delete(getApplication(), e.id)
             message = UiMessage("Deleted · ${e.title}", "Undo") { Repo.upsert(getApplication(), e) }
+        }
+    }
+
+    /** Swipe → Tomorrow: a one-off entry moves a day later (repeating ones aren't offered this). */
+    fun moveToNextDay(e: Entry, from: LocalDate) {
+        if (e.isRecurring) return
+        moveTo(e, from.plusDays(1))
+    }
+
+    /** Show the swipe hint until a few long swipes have been used. */
+    var showSwipeHint by mutableStateOf(prefs.swipesUsed < SWIPE_HINT_UNTIL)
+        private set
+
+    fun swipeUsed() {
+        val n = prefs.swipesUsed + 1
+        runCatching { prefs.swipesUsed = n }
+        if (n >= SWIPE_HINT_UNTIL) showSwipeHint = false
+    }
+
+    // ----- quick add -----
+    /** The Quick add sheet is open, with this text to start from. */
+    var quickAdd by mutableStateOf<String?>(null)
+        private set
+
+    fun openQuickAdd(text: String = "") { convo = null; quickAdd = text }
+    fun closeQuickAdd() { quickAdd = null }
+
+    /** Save from Quick add, or open the full form when something still needs answering. */
+    fun quickSave(r: QuickAdd.Result) {
+        quickAdd = null
+        if (r.needsForm) { form = FormState(draft = r.draft, parse = r.parse); return }
+        form = FormState(draft = r.draft)
+        save()
+    }
+
+    /** "More options": the full form with everything filled in so far. */
+    fun quickMore(r: QuickAdd.Result?) {
+        quickAdd = null
+        form = when {
+            r == null || r.draft.title.isBlank() -> FormState(draft = Draft(date = selectedDate, taskReminderTime = null))
+            r.needsForm -> FormState(draft = r.draft, parse = r.parse)
+            else -> FormState(draft = r.draft)
         }
     }
 

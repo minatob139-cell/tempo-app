@@ -27,6 +27,9 @@ object NewsStore {
     /** The briefing screen reuses this morning's download if it is newer than this. */
     private val BRIEFING_FRESH: Duration = Duration.ofHours(2)
 
+    /** The Day view's headline downloads at most every 2 hours. */
+    private val HEADLINE_FRESH: Duration = Duration.ofHours(2)
+
     private fun file(ctx: Context) = File(ctx.applicationContext.filesDir, "news.json")
 
     private data class State(
@@ -140,6 +143,19 @@ object NewsStore {
         val now = Instant.now()
         save(ctx, s.copy(given = s.given + set.associate { NewsPicker.key(it.title) to now }))
         return Page(set, nothingNew = set.isEmpty() && s.pool.isNotEmpty(), offline = !online && set.isEmpty())
+    }
+
+    /**
+     * The one headline on the Day view: the top story from the saved headlines, downloaded again
+     * only when they are older than [HEADLINE_FRESH]. Not marked as given, so voice news still
+     * reads it out. Null when News is off or there is nothing (offline and nothing saved).
+     */
+    fun top(ctx: Context): Headline? {
+        if (!Prefs(ctx).newsEnabled) return null
+        val s0 = load(ctx)
+        val (s, _) = pool(ctx, s0, HEADLINE_FRESH)
+        if (s.fetchedAt != s0.fetchedAt || s.pool != s0.pool) save(ctx, s)
+        return NewsPicker.pick(s.pool, Instant.now(), perTopic = 1).firstOrNull()
     }
 
     fun clear(ctx: Context) {

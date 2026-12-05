@@ -159,7 +159,7 @@ fun App(vm: MainViewModel = viewModel()) {
     DisposableEffect(Unit) { onDispose { dictation.release(); speaker.shutdown() } }
     LaunchedEffect(Unit) { while (true) { vm.tick(); delay(20_000) } }
     // Re-read voices on return, e.g. after downloading one in the phone's speech settings.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { statusTick++; vm.tick(); speaker.refreshVoices() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { statusTick++; vm.tick(); speaker.refreshVoices(); vm.refreshHeadline() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { speaker.stop() }
 
     LaunchedEffect(vm.message) {
@@ -239,7 +239,7 @@ fun App(vm: MainViewModel = viewModel()) {
     }
 
     // ---------- back navigation (last registered wins) ----------
-    BackHandler(enabled = vm.screen != Screen.HOME && vm.form == null) { vm.screen = Screen.HOME }
+    BackHandler(enabled = vm.screen != Screen.HOME && vm.form == null) { vm.back() }
     BackHandler(enabled = vm.form != null && compact) { vm.dismissForm(); speaker.stop(); dictation.cancel() }
     BackHandler(enabled = vm.convo != null || ds != Dictation.State.Idle) { dictation.cancel(); speaker.stop(); vm.dismissConvo() }
 
@@ -278,6 +278,7 @@ fun App(vm: MainViewModel = viewModel()) {
             )
             Screen.TODAY_LIST -> if (compact) CoverToday(vm, entries) else HomeFull(vm, entries, snackbar, orbState, onOrb)
             Screen.PROMISES -> PromisesScreen(vm, entries, compact)
+            Screen.VOICE_HELP -> VoiceCommandsScreen(vm, compact)
             Screen.HOME -> if (compact) HomeCover(vm, entries, orbState, onOrb) else HomeFull(vm, entries, snackbar, orbState, onOrb)
         }
 
@@ -309,6 +310,28 @@ fun App(vm: MainViewModel = viewModel()) {
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 containerColor = Tempo.Card,
             ) { formContent(false, Modifier) }
+        }
+
+        // ---------- quick add ----------
+        val quick = vm.quickAdd
+        if (quick != null && form == null) {
+            val quickContent: @Composable () -> Unit = {
+                QuickAddContent(
+                    initial = quick, selectedDate = vm.selectedDate, now = vm.now,
+                    defaultReminder = vm.defaultReminder, taskReminderTime = vm.taskReminderTime,
+                    onSave = vm::quickSave, onMore = vm::quickMore,
+                )
+            }
+            if (compact) {
+                BackHandler { vm.closeQuickAdd() }
+                Surface(Modifier.fillMaxSize(), color = Tempo.Ink) { Box(Modifier.safeDrawingPadding().padding(top = 8.dp)) { quickContent() } }
+            } else {
+                ModalBottomSheet(
+                    onDismissRequest = vm::closeQuickAdd,
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    containerColor = Tempo.Card,
+                ) { quickContent() }
+            }
         }
 
         // ---------- assistant overlay (questions, actions, listening) ----------

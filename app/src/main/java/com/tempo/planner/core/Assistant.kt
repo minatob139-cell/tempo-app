@@ -26,7 +26,11 @@ sealed interface Reply {
     data class Act(val label: String, val change: Change, val undo: Change, override val speech: String) : Reply
 
     /** Understood as a question or action but nothing matched. */
-    data class NotFound(override val speech: String) : Reply
+    data class NotFound(
+        override val speech: String,
+        /** Several entries fit equally well: nothing was changed, the user is asked to say which. */
+        val ambiguous: Boolean = false,
+    ) : Reply
 }
 
 /**
@@ -108,16 +112,21 @@ object Assistant {
             DONE.containsMatchIn(n) -> Action.DONE
             else -> null
         }
-        val p = VoiceParser.parse(text, now, defaultReminder, taskReminderTime, personalLeadDays)
+        val p = VoiceParser.parse(text, now, defaultReminder, taskReminderTime, personalLeadDays, askIfUnsure = true)
         if (action != null) {
             val r = act(action, text, entries, now, greek)
             // "Change the oil tomorrow at 10" is a new entry, not an edit: for loose verbs, fall back to creating it.
             val loose = Regex("^(?:please )?(?:change|push|shift|bring forward|remove|αλλαξε|αφαιρεσε)$B1").containsMatchIn(n)
-            val looksNew = loose && (p.draft.time != null || !p.dateImplicit) && r is Reply.NotFound
+            val looksNew = loose && (p.draft.time != null || !p.dateImplicit) && r is Reply.NotFound && !r.ambiguous
             if (!looksNew) return r
         }
         val speech = if (p.clarifications.isNotEmpty()) ReadBack.question(p.clarifications.first(), greek)
         else ReadBack.summary(p.draft, now.toLocalDate(), greek)
+        if (p.unsupportedRepeat && p.clarifications.isEmpty()) {
+            val note = if (greek) "Δεν μπορώ ακόμα να το επαναλαμβάνω έτσι (π.χ. κάθε δεύτερη εβδομάδα ή μέχρι μια ημερομηνία). Ελέγξτε το πριν το αποθηκεύσετε. "
+            else "I can't repeat it that way yet, like every other week or until a date. Please check it before saving. "
+            return Reply.Create(p, note + speech)
+        }
         return Reply.Create(p, speech)
     }
 
@@ -253,9 +262,15 @@ object Assistant {
     /** Crude stemming so "call"/"calls" and Greek case endings match. */
     private fun stem(w: String): String = if (w.length > 5) w.take(5) else w
 
-    private data class Hit(val entry: Entry, val date: LocalDate, val score: Int)
+    private data class Hit(val entry: Entry, val date: LocalDate, val score: Int, val named: Boolean = true)
 
-    private fun findTarget(target: String, entries: List<Entry>, now: LocalDateTime): Hit? {
+    /** The one entry meant, or several equally likely ones (then nothing is changed and the user is asked). */
+    private sealed interface Target {
+        data class One(val hit: Hit) : Target
+        data class Several(val hits: List<Hit>) : Target
+    }
+
+    private fun findTarget(target: String, entries: List<Entry>, now: LocalDateTime): Target? {
         val today = now.toLocalDate()
         val p = VoiceParser.parse(target, now)
         val spokenDate = if (p.dateImplicit) null else p.draft.date
@@ -269,12 +284,26 @@ object Assistant {
                 else -> e.nextOccurrence(today)?.takeIf { !it.isAfter(today.plusDays(90)) }
             }
             if (occ == null) continue
-            var score = (tokens(e.title) intersect words).size * 3
-            if (spokenTime != null && e.time == spokenTime) score += 4
+            val wordScore = (tokens(e.title) intersect words).size * 3
+            val timeMatch = spokenTime != null && e.time == spokenTime
+            var score = wordScore
+            if (timeMatch) score += 4
             if (spokenDate != null) score += 1
-            if (score > 0) hits += Hit(e, occ, score)
+            // A date alone ("cancel my meeting tomorrow") only counts when it points at a single entry.
+            if (score > 0) hits += Hit(e, occ, score, named = wordScore > 0 || timeMatch)
         }
-        return hits.sortedWith(compareByDescending<Hit> { it.score }.thenBy { it.date }.thenBy { it.entry.time ?: LocalTime.MAX }).firstOrNull()
+        val named = hits.filter { it.named }
+        if (named.isEmpty()) return when (hits.size) {
+            0 -> null
+            1 -> Target.One(hits.single())
+            else -> Target.Several(hits.sortedWith(compareBy<Hit> { it.date }.thenBy { it.entry.time ?: LocalTime.MAX }).take(3))
+        }
+        val sorted = named.sortedWith(compareByDescending<Hit> { it.score }.thenBy { it.date }.thenBy { it.entry.time ?: LocalTime.MAX })
+        val top = sorted.filter { it.score == sorted.first().score }
+        // "Delete the call" with "Call Maria" and "Call the bank": ask rather than pick one.
+        // (Same title on different days, e.g. a copy, still takes the nearest one.)
+        val titles = top.map { VoiceParser.normalize(it.entry.title).trim() }.toSet()
+        return if (titles.size > 1) Target.Several(top.take(3)) else Target.One(sorted.first())
     }
 
     private fun act(action: Action, text: String, entries: List<Entry>, now: LocalDateTime, greek: Boolean): Reply {
@@ -291,8 +320,10 @@ object Assistant {
         var destination: String? = null
         if (action == Action.MOVE) {
             val nr = VoiceParser.normalize(rest)
-            val m = Regex("${B0}(to|until|till|για|στισ|στην|στη|την|σε)$B1(?!.*${B0}(?:to|until|till|για)$B1)").findAll(nr).lastOrNull()
-                ?: Regex("${B0}(to|until|till|για)$B1").findAll(nr).lastOrNull()
+            // "to" / «για» marks the destination even when a time follows it («... για την Παρασκευή στις 6»);
+            // only without one does «στις» / «την» / «σε» start it («Μετέφερε τον γιατρό στις 5»).
+            val m = Regex("${B0}(to|until|till|για)$B1").findAll(nr).lastOrNull()
+                ?: Regex("${B0}(στισ|στην|στη|την|σε)$B1").findAll(nr).lastOrNull()
             if (m != null) {
                 destination = rest.substring(m.range.first)
                 rest = rest.substring(0, m.range.first)
@@ -302,11 +333,22 @@ object Assistant {
             rest = rest.replace(Regex("(?i)\\b(is |as |it'?s )?(done|completed|finished)\\b"), " ")
                 .replace(Regex("(?i)(ολοκληρωμέν\\p{L}*|ολοκληρώθηκε|έγινε)"), " ")
         }
-        val hit = findTarget(rest, entries, now)
-            ?: return Reply.NotFound(if (greek) "Δεν το βρήκα στο πρόγραμμά σας." else "I couldn't find that in your schedule.")
+        val today = now.toLocalDate()
+        val hit = when (val t = findTarget(rest, entries, now)) {
+            null -> return Reply.NotFound(if (greek) "Δεν το βρήκα στο πρόγραμμά σας." else "I couldn't find that in your schedule.")
+            is Target.Several -> {
+                val names = t.hits.joinToString(if (greek) " ή " else " or ") { h ->
+                    h.entry.title + " " + when_(h.date, today, greek) + (h.entry.time?.let { (if (greek) " στις " else " at ") + VoiceParser.fmtTime(it) } ?: "")
+                }
+                return Reply.NotFound(
+                    if (greek) "Ποιο από αυτά εννοείτε: $names; Πείτε το ξανά με το όνομα." else "Which one do you mean: $names? Say it again with the name.",
+                    ambiguous = true,
+                )
+            }
+            is Target.One -> t.hit
+        }
         val e = hit.entry
         val d = hit.date
-        val today = now.toLocalDate()
         val at = (if (greek) " " else " ") + when_(d, today, greek) + (e.time?.let { (if (greek) " στις " else " at ") + VoiceParser.fmtTime(it) } ?: "")
         return when (action) {
             Action.DONE -> Reply.Act(
@@ -363,11 +405,18 @@ object Assistant {
         if (opts.isEmpty()) return null
         when (c.kind) {
             Clarification.Kind.TIME -> {
-                if (Regex("${B0}(morning|am|a\\.m|early|πρωι|π\\.?μ|νωρισ)").containsMatchIn(n)) return opts.firstOrNull { (it.time?.hour ?: 0) < 12 }
-                if (Regex("${B0}(evening|afternoon|night|pm|p\\.m|tonight|later|απογευμα|βραδυ|μ\\.?μ|αποψε|μεσημερι)").containsMatchIn(n)) return opts.firstOrNull { (it.time?.hour ?: 0) >= 12 }
+                if (Regex("${B0}(morning|midnight|am|a\\.m|early|μεσανυχτα|πρωι|π\\.?μ|νωρισ)").containsMatchIn(n)) return opts.firstOrNull { (it.time?.hour ?: 0) < 12 }
+                if (Regex("${B0}(evening|afternoon|midday|noon|night|pm|p\\.m|tonight|later|απογευμα|βραδυ|μ\\.?μ|αποψε|μεσημερι)").containsMatchIn(n)) return opts.firstOrNull { (it.time?.hour ?: 0) >= 12 }
                 Regex("(\\d{1,2})").find(n)?.groupValues?.get(1)?.toIntOrNull()?.let { h -> opts.firstOrNull { it.time?.hour == h }?.let { return it } }
             }
             Clarification.Kind.DATE -> {
+                // "That time has passed" offers times too: "8 in the evening" / "tomorrow" / "keep it"
+                if (opts.any { it.time != null }) {
+                    if (Regex("${B0}(keep|as it is|as is|leave it|κρατα|αφησ|ετσι)").containsMatchIn(n)) return opts.last()
+                    if (Regex("${B0}(evening|afternoon|night|pm|p\\.m|tonight|απογευμα|βραδυ|μ\\.?μ|αποψε)").containsMatchIn(n) && !Regex("${B0}(tomorrow|αυριο)").containsMatchIn(n))
+                        opts.firstOrNull { (it.time?.hour ?: 0) >= 12 && it.date == now.toLocalDate() }?.let { return it }
+                    if (Regex("${B0}(tomorrow|αυριο)").containsMatchIn(n)) opts.firstOrNull { it.date == now.toLocalDate().plusDays(1) }?.let { return it }
+                }
                 if (c.anyDate) {
                     // A deadline: any spoken date works ("Thursday", "the 15th", "end of the week").
                     val p = VoiceParser.parse("x $answer", now)
