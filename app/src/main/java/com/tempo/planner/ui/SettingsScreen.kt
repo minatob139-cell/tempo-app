@@ -105,6 +105,8 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Section("Assistant") {
+                NavRow("Voice commands", "Everything you can say, in English and Greek. Or just say “help”.") { vm.openVoiceHelp(Screen.SETTINGS) }
+                RowDivider()
                 SwitchRow("Auto-save clear commands", "A spoken date and time with nothing unclear is saved at once, with Undo.", vm.autoSave, vm::changeAutoSave)
                 RowDivider()
                 SwitchRow("Talk back", "Vektor reads back what it understood, asks follow-up questions and answers you.", vm.readBack, vm::changeReadBack)
@@ -376,6 +378,17 @@ private fun Section(title: String, content: @Composable () -> Unit) {
                 content()
             }
         }
+    }
+}
+
+@Composable
+private fun NavRow(title: String, sub: String, onClick: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp)) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(sub, style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted)
+        }
+        Icon(Icons.Filled.KeyboardArrowRight, null, tint = Tempo.Orange)
     }
 }
 

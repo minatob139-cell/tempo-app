@@ -320,8 +320,10 @@ object Assistant {
         var destination: String? = null
         if (action == Action.MOVE) {
             val nr = VoiceParser.normalize(rest)
-            val m = Regex("${B0}(to|until|till|για|στισ|στην|στη|την|σε)$B1(?!.*${B0}(?:to|until|till|για)$B1)").findAll(nr).lastOrNull()
-                ?: Regex("${B0}(to|until|till|για)$B1").findAll(nr).lastOrNull()
+            // "to" / «για» marks the destination even when a time follows it («... για την Παρασκευή στις 6»);
+            // only without one does «στις» / «την» / «σε» start it («Μετέφερε τον γιατρό στις 5»).
+            val m = Regex("${B0}(to|until|till|για)$B1").findAll(nr).lastOrNull()
+                ?: Regex("${B0}(στισ|στην|στη|την|σε)$B1").findAll(nr).lastOrNull()
             if (m != null) {
                 destination = rest.substring(m.range.first)
                 rest = rest.substring(0, m.range.first)

@@ -30,6 +30,8 @@ app/src/test/ Unit tests for core and data, plus LayoutSnapshots (screens at Fli
 ```
 Rule of thumb: new behaviour goes into `core/` with tests in `app/src/test`.
 
+New voice command? Add an example to `core/VoiceCommands.kt` (the in-app *Voice commands* list). `VoiceCommandsTest` checks that every example, in English and Greek, reaches the right intent, and fails if a command type has no example.
+
 ---
 
 ## Layout checks (Flip6 sizes)
