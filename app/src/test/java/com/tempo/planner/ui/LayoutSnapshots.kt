@@ -179,6 +179,8 @@ class LayoutSnapshots(private val c: Cfg) {
         paparazzi.unsafeUpdateConfig(deviceConfig = deviceFor(c.h * 3))
         val e = sample()
         shot("settings_all") { SettingsScreen(vm(), c.cover, status, voiceUi, {}, {}, {}, {}) }
+        shot("voice_commands_all") { VoiceCommandsScreen(vm(), c.cover) }
+        shot("voice_commands_el_all") { VoiceCommandsScreen(vm().apply { language = "el" }, c.cover) }
         if (c.cover) {
             shot("cover_today_all") { CoverToday(vm(), e) }
         } else {

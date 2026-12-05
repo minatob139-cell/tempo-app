@@ -48,6 +48,7 @@ Updates install over each other only because every release is signed with the sa
 Matte black, warm off-white text and one safety-orange signal colour, used only for what matters now: the mic, today, the next event and your selections. The Day view has a **24-hour dial**: done entries dim, the next one orange, later ones white, with a hand at the current time.
 
 ### Talk to it (English and Greek)
+- **Forgot how to say something?** Say "help" / «βοήθεια», or open **Settings → Voice commands**: every command, grouped, in English or Greek. Tap an example to hear it; questions have **Ask** to try them at once.
 - **Tell it:** "Call with Visa next Tuesday at 3 pm, remind me 30 minutes before", "Add a task to follow up with the partner on Friday", «Θύμισέ μου αύριο στις 9 να καλέσω τον πελάτη».
 - **Ask it:** "What's next?", "What do I have tomorrow?", "Am I free tomorrow at 3?", «Τι έχω αύριο;», "What's the news?", «Τι νέα;».
 - **Change things:** "Cancel the call with Visa", "Move the call with Visa to 5 pm", "Mark the partner follow-up as done". Every change has **Undo**. For a repeating entry, only the next occurrence changes.

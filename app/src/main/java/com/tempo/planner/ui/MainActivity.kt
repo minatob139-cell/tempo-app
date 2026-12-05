@@ -239,7 +239,7 @@ fun App(vm: MainViewModel = viewModel()) {
     }
 
     // ---------- back navigation (last registered wins) ----------
-    BackHandler(enabled = vm.screen != Screen.HOME && vm.form == null) { vm.screen = Screen.HOME }
+    BackHandler(enabled = vm.screen != Screen.HOME && vm.form == null) { vm.back() }
     BackHandler(enabled = vm.form != null && compact) { vm.dismissForm(); speaker.stop(); dictation.cancel() }
     BackHandler(enabled = vm.convo != null || ds != Dictation.State.Idle) { dictation.cancel(); speaker.stop(); vm.dismissConvo() }
 
@@ -278,6 +278,7 @@ fun App(vm: MainViewModel = viewModel()) {
             )
             Screen.TODAY_LIST -> if (compact) CoverToday(vm, entries) else HomeFull(vm, entries, snackbar, orbState, onOrb)
             Screen.PROMISES -> PromisesScreen(vm, entries, compact)
+            Screen.VOICE_HELP -> VoiceCommandsScreen(vm, compact)
             Screen.HOME -> if (compact) HomeCover(vm, entries, orbState, onOrb) else HomeFull(vm, entries, snackbar, orbState, onOrb)
         }
 

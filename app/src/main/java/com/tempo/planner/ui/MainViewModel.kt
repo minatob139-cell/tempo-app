@@ -22,6 +22,7 @@ import com.tempo.planner.core.ParseResult
 import com.tempo.planner.core.ReadBack
 import com.tempo.planner.core.Recurrence
 import com.tempo.planner.core.Reply
+import com.tempo.planner.core.VoiceCommands
 import com.tempo.planner.core.VoiceSettings
 import com.tempo.planner.core.Voices
 import com.tempo.planner.data.NewsStore
@@ -36,7 +37,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-enum class Screen { HOME, TODAY_LIST, SETTINGS, PROMISES }
+enum class Screen { HOME, TODAY_LIST, SETTINGS, PROMISES, VOICE_HELP }
 enum class ViewMode { DAY, WEEK, MONTH }
 enum class Scope { THIS, ALL }
 
@@ -215,6 +216,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         retries = 0
+        if (VoiceCommands.isHelpRequest(text)) {
+            lastWasNews = false
+            convo = null
+            openVoiceHelp()
+            say(VoiceCommands.openSpeech(greek), greek)
+            return
+        }
         if (NewsSpeech.isNewsRequest(text) || NewsSpeech.isMoreNews(text, afterNews = lastWasNews)) { news(heard = text, speak = true); return }
         lastWasNews = false
         val reply = Assistant.interpret(text, entries.value, LocalDateTime.now(), defaultReminder, taskReminderTime, smart.personalLeadDays)
@@ -273,6 +281,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun dismissConvo() { convo = null }
+
+    // ---------- Voice commands list ----------
+    /** Where Back goes from the Voice commands list (Settings when opened from there). */
+    private var helpReturn = Screen.HOME
+
+    fun openVoiceHelp(from: Screen = screen) {
+        helpReturn = if (from == Screen.VOICE_HELP) helpReturn else from
+        screen = Screen.VOICE_HELP
+    }
+
+    /** Back from any secondary screen. */
+    fun back() { screen = if (screen == Screen.VOICE_HELP) helpReturn else Screen.HOME }
+
+    /** Read an example aloud, so you hear how to say it (always, even with Talk back off). */
+    fun speakExample(text: String, greek: Boolean) { effect = SpeakEffect(text, greek, listenAfter = false) }
+
+    /** Ask a question from the list as if it was said (questions only: they never change anything). */
+    fun tryExample(text: String) {
+        screen = Screen.HOME
+        onUtterance(text)
+    }
 
     // =====================================================================
     // End-of-day wrap
@@ -394,6 +423,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Typed text in quick add: same understanding as voice, but no speaking. */
     fun parseTyped(text: String) {
+        if (VoiceCommands.isHelpRequest(text)) { form = null; openVoiceHelp(); return }
         val r = Assistant.interpret(text, entries.value, LocalDateTime.now(), defaultReminder, taskReminderTime, smart.personalLeadDays)
         if (r is Reply.Create) form = FormState(draft = r.parse.draft, parse = r.parse)
         else { form = null; onUtterance(text) }
