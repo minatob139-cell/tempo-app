@@ -162,6 +162,7 @@ fun HomeFull(vm: MainViewModel, entries: List<Entry>, snackbar: SnackbarHostStat
                     Text(greeting(vm.now.hour), style = MaterialTheme.typography.labelLarge, color = Tempo.Cyan)
                     Text(today.format(LONG_DATE), style = MaterialTheme.typography.headlineMedium, color = Color.White)
                 }
+                IconButton(onClick = { vm.openLists() }) { Icon(Icons.Filled.List, "Lists and notes", tint = Tempo.Muted) }
                 IconButton(onClick = { vm.screen = Screen.SETTINGS }) { Icon(Icons.Filled.Settings, "Settings", tint = Tempo.Muted) }
             }
             // Promises sits beside Day / Week / Month (with how many are open), so the greeting
@@ -555,6 +556,7 @@ fun AssistantOverlay(
     onSystemDialog: () -> Unit,
     onOpenEntry: (String, LocalDate) -> Unit,
     onCall: (com.tempo.planner.core.Contact) -> Unit = {},
+    onOpenLists: () -> Unit = {},
 ) {
     Surface(Modifier.fillMaxSize(), color = Tempo.Ink.copy(alpha = 0.97f)) {
         Column(
@@ -617,6 +619,16 @@ fun AssistantOverlay(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+                // A list or notes read out: tap to open the Lists screen.
+                convo?.takeIf { it.items.isNotEmpty() && dictation !is Dictation.State.Listening }?.let { c ->
+                    PremiumCard(onClick = onOpenLists, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text((c.itemsTitle ?: "List").uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted)
+                            c.items.take(15).forEach { Text("•  $it", style = MaterialTheme.typography.bodyLarge, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                            if (c.items.size > 15) Text("+${c.items.size - 15} more", style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
                         }
                     }
                 }

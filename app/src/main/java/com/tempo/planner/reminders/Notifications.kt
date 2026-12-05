@@ -121,8 +121,30 @@ object Notifications {
         post(ctx, 4344, n)
     }
 
-    /** Morning summary: today's appointments and open tasks. Tap = open Tempo and hear it. */
-    fun showBriefing(ctx: Context) {
+    /** A place reminder ("When you get home: call mum"), with a Call button for calls. */
+    fun showPlaceReminder(ctx: Context, r: com.tempo.planner.core.PlaceReminder) {
+        ensureChannel(ctx)
+        val title = com.tempo.planner.core.Places.whenText(r, false)
+        val asEntry = Entry(id = "place-" + r.id, title = r.text, date = LocalDate.now())
+        val n = NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(r.text)
+            .setContentText(title)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setColor(0xFFFF5A1F.toInt())
+            .setAutoCancel(true)
+            .setContentIntent(openApp(ctx))
+            .apply { callAction(ctx, asEntry, LocalDate.now())?.let { addAction(0, "Call", it) } }
+            .hideDetailsIfAsked(ctx, CHANNEL, title)
+            .build()
+        post(ctx, ("place" + r.id).hashCode(), n)
+    }
+
+    /** Morning summary: today's appointments and open tasks. Tap = open Tempo and hear it. [weather] is a short line like "Light rain · 9–15°". */
+    fun showBriefing(ctx: Context, weather: String? = null) {
         ensureChannel(ctx)
         val now = LocalDateTime.now()
         val reply = com.tempo.planner.core.Assistant.interpret("what do i have today", com.tempo.planner.data.Repo.entries.value, now.toLocalDate().atStartOfDay())
@@ -140,11 +162,12 @@ object Notifications {
             if (tasks > 0) "$tasks task" + (if (tasks > 1) "s" else "") else null,
         ).joinToString(" · ") + " · tap Read aloud to hear it"
         val style = NotificationCompat.InboxStyle()
+        weather?.let { style.addLine("Weather  $it") }
         lines.take(7).forEach { l -> style.addLine((l.time?.format(DateTimeFormatter.ofPattern("HH:mm"))?.plus("  ") ?: "☐  ") + l.title) }
         val n = NotificationCompat.Builder(ctx, BRIEFING_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
-            .setContentText(text)
+            .setContentText(weather?.let { "$it · $text" } ?: text)
             .setStyle(style.setSummaryText(text))
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setColor(0xFFFF5A1F.toInt())

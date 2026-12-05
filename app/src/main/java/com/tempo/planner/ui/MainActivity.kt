@@ -165,7 +165,7 @@ fun App(vm: MainViewModel = viewModel()) {
     DisposableEffect(Unit) { onDispose { dictation.release(); speaker.shutdown() } }
     LaunchedEffect(Unit) { while (true) { vm.tick(); delay(20_000) } }
     // Re-read voices on return, e.g. after downloading one in the phone's speech settings.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { statusTick++; vm.tick(); speaker.refreshVoices(); vm.refreshHeadline() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { statusTick++; vm.tick(); speaker.refreshVoices(); vm.refreshHeadline(); vm.onResumeExtras() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { speaker.stop() }
 
     LaunchedEffect(vm.message) {
@@ -240,6 +240,9 @@ fun App(vm: MainViewModel = viewModel()) {
             }
         }
     }
+
+    // ---------- weather, places, birthdays, timers and alarms ----------
+    ExtrasEffects(vm)
 
     LaunchedEffect(dictation.state) {
         if (dictation.state is Dictation.State.Failed) vm.onListeningFailed()
@@ -327,6 +330,7 @@ fun App(vm: MainViewModel = viewModel()) {
             Screen.TODAY_LIST -> if (compact) CoverToday(vm, entries) else HomeFull(vm, entries, snackbar, orbState, onOrb)
             Screen.PROMISES -> PromisesScreen(vm, entries, compact)
             Screen.VOICE_HELP -> VoiceCommandsScreen(vm, compact)
+            Screen.LISTS -> ListsScreen(vm, compact)
             Screen.HOME -> if (compact) HomeCover(vm, entries, orbState, onOrb) else HomeFull(vm, entries, snackbar, orbState, onOrb)
         }
 
@@ -399,6 +403,7 @@ fun App(vm: MainViewModel = viewModel()) {
                 },
                 onOpenEntry = { id, date -> vm.entries.value.find { it.id == id }?.let { vm.edit(it, date) } },
                 onCall = { c -> vm.dial(c) },
+                onOpenLists = { dictation.cancel(); speaker.stop(); vm.openLists() },
             )
         }
 

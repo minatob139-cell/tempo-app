@@ -36,6 +36,23 @@ import com.tempo.planner.data.Prefs
 import com.tempo.planner.data.Repo
 import com.tempo.planner.data.SmartPrefs
 import com.tempo.planner.core.Wrap
+import com.tempo.planner.core.Clock
+import com.tempo.planner.core.ClockRequest
+import com.tempo.planner.core.ListCommand
+import com.tempo.planner.core.ListItem
+import com.tempo.planner.core.Lists
+import com.tempo.planner.core.Place
+import com.tempo.planner.core.PlaceReminder
+import com.tempo.planner.core.Places
+import com.tempo.planner.core.WeatherAsk
+import com.tempo.planner.core.WeatherSpeech
+import com.tempo.planner.core.VoiceParser
+import com.tempo.planner.data.ContactBirthdaySync
+import com.tempo.planner.data.Extras
+import com.tempo.planner.data.ExtrasPrefs
+import com.tempo.planner.data.WeatherStore
+import com.tempo.planner.location.Geofences
+import kotlinx.coroutines.delay
 import com.tempo.planner.reminders.Reminders
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -43,7 +60,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-enum class Screen { HOME, TODAY_LIST, SETTINGS, PROMISES, VOICE_HELP }
+enum class Screen { HOME, TODAY_LIST, SETTINGS, PROMISES, VOICE_HELP, LISTS }
 enum class ViewMode { DAY, WEEK, MONTH }
 enum class Scope { THIS, ALL }
 
@@ -79,7 +96,23 @@ data class Convo(
     val newsLoading: Boolean = false,
     /** "Which Maria?": the people to choose from (tap one to call). */
     val contacts: List<Contact> = emptyList(),
+    /** A list or notes read out ("Shopping: milk, eggs"), shown as lines. */
+    val items: List<String> = emptyList(),
+    val itemsTitle: String? = null,
 )
+
+/** One-shot request to the activity for weather, places, birthdays and the Clock app. */
+sealed interface ExtraEffect {
+    /**
+     * Ask for location. [places] = precise + "all the time" (place reminders), else rough (weather).
+     * Then say [retry] again, or set [setPlace] to where the phone is.
+     */
+    data class NeedLocation(val places: Boolean, val retry: String? = null, val setPlace: Place? = null, val id: Long = System.nanoTime()) : ExtraEffect
+    /** Ask for contacts (birthdays from contacts). */
+    data class NeedContacts(val id: Long = System.nanoTime()) : ExtraEffect
+    /** Hand a timer or an alarm to the phone's Clock app. */
+    data class SetClock(val request: ClockRequest, val id: Long = System.nanoTime()) : ExtraEffect
+}
 
 data class UiMessage(val text: String, val action: String? = null, val onAction: (() -> Unit)? = null)
 
@@ -100,6 +133,8 @@ private sealed interface FollowUp {
     data object ConfirmWrap : FollowUp
     data class PickContact(val said: String, val choices: List<Contact>) : FollowUp
     data class ConfirmCall(val contact: Contact) : FollowUp
+    /** "Set an alarm" → "What time?" */
+    data object AlarmTime : FollowUp
 }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -117,6 +152,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var message by mutableStateOf<UiMessage?>(null)
     var effect by mutableStateOf<SpeakEffect?>(null)
     var callEffect by mutableStateOf<CallEffect?>(null)
+    var extraEffect by mutableStateOf<ExtraEffect?>(null)
 
     var language by mutableStateOf(prefs.language)
         private set
@@ -149,6 +185,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The evening "What's still open?" sheet is showing. */
     var wrapOpen by mutableStateOf(false)
+
+    // ----- weather, lists, places, birthdays -----
+    private val extras = ExtrasPrefs(app)
+    val lists = Extras.lists
+    val placeReminders = Extras.placeReminders
+    var weatherInBriefing by mutableStateOf(extras.weatherInBriefing)
+        private set
+    var contactBirthdays by mutableStateOf(extras.contactBirthdays)
+        private set
+    /** How many birthdays come from contacts (shown in Settings). */
+    var contactBirthdayCount by mutableIntStateOf(0)
+        private set
+    /** Bumped when home/work change, so Settings reads them again. */
+    var placesVersion by mutableIntStateOf(0)
+        private set
+    /** The list open on the Lists screen. */
+    var openList by mutableStateOf(Lists.SHOPPING)
+
+    init {
+        Extras.reload(app)
+    }
 
     // ----- settings -----
     fun changeLanguage(l: String) { language = l; prefs.language = l }
@@ -223,6 +280,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 else -> wrapOpen = false // a new command: fall through
             }
         }
+        if (fu == FollowUp.AlarmTime) {
+            val t = Clock.alarmTime(VoiceParser.normalize(text))
+            when {
+                t != null -> { clock(ClockRequest.Alarm(t, null, greek), heard = text); return }
+                Assistant.isNo(text) -> { convo = null; say(if (greek) "Εντάξει." else "Okay.", greek); return }
+                else -> Unit // a new command: fall through
+            }
+        }
         when (fu) {
             is FollowUp.PickContact -> {
                 val c = Calling.pick(text, fu.choices)
@@ -263,7 +328,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         else -> { retries = 0; return } // leave the card open for tapping
                     }
                 }
-                FollowUp.ConfirmWrap, is FollowUp.PickContact, is FollowUp.ConfirmCall -> Unit
+                FollowUp.ConfirmWrap, is FollowUp.PickContact, is FollowUp.ConfirmCall, FollowUp.AlarmTime -> Unit
                 FollowUp.ConfirmSave -> {
                     when {
                         Assistant.isYes(text) -> { save(); return }
@@ -283,6 +348,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (NewsSpeech.isNewsRequest(text) || NewsSpeech.isMoreNews(text, afterNews = lastWasNews)) { news(heard = text, speak = true); return }
         lastWasNews = false
+        WeatherSpeech.parse(text, LocalDateTime.now())?.let { weather(it, heard = text); return }
+        Clock.parse(text)?.let { clock(it, heard = text); return }
+        Places.parse(text)?.let { placeReminder(it, heard = text, greek = greek); return }
+        Lists.parse(text)?.let { if (listCommand(it, heard = text)) return }
         Calling.parse(text)?.let { if (startCall(it, heard = text, greek = greek)) return }
         interpretAndShow(text, greek)
     }
@@ -345,7 +414,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissConvo() {
         convo = null
-        if (followUp is FollowUp.PickContact || followUp is FollowUp.ConfirmCall) followUp = null
+        if (followUp is FollowUp.PickContact || followUp is FollowUp.ConfirmCall || followUp == FollowUp.AlarmTime) followUp = null
     }
 
     // ---------- Voice commands list ----------
@@ -367,6 +436,217 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun tryExample(text: String) {
         screen = Screen.HOME
         onUtterance(text)
+    }
+
+    // =====================================================================
+    // Weather
+    // =====================================================================
+    /** "What's the weather tomorrow?" Asks for the rough location the first time. */
+    private fun weather(ask: WeatherAsk, heard: String) {
+        val ctx = getApplication<Application>()
+        val greek = ask.greek || greekUi
+        if (WeatherStore.spot(ctx) == null && !WeatherStore.hasLocationPermission(ctx)) {
+            val t = WeatherSpeech.noPlaceSpeech(greek)
+            convo = Convo(heard = heard, reply = t)
+            extraEffect = ExtraEffect.NeedLocation(places = false, retry = heard)
+            return
+        }
+        WeatherStore.refreshSpot(ctx)
+        val waiting = Convo(heard = heard, reply = if (greek) "Κοιτάζω τον καιρό…" else "Checking the weather…")
+        convo = waiting
+        viewModelScope.launch {
+            // The very first time, the phone may need a moment to tell where it is.
+            var tries = 0
+            while (WeatherStore.spot(ctx) == null && tries++ < 10) delay(300)
+            val f = withContext(Dispatchers.IO) { runCatching { WeatherStore.forecast(ctx) }.getOrNull() }
+            if (convo !== waiting) return@launch
+            val reply = if (WeatherStore.spot(ctx) == null) {
+                if (greek) "Δεν μπορώ να βρω πού βρίσκεστε. Ανοίξτε την Τοποθεσία του τηλεφώνου και ρωτήστε ξανά."
+                else "I can't tell where you are. Please turn on the phone's Location and ask again."
+            } else WeatherSpeech.answer(ask.copy(greek = greek), f, LocalDateTime.now())
+            convo = Convo(heard = heard, reply = reply, failed = f == null)
+            say(reply, greek)
+        }
+    }
+
+    /** Answer to a location request. */
+    fun onLocationResult(e: ExtraEffect.NeedLocation, granted: Boolean) {
+        val ctx = getApplication<Application>()
+        val greek = greekUi
+        if (!granted) {
+            convo = Convo(
+                failed = true,
+                reply = if (e.places) (if (greek) "Χωρίς τοποθεσία «πάντα» το τηλέφωνο δεν μπορεί να σας θυμίσει όταν φτάνετε ή φεύγετε. Μπορείτε να την επιτρέψετε από τις Ρυθμίσεις του τηλεφώνου → Εφαρμογές → Vektor → Άδειες."
+                else "Without location set to “Allow all the time”, the phone can't remind you when you arrive or leave. You can allow it in the phone's Settings → Apps → Vektor → Permissions.")
+                else (if (greek) "Χωρίς την κατά προσέγγιση τοποθεσία δεν μπορώ να βρω τον καιρό." else "Without your rough location I can't get the weather."),
+            )
+            return
+        }
+        WeatherStore.refreshSpot(ctx)
+        Geofences.sync(ctx)
+        e.setPlace?.let { setPlaceHere(it); return }
+        e.retry?.let { convo = null; onUtterance(it) }
+    }
+
+    fun changeWeatherInBriefing(b: Boolean) {
+        weatherInBriefing = b
+        extras.weatherInBriefing = b
+        val ctx = getApplication<Application>()
+        if (b && !WeatherStore.hasLocationPermission(ctx)) extraEffect = ExtraEffect.NeedLocation(places = false)
+    }
+
+    // =====================================================================
+    // Timers and alarms (the phone's Clock app)
+    // =====================================================================
+    private fun clock(r: ClockRequest, heard: String) {
+        val greek = r.greek || greekUi
+        when (r) {
+            is ClockRequest.AlarmNoTime -> {
+                followUp = FollowUp.AlarmTime
+                val q = Clock.askTimeSpeech(greek)
+                convo = Convo(heard = heard, reply = q)
+                say(q, greek, listenAfter = true)
+            }
+            is ClockRequest.Timer, is ClockRequest.Alarm -> {
+                val t = if (r is ClockRequest.Timer) Clock.timerSpeech(r) else Clock.alarmSpeech(r as ClockRequest.Alarm)
+                convo = Convo(heard = heard, reply = t)
+                extraEffect = ExtraEffect.SetClock(r)
+                say(t, greek)
+            }
+        }
+    }
+
+    /** No clock app took the timer or alarm. */
+    fun onClockFailed(greek: Boolean) {
+        convo = Convo(heard = convo?.heard.orEmpty(), reply = Clock.noClockSpeech(greek), failed = true)
+    }
+
+    // =====================================================================
+    // Lists and notes
+    // =====================================================================
+    /** Returns false when it wasn't about a list after all ("I bought a present" with no such item). */
+    private fun listCommand(cmd: ListCommand, heard: String): Boolean {
+        val ctx = getApplication<Application>()
+        val greek = cmd.greek || greekUi
+        val before = Extras.lists.value
+        val out = Lists.apply(cmd, before)
+        if (cmd is ListCommand.Remove && cmd.soft && out.undo == null) return false
+        if (out.undo != null) Extras.setLists(ctx, out.items)
+        val listKey = when (cmd) {
+            is ListCommand.Add -> cmd.list
+            is ListCommand.Read -> cmd.list
+            is ListCommand.Remove -> cmd.list
+            is ListCommand.Clear -> cmd.list
+            is ListCommand.Note -> Lists.NOTES
+        }
+        openList = listKey
+        convo = Convo(
+            heard = heard, reply = out.speech,
+            items = if (cmd is ListCommand.Read) out.shown else emptyList(),
+            itemsTitle = Lists.name(listKey, greek),
+        )
+        out.undo?.let { undo -> message = UiMessage(out.speech, "Undo") { Extras.setLists(ctx, undo) } }
+        say(out.speech, greek)
+        return true
+    }
+
+    fun openLists(list: String = openList) { openList = list; convo = null; screen = Screen.LISTS }
+
+    fun addListItems(list: String, text: String) {
+        if (text.isBlank()) return
+        val ctx = getApplication<Application>()
+        val cmd = if (list == Lists.NOTES) ListCommand.Note(text.trim().replaceFirstChar { it.titlecase() }, greekUi)
+        else ListCommand.Add(list, Lists.items(text), greekUi)
+        Extras.setLists(ctx, Lists.apply(cmd, Extras.lists.value).items)
+    }
+
+    fun removeListItem(item: ListItem) {
+        val ctx = getApplication<Application>()
+        val before = Extras.lists.value
+        Extras.setLists(ctx, before.filterNot { it.id == item.id })
+        message = UiMessage("Removed ${item.text}", "Undo") { Extras.setLists(ctx, before) }
+    }
+
+    fun clearList(list: String) {
+        val ctx = getApplication<Application>()
+        val before = Extras.lists.value
+        Extras.setLists(ctx, before.filterNot { it.list == list })
+        message = UiMessage("Cleared ${Lists.name(list, false)}", "Undo") { Extras.setLists(ctx, before) }
+    }
+
+    // =====================================================================
+    // Place reminders
+    // =====================================================================
+    private fun placeReminder(r: PlaceReminder, heard: String, greek: Boolean) {
+        val ctx = getApplication<Application>()
+        val before = Extras.placeReminders.value
+        Extras.setPlaceReminders(ctx, before + r)
+        val placeSet = extras.point(r.place) != null
+        val t = Places.savedSpeech(r, greek, placeSet)
+        convo = Convo(heard = heard, reply = t)
+        message = if (placeSet) UiMessage(if (greek) "Αποθηκεύτηκε" else "Place reminder saved", "Undo") { Extras.setPlaceReminders(ctx, before) }
+        else UiMessage(if (greek) "Ορίστε το μέρος στις Ρυθμίσεις" else "Set ${Places.placeName(r.place, false).lowercase()} in Settings", "Settings") { screen = Screen.SETTINGS }
+        say(t, greek)
+        if (!Geofences.canWatch(ctx)) extraEffect = ExtraEffect.NeedLocation(places = true)
+    }
+
+    fun removePlaceReminder(r: PlaceReminder) {
+        val ctx = getApplication<Application>()
+        val before = Extras.placeReminders.value
+        Extras.setPlaceReminders(ctx, before.filterNot { it.id == r.id })
+        message = UiMessage("Removed", "Undo") { Extras.setPlaceReminders(ctx, before) }
+    }
+
+    fun placePoint(p: Place) = extras.point(p)
+
+    /** "Set home here": the phone's current position becomes home (or work). */
+    fun setPlaceHere(p: Place) {
+        val ctx = getApplication<Application>()
+        if (!Geofences.canWatch(ctx)) { extraEffect = ExtraEffect.NeedLocation(places = true, setPlace = p); return }
+        message = UiMessage("Finding where you are…")
+        Geofences.here(ctx) { pt ->
+            if (pt == null) {
+                message = UiMessage("Couldn't tell where you are. Turn on Location and try again.")
+            } else {
+                extras.setPoint(p, pt)
+                placesVersion++
+                Geofences.sync(ctx)
+                message = UiMessage("${Places.placeName(p, false)} set to where you are now")
+            }
+        }
+    }
+
+    fun clearPlace(p: Place) {
+        val ctx = getApplication<Application>()
+        extras.setPoint(p, null)
+        placesVersion++
+        Geofences.sync(ctx)
+    }
+
+    // =====================================================================
+    // Birthdays from contacts
+    // =====================================================================
+    fun changeContactBirthdays(b: Boolean) {
+        contactBirthdays = b
+        extras.contactBirthdays = b
+        val ctx = getApplication<Application>()
+        if (b && !ContactBirthdaySync.canRead(ctx)) { extraEffect = ExtraEffect.NeedContacts(); return }
+        syncBirthdays(force = true)
+    }
+
+    fun syncBirthdays(force: Boolean = false) {
+        val ctx = getApplication<Application>()
+        val greek = greekUi
+        viewModelScope.launch {
+            contactBirthdayCount = withContext(Dispatchers.IO) { runCatching { ContactBirthdaySync.run(ctx, greek, force) }.getOrDefault(0) }
+        }
+    }
+
+    /** Every time the app comes to the front: rough position for the weather, birthdays from contacts. */
+    fun onResumeExtras() {
+        val ctx = getApplication<Application>()
+        WeatherStore.refreshSpot(ctx)
+        syncBirthdays()
     }
 
     // =====================================================================
@@ -479,11 +759,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val plan = GamePlanner.build(entries.value, now, greekUi)
         val hello = if (greekUi) (if (now.hour < 12) "Καλημέρα." else "Γεια σας.")
         else (if (now.hour < 12) "Good morning." else "Hello.")
-        // Spoken game plan first; headlines follow when News is on (see withNews).
-        val speech = (listOf(hello, plan.speech) + briefingExtras(greekUi)).filter { it.isNotBlank() }.joinToString(" ")
-        val answer = Reply.Answer(if (greekUi) "Το πλάνο της ημέρας" else "Today's game plan", plan.lines, speech)
-        // Briefing always speaks when asked.
-        withNews(heard = "", base = speech, answer = answer, speakNews = newsSpeak)
+        // Hello, today's weather, the game plan; headlines follow when News is on (see withNews).
+        fun go(weatherLine: String?) {
+            val speech = (listOf(hello, weatherLine.orEmpty(), plan.speech) + briefingExtras(greekUi)).filter { it.isNotBlank() }.joinToString(" ")
+            val answer = Reply.Answer(if (greekUi) "Το πλάνο της ημέρας" else "Today's game plan", plan.lines, speech)
+            // Briefing always speaks when asked.
+            withNews(heard = "", base = speech, answer = answer, speakNews = newsSpeak)
+        }
+        val ctx = getApplication<Application>()
+        if (!weatherInBriefing || WeatherStore.spot(ctx) == null) { go(null); return }
+        val waiting = Convo(reply = hello, newsLoading = newsEnabled)
+        convo = waiting
+        viewModelScope.launch {
+            val f = withContext(Dispatchers.IO) { runCatching { WeatherStore.forecast(ctx) }.getOrNull() }
+            if (convo !== waiting) return@launch // closed meanwhile
+            go(WeatherSpeech.briefingLine(f, LocalDateTime.now(), greekUi))
+        }
     }
 
     /**

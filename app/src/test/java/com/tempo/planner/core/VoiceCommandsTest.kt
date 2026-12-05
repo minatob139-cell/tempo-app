@@ -36,6 +36,10 @@ class VoiceCommandsTest {
         VoiceCommands.isHelpRequest(text) -> Check.HELP
         NewsSpeech.isNewsRequest(text) -> Check.NEWS
         NewsSpeech.isMoreNews(text, afterNews = false) -> Check.MORE_NEWS
+        WeatherSpeech.parse(text, now) != null -> WeatherSpeech.parse(text, now)!!
+        Clock.parse(text, now) != null -> Clock.parse(text, now)!!
+        Places.parse(text) != null -> Places.parse(text)!!
+        Lists.parse(text) != null -> Lists.parse(text)!!
         Calling.parse(text, now) != null -> Check.CALL
         else -> Assistant.interpret(text, entries, now)
     }
@@ -91,6 +95,16 @@ class VoiceCommandsTest {
                 assertEquals(label, Check.CALL, r)
                 assertNotNull("$label: no name", Calling.parse(text, now)?.name)
             }
+            Check.WEATHER -> assertTrue("$label: $r", r is WeatherAsk && r.date == tomorrow && !r.aboutRain)
+            Check.RAIN -> assertTrue("$label: $r", r is WeatherAsk && r.date == today && r.aboutRain)
+            Check.LIST_ADD -> assertEquals(label, ListCommand.Add(Lists.SHOPPING, if (greek) listOf("Γάλα", "Αυγά") else listOf("Milk", "Eggs"), greek), r)
+            Check.LIST_READ -> assertEquals(label, ListCommand.Read(Lists.SHOPPING, greek), r)
+            Check.LIST_REMOVE -> assertTrue("$label: $r", r is ListCommand.Remove && r.list == Lists.SHOPPING && r.items.size == 1)
+            Check.NOTE -> assertTrue("$label: $r", r is ListCommand.Note && r.text.isNotBlank() && Regex("\\d{4}").containsMatchIn(r.text))
+            Check.NOTES_READ -> assertEquals(label, ListCommand.Read(Lists.NOTES, greek), r)
+            Check.TIMER -> assertEquals(label, ClockRequest.Timer(600, null, greek), r)
+            Check.ALARM -> assertTrue("$label: $r", r is ClockRequest.Alarm && r.time == LocalTime.of(7, 0))
+            Check.PLACE -> assertTrue("$label: $r", r is PlaceReminder && r.text.isNotBlank())
             Check.CALL_REMINDER -> create().let {
                 assertNotNull("$label: no time", it.time)
                 assertNotNull("$label: no Call button for \"${it.title}\"", Calling.targetOfTitle(it.title))

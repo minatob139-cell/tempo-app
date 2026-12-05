@@ -173,6 +173,8 @@ fun SettingsScreen(
                 )
             }
 
+            ExtrasSettings(vm, compact)
+
             PrivacyBackupSettings(vm)
 
             SmartModesSettings(compact)

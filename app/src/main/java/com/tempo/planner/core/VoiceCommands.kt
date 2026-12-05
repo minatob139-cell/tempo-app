@@ -23,6 +23,13 @@ object VoiceCommands {
         CALL,
         /** A reminder whose notification has a Call button. */
         CALL_REMINDER,
+        /** Weather for a day (needs the rough location). */
+        WEATHER(true), RAIN(true),
+        LIST_ADD, LIST_READ(true), LIST_REMOVE, NOTE, NOTES_READ(true),
+        /** Handed to the phone's Clock app. */
+        TIMER, ALARM,
+        /** Fires when you arrive at / leave home or work. */
+        PLACE,
     }
 
     data class Example(val en: String, val el: String, val check: Check, val noteEn: String? = null, val noteEl: String? = null) {
@@ -84,6 +91,45 @@ object VoiceCommands {
             ),
         ),
         Group(
+            "Weather", "Καιρός",
+            "Today, tomorrow or any day this week. With the morning briefing on, you also hear today's weather and whether to take an umbrella.",
+            "Σήμερα, αύριο ή όποια μέρα αυτής της εβδομάδας. Με την πρωινή ενημέρωση ακούτε και τον καιρό της ημέρας και αν θα χρειαστείτε ομπρέλα.",
+            listOf(
+                Example("What's the weather tomorrow?", "Τι καιρό θα κάνει αύριο;", Check.WEATHER),
+                Example("Do I need an umbrella today?", "Θα βρέξει σήμερα;", Check.RAIN),
+            ),
+        ),
+        Group(
+            "Lists and notes", "Λίστες και σημειώσεις",
+            "Shopping list or any list you name, plus quick notes. Open them with the list button at the top.",
+            "Λίστα για ψώνια ή όποια λίστα ονομάσετε, και γρήγορες σημειώσεις. Τις ανοίγετε με το κουμπί λίστας επάνω.",
+            listOf(
+                Example("Add milk and eggs to the shopping list", "Βάλε γάλα και αυγά στη λίστα για ψώνια", Check.LIST_ADD),
+                Example("Read me my shopping list", "Διάβασέ μου τη λίστα για ψώνια", Check.LIST_READ),
+                Example("Remove milk from the shopping list", "Βγάλε το γάλα από τη λίστα για ψώνια", Check.LIST_REMOVE),
+                Example("Note: Nikos' new number is 6944 123456", "Σημείωση: ο κωδικός του γκαράζ είναι 4321", Check.NOTE),
+                Example("Read me my notes", "Διάβασέ μου τις σημειώσεις", Check.NOTES_READ),
+            ),
+        ),
+        Group(
+            "Timers and alarms", "Χρονόμετρα και ξυπνητήρια",
+            "They go to the phone's Clock app, so they ring even if Vektor is closed.",
+            "Πηγαίνουν στο Ρολόι του τηλεφώνου, οπότε χτυπούν ακόμα κι αν το Vektor είναι κλειστό.",
+            listOf(
+                Example("Timer 10 minutes", "Χρονόμετρο 10 λεπτά", Check.TIMER),
+                Example("Wake me up at 7", "Ξύπνα με στις 7", Check.ALARM),
+            ),
+        ),
+        Group(
+            "Place reminders", "Υπενθυμίσεις τοποθεσίας",
+            "Set home and work once in Settings → Places. The phone notices when you arrive or leave; your location stays on the phone.",
+            "Ορίστε σπίτι και δουλειά μία φορά στις Ρυθμίσεις → Μέρη. Το τηλέφωνο καταλαβαίνει πότε φτάνετε ή φεύγετε· η τοποθεσία σας μένει στο τηλέφωνο.",
+            listOf(
+                Example("Remind me to call mum when I get home", "Θύμισέ μου να πάρω τη μαμά όταν φτάσω σπίτι", Check.PLACE),
+                Example("When I leave work, remind me to buy bread", "Όταν φύγω από τη δουλειά θύμισέ μου να πάρω ψωμί", Check.PLACE),
+            ),
+        ),
+        Group(
             "Promises", "Υποσχέσεις",
             "Start with “I promised” and say to whom, what and by when. You get a nudge the day before and on the day.",
             "Ξεκινήστε με «Υποσχέθηκα» και πείτε σε ποιον, τι και μέχρι πότε. Σας το θυμίζει την προηγούμενη μέρα και την ίδια μέρα.",
@@ -138,8 +184,8 @@ object VoiceCommands {
         ),
         Group(
             "Birthdays", "Γενέθλια",
-            "Birthdays and anniversaries repeat every year, with an early reminder.",
-            "Γενέθλια και επέτειοι επαναλαμβάνονται κάθε χρόνο, με υπενθύμιση νωρίτερα.",
+            "Birthdays and anniversaries repeat every year, with an early reminder. Birthdays saved in your contacts are added by themselves.",
+            "Γενέθλια και επέτειοι επαναλαμβάνονται κάθε χρόνο, με υπενθύμιση νωρίτερα. Τα γενέθλια από τις επαφές σας προστίθενται μόνα τους.",
             listOf(
                 Example("Maria's birthday on 12 March every year", "Γενέθλια Μαρίας 12 Μαρτίου κάθε χρόνο", Check.BIRTHDAY),
                 Example("Whose birthday is coming up?", "Ποιος έχει γενέθλια;", Check.BIRTHDAY_QUERY),

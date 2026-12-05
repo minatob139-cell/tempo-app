@@ -24,6 +24,16 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
+    <!-- Weather: the rough position (about 10 km), asked the first time you ask about the weather. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Place reminders ("when I get home"): asked the first time you make one. The phone itself
+         watches for arriving/leaving; the position never leaves the phone. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <!-- Timers and alarms are handed to the phone's Clock app. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
     <!-- Needed on Android 11+ to find the phone's speech recognition and text-to-speech services -->
     <queries>
         <intent>
@@ -93,6 +103,10 @@
             android:name=".reminders.CarReadService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <receiver
+            android:name=".location.GeofenceReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".reminders.BootReceiver"

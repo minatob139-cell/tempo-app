@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Tempo only goes online for the morning headlines.
+  Vektor only goes online for the morning headlines (sites listed in core/News.kt) and the weather
+  (api.open-meteo.com only, see core/Weather.kt).
   - No unencrypted (http) traffic at all.
   - Only the phone's built-in certificate authorities are trusted (not user-added ones).
   The list of news sites Tempo may contact is fixed in core/News.kt (NewsSources).

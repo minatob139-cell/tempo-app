@@ -35,6 +35,8 @@ object BackupFile {
     val DEVICE_ONLY_SETTINGS = setOf(
         "askedNotif", SecurityKeys.APP_LOCK, SecurityKeys.LAST_BACKUP, SecurityKeys.LAST_NUDGE, SecurityKeys.FIRST_USE,
         "lastCarOffer",
+        // Weather cache and rough position: this phone only.
+        ExtrasPrefs.KEY_WEATHER_SPOT, ExtrasPrefs.KEY_WEATHER_CACHE, ExtrasPrefs.KEY_WEATHER_CACHE_AT, ExtrasPrefs.KEY_BDAY_SYNC,
     )
 
     fun build(contents: BackupContents): String = JSONObject().apply {
