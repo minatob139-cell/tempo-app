@@ -15,7 +15,7 @@ import java.time.LocalTime
 
 /**
  * Every example on the "Voice commands" screen, in English and Greek, must do what the screen says.
- * The routing mirrors MainViewModel.onUtterance: help first, then news, then calls, then the assistant.
+ * The routing mirrors MainViewModel.onUtterance: help first, then news, then messages and calls, then the assistant.
  */
 class VoiceCommandsTest {
     /** Friday 4 December 2026, 15:00 (afternoon, so "today" still has open items). */
@@ -36,6 +36,7 @@ class VoiceCommandsTest {
         VoiceCommands.isHelpRequest(text) -> Check.HELP
         NewsSpeech.isNewsRequest(text) -> Check.NEWS
         NewsSpeech.isMoreNews(text, afterNews = false) -> Check.MORE_NEWS
+        Messaging.parse(text) != null -> Check.MESSAGE
         Calling.parse(text, now) != null -> Check.CALL
         else -> Assistant.interpret(text, entries, now)
     }
@@ -90,6 +91,12 @@ class VoiceCommandsTest {
             Check.CALL -> {
                 assertEquals(label, Check.CALL, r)
                 assertNotNull("$label: no name", Calling.parse(text, now)?.name)
+            }
+            Check.MESSAGE -> {
+                assertEquals(label, Check.MESSAGE, r)
+                val m = Messaging.parse(text)!!
+                assertNotNull("$label: no name", m.name)
+                assertTrue("$label: no text", !m.body.isNullOrBlank())
             }
             Check.CALL_REMINDER -> create().let {
                 assertNotNull("$label: no time", it.time)

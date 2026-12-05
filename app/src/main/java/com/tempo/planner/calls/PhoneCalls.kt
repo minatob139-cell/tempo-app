@@ -7,7 +7,11 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import androidx.core.content.ContextCompat
+import android.os.Build
+import android.telephony.SmsManager
 import com.tempo.planner.core.Contact
+import com.tempo.planner.core.MessageApp
+import com.tempo.planner.core.Messaging
 
 /**
  * The phone's own contacts and dialler. Contacts are read on the phone only when you ask to call
@@ -54,4 +58,36 @@ object PhoneCalls {
         runCatching { ctx.startActivity(callIntent(ctx, number)) }
             .recoverCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             .isSuccess
+
+    // ---------------- messages ----------------
+    fun canSendSms(ctx: Context) = granted(ctx, Manifest.permission.SEND_SMS)
+
+    /** Sends the SMS from the phone (it also shows up in the Messages app). False if it couldn't. */
+    fun sendSms(ctx: Context, number: String, body: String): Boolean = runCatching {
+        val sms = if (Build.VERSION.SDK_INT >= 31) ctx.getSystemService(SmsManager::class.java) else @Suppress("DEPRECATION") SmsManager.getDefault()
+        val parts = sms.divideMessage(body)
+        if (parts.size > 1) sms.sendMultipartTextMessage(number, null, parts, null, null)
+        else sms.sendTextMessage(number, null, body, null, null)
+    }.isSuccess
+
+    /** The Messages app, with the number and the text filled in: you press send. */
+    fun smsAppIntent(number: String, body: String): Intent =
+        Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)).putExtra("sms_body", body).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    /**
+     * WhatsApp opens straight in that person's chat with the text typed in. Viber can't be pointed at a
+     * person from outside, so it opens with the text ready and you pick who to send it to.
+     */
+    fun chatAppIntent(app: MessageApp, number: String, body: String): Intent = when (app) {
+        MessageApp.WHATSAPP -> Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("https://wa.me/${Messaging.international(number)}?text=${Uri.encode(body)}"),
+        )
+        MessageApp.VIBER -> Intent(Intent.ACTION_VIEW, Uri.parse("viber://forward?text=${Uri.encode(body)}"))
+        MessageApp.SMS -> smsAppIntent(number, body)
+    }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    /** Opens the app; false if it isn't installed. */
+    fun openChat(ctx: Context, app: MessageApp, number: String, body: String): Boolean =
+        runCatching { ctx.startActivity(chatAppIntent(app, number, body)) }.isSuccess
 }

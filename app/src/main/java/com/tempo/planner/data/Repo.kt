@@ -171,4 +171,9 @@ class Prefs(ctx: Context) {
     var askedCallPhone: Boolean
         get() = sp.getBoolean("askedCallPhone", false)
         set(v) = sp.edit().putBoolean("askedCallPhone", v).apply()
+
+    /** Asked once whether Vektor may send SMS itself (if not, it opens Messages ready to send). */
+    var askedSendSms: Boolean
+        get() = sp.getBoolean("askedSendSms", false)
+        set(v) = sp.edit().putBoolean("askedSendSms", v).apply()
 }
