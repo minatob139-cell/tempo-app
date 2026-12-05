@@ -10,7 +10,12 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.tempo.planner.calls.PhoneCalls
 import com.tempo.planner.core.Assistant
+import com.tempo.planner.core.CallRequest
+import com.tempo.planner.core.Calling
+import com.tempo.planner.core.Contact
+import com.tempo.planner.core.ContactMatch
 import com.tempo.planner.core.Change
 import com.tempo.planner.core.ClarOption
 import com.tempo.planner.core.Draft
@@ -72,9 +77,19 @@ data class Convo(
     /** Headlines shown under the briefing (tap one to open the article). */
     val news: List<Headline> = emptyList(),
     val newsLoading: Boolean = false,
+    /** "Which Maria?": the people to choose from (tap one to call). */
+    val contacts: List<Contact> = emptyList(),
 )
 
 data class UiMessage(val text: String, val action: String? = null, val onAction: (() -> Unit)? = null)
+
+/** One-shot request to the activity about calling. */
+sealed interface CallEffect {
+    /** Ask for the contacts permission, then carry on with [request]. */
+    data class NeedContacts(val request: CallRequest, val heard: String) : CallEffect
+    /** Place the call (or open the dialler). */
+    data class Dial(val number: String, val id: Long = System.nanoTime()) : CallEffect
+}
 
 /** One-shot request to the activity: speak text, optionally listen afterwards. */
 data class SpeakEffect(val text: String, val greek: Boolean, val listenAfter: Boolean, val id: Long = System.nanoTime())
@@ -83,6 +98,8 @@ private sealed interface FollowUp {
     data class Clarify(val index: Int) : FollowUp
     data object ConfirmSave : FollowUp
     data object ConfirmWrap : FollowUp
+    data class PickContact(val said: String, val choices: List<Contact>) : FollowUp
+    data class ConfirmCall(val contact: Contact) : FollowUp
 }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -99,6 +116,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var convo by mutableStateOf<Convo?>(null)
     var message by mutableStateOf<UiMessage?>(null)
     var effect by mutableStateOf<SpeakEffect?>(null)
+    var callEffect by mutableStateOf<CallEffect?>(null)
 
     var language by mutableStateOf(prefs.language)
         private set
@@ -205,6 +223,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 else -> wrapOpen = false // a new command: fall through
             }
         }
+        when (fu) {
+            is FollowUp.PickContact -> {
+                val c = Calling.pick(text, fu.choices)
+                when {
+                    c != null -> { retries = 0; dial(c, heard = text, greek = greek); return }
+                    Assistant.isNo(text) -> { retries = 0; convo = null; say(if (greek) "Εντάξει." else "Okay.", greek); return }
+                    retries < 1 && text.trim().split(Regex("\\s+")).size <= 4 && Calling.parse(text) == null -> {
+                        retries++
+                        followUp = fu
+                        say((if (greek) "Συγγνώμη, δεν κατάλαβα. " else "Sorry, I didn't catch that. ") + Calling.whichSpeech(fu.said, fu.choices, greek), greek, listenAfter = true)
+                        return
+                    }
+                    else -> retries = 0 // a new command: fall through
+                }
+            }
+            is FollowUp.ConfirmCall -> when {
+                Assistant.isYes(text) -> { dial(fu.contact, heard = text, greek = greek); return }
+                Assistant.isNo(text) -> { convo = null; say(if (greek) "Εντάξει, δεν καλώ." else "Okay, I won't call.", greek); return }
+                else -> Unit // a new command: fall through
+            }
+            else -> Unit
+        }
         val f = form
         if (fu != null && f != null) {
             when (fu) {
@@ -223,7 +263,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         else -> { retries = 0; return } // leave the card open for tapping
                     }
                 }
-                FollowUp.ConfirmWrap -> Unit
+                FollowUp.ConfirmWrap, is FollowUp.PickContact, is FollowUp.ConfirmCall -> Unit
                 FollowUp.ConfirmSave -> {
                     when {
                         Assistant.isYes(text) -> { save(); return }
@@ -243,6 +283,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (NewsSpeech.isNewsRequest(text) || NewsSpeech.isMoreNews(text, afterNews = lastWasNews)) { news(heard = text, speak = true); return }
         lastWasNews = false
+        Calling.parse(text)?.let { if (startCall(it, heard = text, greek = greek)) return }
+        interpretAndShow(text, greek)
+    }
+
+    private fun interpretAndShow(text: String, greek: Boolean) {
         val reply = Assistant.interpret(text, entries.value, LocalDateTime.now(), defaultReminder, taskReminderTime, smart.personalLeadDays)
         when (reply) {
             is Reply.Create -> {
@@ -298,7 +343,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         message = UiMessage("Undone")
     }
 
-    fun dismissConvo() { convo = null }
+    fun dismissConvo() {
+        convo = null
+        if (followUp is FollowUp.PickContact || followUp is FollowUp.ConfirmCall) followUp = null
+    }
 
     // ---------- Voice commands list ----------
     /** Where Back goes from the Voice commands list (Settings when opened from there). */
@@ -319,6 +367,84 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun tryExample(text: String) {
         screen = Screen.HOME
         onUtterance(text)
+    }
+
+    // =====================================================================
+    // Calls
+    // =====================================================================
+    /**
+     * "Call Maria": find her in the phone's contacts and dial. Asks which one when several fit, and
+     * "Shall I call Marina?" for a near miss. Returns false when [req] was a loose «πάρε …» that isn't
+     * a contact («πάρε ψωμί»), so it can be understood as something else.
+     */
+    private fun startCall(req: CallRequest, heard: String, greek: Boolean): Boolean {
+        val ctx = getApplication<Application>()
+        req.number?.let { n ->
+            convo = Convo(heard = heard, reply = Calling.callingNumberSpeech(n, greek))
+            callEffect = CallEffect.Dial(n)
+            return true
+        }
+        val said = req.name ?: return false
+        if (!PhoneCalls.canReadContacts(ctx)) {
+            convo = Convo(heard = heard, reply = Calling.needContactsSpeech(greek))
+            callEffect = CallEffect.NeedContacts(req, heard)
+            return true
+        }
+        when (val m = Calling.find(said, PhoneCalls.contacts(ctx))) {
+            is ContactMatch.One -> if (m.sure) dial(m.contact, heard, greek) else {
+                followUp = FollowUp.ConfirmCall(m.contact)
+                val q = Calling.confirmSpeech(m.contact, greek)
+                convo = Convo(heard = heard, reply = q, contacts = listOf(m.contact))
+                say(q, greek, listenAfter = true)
+            }
+            is ContactMatch.Several -> {
+                followUp = FollowUp.PickContact(said, m.contacts)
+                val q = Calling.whichSpeech(said, m.contacts, greek)
+                convo = Convo(heard = heard, reply = q, contacts = m.contacts)
+                say(q, greek, listenAfter = true)
+            }
+            ContactMatch.None -> {
+                if (req.loose) return false
+                val t = Calling.notFoundSpeech(said, greek)
+                convo = Convo(heard = heard, reply = t, failed = true)
+                say(t, greek)
+            }
+        }
+        return true
+    }
+
+    /** Tapped in the "Which Maria?" list, or settled by voice. */
+    fun dial(c: Contact, heard: String = convo?.heard.orEmpty(), greek: Boolean = greekUi) {
+        followUp = null
+        val number = c.bestNumber
+        if (number == null) {
+            convo = Convo(heard = heard, reply = Calling.noNumberSpeech(c, greek), failed = true)
+            return
+        }
+        convo = Convo(heard = heard, reply = Calling.callingSpeech(c, greek))
+        callEffect = CallEffect.Dial(number)
+    }
+
+    /** Answer to the contacts permission request. */
+    fun onContactsPermission(granted: Boolean, pending: CallEffect.NeedContacts) {
+        val greek = pending.request.greek || greekUi
+        when {
+            granted -> if (!startCall(pending.request, pending.heard, greek)) { convo = null; interpretAndShow(pending.heard, greek) }
+            // «Πάρε το ψωμί» without contacts: just the normal meaning.
+            pending.request.loose && pending.heard.isNotBlank() -> { convo = null; interpretAndShow(pending.heard, greek) }
+            else -> convo = Convo(
+                heard = pending.heard, failed = true,
+                reply = if (greek) "Χωρίς πρόσβαση στις επαφές δεν μπορώ να βρω ποιον να καλέσω. Μπορείτε να την επιτρέψετε από τις Ρυθμίσεις του τηλεφώνου."
+                else "Without access to contacts I can't find who to call. You can allow it in the phone's Settings → Apps → Vektor → Permissions.",
+            )
+        }
+    }
+
+    /** The Call button on a reminder, when Vektor has to look the person up first. */
+    fun callByName(name: String) {
+        val greek = Assistant.isGreek(name) || greekUi
+        val req = CallRequest(name = name, greek = greek)
+        startCall(req, heard = "", greek = greek)
     }
 
     // =====================================================================

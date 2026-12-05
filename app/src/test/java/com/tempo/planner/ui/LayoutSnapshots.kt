@@ -241,6 +241,13 @@ class LayoutSnapshots(private val c: Cfg) {
         shot("overlay_failed") {
             AssistantOverlay(Dictation.State.Failed("Didn't catch that. Check your connection or try again.", true), OrbState.IDLE, null, "en", c.cover, {}, {}, null, {}, {}, { _, _ -> })
         }
+        shot("overlay_which_contact") {
+            val people = listOf(
+                com.tempo.planner.core.Contact("1", "Μαρία Ιωάννου-Παπαγεωργοπούλου", listOf(com.tempo.planner.core.Contact.Phone("+30 694 412 3456", mobile = true))),
+                com.tempo.planner.core.Contact("2", "Maria Papadopoulou", listOf(com.tempo.planner.core.Contact.Phone("+30 210 123 4567"))),
+            )
+            AssistantOverlay(Dictation.State.Idle, OrbState.SPEAKING, Convo(heard = "Πάρε τη Μαρία τηλέφωνο", reply = "Ποιον από τους 2; Μαρία Ιωάννου-Παπαγεωργοπούλου ή Maria Papadopoulou;", contacts = people), "el", c.cover, {}, {}, null, {}, {}, { _, _ -> })
+        }
         shot("lock") { LockScreen {} }
         shot("wrap_dialog") {
             val open = listOf(

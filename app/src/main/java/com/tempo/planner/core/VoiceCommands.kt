@@ -19,6 +19,10 @@ object VoiceCommands {
         /** "More" / «κι άλλα»: understood as more news only right after the headlines. */
         MORE_AFTER_NEWS,
         MOVE_ALL, CANCEL, MOVE, DONE, HELP,
+        /** Dials a contact (names match in Greek and English). */
+        CALL,
+        /** A reminder whose notification has a Call button. */
+        CALL_REMINDER,
     }
 
     data class Example(val en: String, val el: String, val check: Check, val noteEn: String? = null, val noteEl: String? = null) {
@@ -66,6 +70,17 @@ object VoiceCommands {
                     "Πτήση για Λονδίνο την Παρασκευή στις 6 το απόγευμα, θύμισέ μου μία μέρα πριν και 2 ώρες πριν", Check.REMINDER),
                 Example("Doctor on Tuesday at 11am, remind me 30 minutes before", "Γιατρός την Τρίτη στις 11 το πρωί, θύμισέ μου 30 λεπτά πριν", Check.REMINDER),
                 Example("Remind me to call mum in 20 minutes", "Θύμισέ μου να πάρω τη μαμά σε 20 λεπτά", Check.CREATE_TIMED),
+            ),
+        ),
+        Group(
+            "Calls", "Κλήσεις",
+            "Say a name from your contacts, in Greek or English: Nikos finds Νίκος too. If two people fit, Vektor asks which one.",
+            "Πείτε ένα όνομα από τις επαφές σας, στα ελληνικά ή στα αγγλικά: το Νίκος βρίσκει και τον Nikos. Αν ταιριάζουν δύο, σας ρωτάει ποιον.",
+            listOf(
+                Example("Call Maria", "Πάρε τη Μαρία τηλέφωνο", Check.CALL),
+                Example("Call mum", "Τηλεφώνησε στη μαμά", Check.CALL),
+                Example("Remind me to call Nikos at 5pm", "Θύμισέ μου να πάρω τον Νίκο στις 5 το απόγευμα", Check.CALL_REMINDER,
+                    "The reminder has a Call button.", "Η υπενθύμιση έχει κουμπί Κλήση."),
             ),
         ),
         Group(

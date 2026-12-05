@@ -19,8 +19,10 @@ The workflow restores it to `keystore/tempo.jks` during the build only. Without 
 app/src/main/java/com/tempo/planner/
   core/       Pure Kotlin, unit-tested: Model (entries, repeats, Schedule), VoiceParser (EN/EL),
               Assistant, ReadBack, GamePlan, Commitments (promises), DayModes (wrap, quiet, countdown, birthdays), Fold,
-              Dial, DayLine, QuickAdd, Voices, News/NewsFetcher, BackupCrypto, Privacy
+              Dial, DayLine, QuickAdd, Voices, News/NewsFetcher, BackupCrypto, Privacy,
+              Calling ("call Maria", Greek ⇄ English name matching)
   data/       Repo (JSON storage + settings), EntryJson, BackupFile, SecurityPrefs, NewsStore
+  calls/      PhoneCalls (reads contacts only when asked, dials or opens the dialler)
   reminders/  Reminders (alarms), Receivers, Notifications
   speech/     Dictation (in-app speech recognition), Speaker (text-to-speech)
   ui/         MainActivity, MainViewModel, Screens (main, cover, assistant), SettingsScreen,
@@ -58,6 +60,15 @@ How it stays safe:
 - Switch it off and Vektor never goes online.
 
 Check that the feeds still work: `TEMPO_LIVE_FEEDS=1 ./gradlew testDebugUnitTest --tests '*LiveFeedsTest*'`.
+
+---
+
+## Calls
+
+- `core/Calling.kt` turns a name into a sound key (`key()`), so «Νίκος», Nikos and Nickos meet; Greek case endings are dropped for comparison (Νίκο, Νίκου, της Μαρίας). A small nickname table adds George = Γιώργος, Mum = Μαμά and similar. Every word said must fit a word of the contact; a first name beats a surname that sounds the same; near misses ("Marina" for "Maria") are only offered with "Shall I call…?".
+- A time or a day in the request makes it a reminder, not a call ("call the bank on Friday"). «Πάρε τη Μαρία» is "loose" (it can also mean take/buy): if no contact fits, it's understood as a normal request.
+- READ_CONTACTS is asked the first time you ask to call someone, CALL_PHONE the first time a call is placed (once). Without CALL_PHONE the dialler opens with the number filled in.
+- Reminder notifications whose title is a call get a **Call** button (`Notifications.callAction`).
 
 ---
 

@@ -16,6 +16,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.tempo.planner.R
+import com.tempo.planner.calls.PhoneCalls
+import com.tempo.planner.core.Calling
+import com.tempo.planner.core.ContactMatch
 import com.tempo.planner.core.Entry
 import com.tempo.planner.core.PersonalDates
 import com.tempo.planner.core.Privacy
@@ -203,10 +206,38 @@ object Notifications {
             .setContentIntent(openApp(ctx))
             .addAction(0, "Done", action(ctx, Reminders.ACTION_DONE, e.id, date))
             .addAction(0, "Snooze 10 min", action(ctx, Reminders.ACTION_SNOOZE, e.id, date))
+            .apply { callAction(ctx, e, date)?.let { addAction(0, "Call", it) } }
             .hideDetailsIfAsked(ctx, CHANNEL, Privacy.reminderText(e.time, date, LocalDate.now(), startingNow))
             .build()
         post(ctx, notifId(e.id, date), n)
     }
+
+    /**
+     * "Call Nikos" reminders get a Call button. If Vektor can already tell who Nikos is, the button
+     * dials him directly; otherwise it opens Vektor, which looks him up (and asks which one, if needed).
+     * «Πάρε ψωμί» gets no button: a loose «πάρε …» needs a real contact.
+     */
+    private fun callAction(ctx: Context, e: Entry, date: LocalDate): PendingIntent? = runCatching {
+        val req = Calling.targetOfTitle(e.title) ?: return null
+        val name = req.name ?: return null
+        val match = if (PhoneCalls.canReadContacts(ctx)) Calling.find(name, PhoneCalls.contacts(ctx)) else null
+        val number = (match as? ContactMatch.One)?.takeIf { it.sure }?.contact?.bestNumber
+        val reqCode = notifId(e.id, date) + 7
+        when {
+            number != null -> PendingIntent.getActivity(
+                ctx, reqCode, PhoneCalls.callIntent(ctx, number),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            match == ContactMatch.None || (match == null && req.loose) -> null
+            else -> {
+                val i = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .setAction(MainActivity.ACTION_CALL_CONTACT)
+                    .setData(Uri.parse("tempo://call/${e.id}/$date"))
+                    .putExtra(MainActivity.EXTRA_CALL_NAME, name)
+                PendingIntent.getActivity(ctx, reqCode, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            }
+        }
+    }.getOrNull()
 
     /** Quiet mode (Settings): during another appointment or at night, notifications make no sound. */
     fun isQuietNow(ctx: Context, exceptId: String? = null): Boolean = runCatching {

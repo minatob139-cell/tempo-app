@@ -43,6 +43,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
@@ -553,6 +554,7 @@ fun AssistantOverlay(
     onType: () -> Unit,
     onSystemDialog: () -> Unit,
     onOpenEntry: (String, LocalDate) -> Unit,
+    onCall: (com.tempo.planner.core.Contact) -> Unit = {},
 ) {
     Surface(Modifier.fillMaxSize(), color = Tempo.Ink.copy(alpha = 0.97f)) {
         Column(
@@ -594,6 +596,25 @@ fun AssistantOverlay(
                                         modifier = Modifier.widthIn(min = if (compact) 70.dp else 84.dp).padding(end = 6.dp),
                                     )
                                     Text(l.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+                // "Which Maria?": tap one to call.
+                convo?.contacts?.takeIf { it.isNotEmpty() && dictation !is Dictation.State.Listening }?.let { people ->
+                    PremiumCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(vertical = 6.dp)) {
+                            people.forEach { c ->
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { onCall(c) }.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Filled.Call, contentDescription = null, tint = Tempo.Cyan, modifier = Modifier.padding(end = 12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        c.bestNumber?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = Tempo.Muted, maxLines = 1) }
+                                    }
                                 }
                             }
                         }

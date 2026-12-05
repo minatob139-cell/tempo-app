@@ -51,6 +51,7 @@ Matte black, warm off-white text and one safety-orange signal colour, used only 
 - **Forgot how to say something?** Say "help" / «βοήθεια», or open **Settings → Voice commands**: every command, grouped, in English or Greek. Tap an example to hear it; questions have **Ask** to try them at once.
 - **Tell it:** "Call with Visa next Tuesday at 3 pm, remind me 30 minutes before", "Add a task to follow up with the partner on Friday", «Θύμισέ μου αύριο στις 9 να καλέσω τον πελάτη».
 - **Ask it:** "What's next?", "What do I have tomorrow?", "Am I free tomorrow at 3?", «Τι έχω αύριο;», "What's the news?", «Τι νέα;».
+- **Call people:** "Call Maria", «Πάρε τον Νίκο τηλέφωνο». Vektor finds them in your contacts in Greek or English (Nikos finds Νίκος and the other way round, Νίκο / της Μαρίας too) and dials. If two people fit, it asks which one. "Remind me to call Nikos at 5" gives a reminder with a **Call** button. The first time, Android asks to let Vektor read contacts and make calls; say no to calls and it opens the dialler with the number ready instead. Contacts stay on the phone.
 - **Change things:** "Cancel the call with Visa", "Move the call with Visa to 5 pm", "Mark the partner follow-up as done". Every change has **Undo**. For a repeating entry, only the next occurrence changes.
 - **Talks back** and asks follow-up questions out loud when something is unclear ("Which Tuesday?", "Morning or evening?").
 - **Auto-save** (Settings → Assistant): a command with a clear date and time is saved at once, with Undo.

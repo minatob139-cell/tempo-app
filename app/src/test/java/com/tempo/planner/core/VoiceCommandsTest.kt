@@ -15,7 +15,7 @@ import java.time.LocalTime
 
 /**
  * Every example on the "Voice commands" screen, in English and Greek, must do what the screen says.
- * The routing mirrors MainViewModel.onUtterance: help first, then news, then the assistant.
+ * The routing mirrors MainViewModel.onUtterance: help first, then news, then calls, then the assistant.
  */
 class VoiceCommandsTest {
     /** Friday 4 December 2026, 15:00 (afternoon, so "today" still has open items). */
@@ -36,6 +36,7 @@ class VoiceCommandsTest {
         VoiceCommands.isHelpRequest(text) -> Check.HELP
         NewsSpeech.isNewsRequest(text) -> Check.NEWS
         NewsSpeech.isMoreNews(text, afterNews = false) -> Check.MORE_NEWS
+        Calling.parse(text, now) != null -> Check.CALL
         else -> Assistant.interpret(text, entries, now)
     }
 
@@ -86,6 +87,14 @@ class VoiceCommandsTest {
             Check.MOVE -> act("Moved", "Μεταφέρθηκε")
             Check.DONE -> act("Done", "Ολοκληρώθηκε")
             Check.HELP -> assertEquals(label, Check.HELP, r)
+            Check.CALL -> {
+                assertEquals(label, Check.CALL, r)
+                assertNotNull("$label: no name", Calling.parse(text, now)?.name)
+            }
+            Check.CALL_REMINDER -> create().let {
+                assertNotNull("$label: no time", it.time)
+                assertNotNull("$label: no Call button for \"${it.title}\"", Calling.targetOfTitle(it.title))
+            }
         }
         // Only the help examples open help.
         if (ex.check != Check.HELP) assertFalse("$label is caught by help", VoiceCommands.isHelpRequest(text))

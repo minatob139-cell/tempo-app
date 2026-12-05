@@ -166,4 +166,9 @@ class Prefs(ctx: Context) {
     var askedNotifications: Boolean
         get() = sp.getBoolean("askedNotif", false)
         set(v) = sp.edit().putBoolean("askedNotif", v).apply()
+
+    /** Asked once whether Vektor may start calls itself (if not, it opens the dialler). */
+    var askedCallPhone: Boolean
+        get() = sp.getBoolean("askedCallPhone", false)
+        set(v) = sp.edit().putBoolean("askedCallPhone", v).apply()
 }

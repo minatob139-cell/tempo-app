@@ -53,6 +53,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.tempo.planner.calls.PhoneCalls
 import com.tempo.planner.data.Prefs
 import com.tempo.planner.reminders.Notifications
 import com.tempo.planner.reminders.Reminders
@@ -68,6 +69,8 @@ object LaunchSignals {
     var backupNudge by mutableStateOf(false)
     var news by mutableStateOf(false)
     var wrap by mutableStateOf(false)
+    /** Call button on a reminder: who to look up and call. */
+    var call by mutableStateOf<String?>(null)
 }
 
 // FragmentActivity (a ComponentActivity) is needed for the fingerprint prompt.
@@ -93,6 +96,7 @@ class MainActivity : FragmentActivity() {
             ACTION_BRIEFING -> LaunchSignals.briefing = true
             ACTION_NEWS -> LaunchSignals.news = true
             ACTION_WRAP -> LaunchSignals.wrap = true
+            ACTION_CALL_CONTACT -> LaunchSignals.call = i.getStringExtra(EXTRA_CALL_NAME)
         }
     }
 
@@ -119,6 +123,8 @@ class MainActivity : FragmentActivity() {
         const val ACTION_BRIEFING = "com.tempo.planner.BRIEFING"
         const val ACTION_NEWS = "com.tempo.planner.NEWS"
         const val ACTION_WRAP = "com.tempo.planner.WRAP"
+        const val ACTION_CALL_CONTACT = "com.tempo.planner.CALL_CONTACT"
+        const val EXTRA_CALL_NAME = "call_name"
     }
 }
 
@@ -199,6 +205,42 @@ fun App(vm: MainViewModel = viewModel()) {
         vm.effect = null
         speaker.speak(e.text, e.greek) { if (e.listenAfter) startVoice() }
     }
+    // ---------- calls ----------
+    var pendingContacts by remember { mutableStateOf<CallEffect.NeedContacts?>(null) }
+    var pendingNumber by remember { mutableStateOf<String?>(null) }
+    val contactsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        pendingContacts?.let { vm.onContactsPermission(ok, it) }
+        pendingContacts = null
+    }
+    // Whatever the answer, the call goes ahead: by itself if allowed, otherwise through the phone's dialler.
+    val callLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        pendingNumber?.let { PhoneCalls.call(ctx, it) }
+        pendingNumber = null
+    }
+    LaunchedEffect(vm.callEffect) {
+        val e = vm.callEffect ?: return@LaunchedEffect
+        vm.callEffect = null
+        dictation.cancel()
+        when (e) {
+            is CallEffect.NeedContacts -> {
+                pendingContacts = e
+                contactsLauncher.launch(Manifest.permission.READ_CONTACTS)
+            }
+            is CallEffect.Dial -> {
+                speaker.stop()
+                val prefs = Prefs(ctx)
+                if (!PhoneCalls.canCall(ctx) && !prefs.askedCallPhone) {
+                    // Asked once; if you say no, Vektor opens the dialler with the number ready instead.
+                    prefs.askedCallPhone = true
+                    pendingNumber = e.number
+                    callLauncher.launch(Manifest.permission.CALL_PHONE)
+                } else if (!PhoneCalls.call(ctx, e.number)) {
+                    vm.message = UiMessage("No app on this phone can make calls")
+                }
+            }
+        }
+    }
+
     LaunchedEffect(dictation.state) {
         if (dictation.state is Dictation.State.Failed) vm.onListeningFailed()
     }
@@ -219,6 +261,12 @@ fun App(vm: MainViewModel = viewModel()) {
     }
     LaunchedEffect(LaunchSignals.wrap) {
         if (LaunchSignals.wrap) { LaunchSignals.wrap = false; delay(300); vm.wrapPrompt() }
+    }
+    LaunchedEffect(LaunchSignals.call) {
+        val name = LaunchSignals.call ?: return@LaunchedEffect
+        LaunchSignals.call = null
+        delay(300)
+        vm.callByName(name)
     }
     LaunchedEffect(LaunchSignals.news) {
         if (LaunchSignals.news) { LaunchSignals.news = false; delay(300); vm.news() }
@@ -350,6 +398,7 @@ fun App(vm: MainViewModel = viewModel()) {
                         .onFailure { vm.message = UiMessage("No system voice input available") }
                 },
                 onOpenEntry = { id, date -> vm.entries.value.find { it.id == id }?.let { vm.edit(it, date) } },
+                onCall = { c -> vm.dial(c) },
             )
         }
 
