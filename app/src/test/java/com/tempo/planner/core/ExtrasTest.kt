@@ -182,7 +182,7 @@ class ExtrasTest {
     }
 
     @Test fun notClock() {
-        listOf("Remind me in 10 minutes to call Maria", "Coffee with Eleni in half an hour", "Dentist tomorrow at 10am", "Call Maria")
+        listOf("Alarm company visit tomorrow at 9", "Alarm system check on Friday at 10am", "Remind me in 10 minutes to call Maria", "Coffee with Eleni in half an hour", "Dentist tomorrow at 10am", "Call Maria")
             .forEach { assertNull(it, Clock.parse(it, now)) }
     }
 

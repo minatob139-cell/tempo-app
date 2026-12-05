@@ -69,6 +69,20 @@ object Clock {
     private val EN_ALARM = Regex("${LEAD}(?:wake me(?: up)?|get me up)(?:\\s|$)|${LEAD}(?:(?:set|put|make|create)\\s+)?(?:an |my |the |a )?alarm(?:\\s|$)")
     private val EL_ALARM = Regex("${LEAD}(?:ξυπνα με|ξυπνησε με|ξυπνηστε με|να με ξυπνησεισ)|${LEAD}(?:(?:βαλε|βαλτε|ρυθμισε|κανε)\\s+)?(?:ενα |το )?(?:ξυπνητηρι|συναγερμο|αφυπνιση)")
 
+    private val EN_WAKE = Regex("${LEAD}(?:wake me|get me up)")
+    private val EL_WAKE = Regex("${LEAD}(?:ξυπνα με|ξυπνησε με|ξυπνηστε με|να με ξυπνησεισ)")
+    private val ALARM_WORDS = setOf(
+        "set", "put", "make", "create", "an", "my", "the", "a", "alarm", "for", "at", "on", "tomorrow", "today", "tonight",
+        "morning", "evening", "afternoon", "in", "am", "pm", "a.m", "p.m", "a.m.", "p.m.", "o'clock", "oclock", "please", "half", "past", "quarter", "to",
+        "me", "up", "hey", "ok", "okay", "vektor", "noon", "midday", "midnight", "this", "can", "you", "could",
+        "βαλε", "βαλτε", "ρυθμισε", "κανε", "ενα", "το", "ξυπνητηρι", "συναγερμο", "αφυπνιση", "για", "στισ", "αυριο",
+        "σημερα", "πρωι", "απογευμα", "βραδυ", "και", "μιση", "τεταρτο", "παρα", "μου", "παρακαλω", "μ.μ", "π.μ", "μεσημερι",
+    )
+
+    /** Words that are neither alarm words, a time nor a day. */
+    private fun leftover(n: String): List<String> =
+        n.split(Regex("[\\s,]+")).filter { it.isNotBlank() && it !in ALARM_WORDS && it !in NUM_WORDS && !Regex("^[\\d:.]+(?:am|pm)?$").matches(it) }
+
     fun parse(text: String, now: LocalDateTime = LocalDateTime.now()): ClockRequest? {
         val orig = text.trim().replace(Regex("\\s+"), " ").trimEnd('?', '.', '!', ';')
         val n = VoiceParser.normalize(orig)
@@ -81,7 +95,8 @@ object Clock {
             return ClockRequest.Timer(s, label?.replaceFirstChar { it.titlecase() }, greek)
         }
         if (EN_ALARM.containsMatchIn(n) || EL_ALARM.containsMatchIn(n)) {
-            // "Alarm" in "the alarm company call at 3" would be rare; we still want a time to be said.
+            // "Alarm company visit tomorrow at 9" is an appointment: besides the time and day, only alarm words may be said.
+            if (!EN_WAKE.containsMatchIn(n) && !EL_WAKE.containsMatchIn(n) && leftover(n).isNotEmpty()) return null
             val t = alarmTime(n) ?: return if (Regex("^(?:set |βαλε )?(?:an |my |a |ενα )?(?:alarm|ξυπνητηρι)$").matches(n.removePrefix("please ").trim())) ClockRequest.AlarmNoTime(greek) else null
             return ClockRequest.Alarm(t, null, greek)
         }
