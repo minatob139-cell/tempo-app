@@ -78,21 +78,10 @@ object Repo {
 
     private fun save(list: List<Entry>) {
         val f = file ?: return
-        val json = JSONArray().apply { list.forEach { put(EntryJson.toJson(it)) } }.toString()
-        val tmp = File(f.parentFile, f.name + ".tmp")
-        tmp.writeText(json)
-        if (!tmp.renameTo(f)) {
-            f.writeText(json); tmp.delete()
-        }
+        EntryStore(f).save(list)
     }
 
-    private fun load(f: File): List<Entry> {
-        if (!f.exists()) return emptyList()
-        return runCatching {
-            val arr = JSONArray(f.readText())
-            (0 until arr.length()).mapNotNull { i -> runCatching { EntryJson.fromJson(arr.getJSONObject(i)) }.getOrNull() }
-        }.getOrElse { emptyList() }
-    }
+    private fun load(f: File): List<Entry> = EntryStore(f).load()
 }
 
 class Prefs(ctx: Context) {
