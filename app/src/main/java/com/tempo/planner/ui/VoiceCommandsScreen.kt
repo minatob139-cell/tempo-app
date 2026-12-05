@@ -44,8 +44,8 @@ import com.tempo.planner.core.VoiceCommands
  * with a switch at the top). Tap an example to hear it; questions also have "Ask" to try them at once.
  */
 @Composable
-fun VoiceCommandsScreen(vm: MainViewModel, compact: Boolean) {
-    var greek by remember { mutableStateOf(vm.language == "el") }
+fun VoiceCommandsScreen(vm: MainViewModel, compact: Boolean, startGreek: Boolean = vm.language == "el") {
+    var greek by remember { mutableStateOf(startGreek) }
     val pad = if (compact) 12.dp else 20.dp
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
