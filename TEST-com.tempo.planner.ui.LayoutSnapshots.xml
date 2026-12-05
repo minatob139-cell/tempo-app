@@ -1,0 +1,822 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.tempo.planner.ui.LayoutSnapshots" tests="50" skipped="0" failures="0" errors="0" timestamp="2026-12-05T01:51:47" hostname="runnervm5g69j" time="23.947">
+  <properties/>
+  <testcase name="fullPages[main_default]" classname="com.tempo.planner.ui.LayoutSnapshots" time="4.712"/>
+  <testcase name="widget[main_default]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.351"/>
+  <testcase name="home[main_default]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.627"/>
+  <testcase name="forms[main_default]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.898"/>
+  <testcase name="overlays[main_default]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.443"/>
+  <testcase name="fullPages[main_zoomout]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.895"/>
+  <testcase name="widget[main_zoomout]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.255"/>
+  <testcase name="home[main_zoomout]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.528"/>
+  <testcase name="forms[main_zoomout]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.657"/>
+  <testcase name="overlays[main_zoomout]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.381"/>
+  <testcase name="fullPages[main_zoomin]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.53"/>
+  <testcase name="widget[main_zoomin]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.23"/>
+  <testcase name="home[main_zoomin]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.475"/>
+  <testcase name="forms[main_zoomin]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.632"/>
+  <testcase name="overlays[main_zoomin]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.37"/>
+  <testcase name="fullPages[main_font130]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.87"/>
+  <testcase name="widget[main_font130]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.228"/>
+  <testcase name="home[main_font130]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.531"/>
+  <testcase name="forms[main_font130]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.642"/>
+  <testcase name="overlays[main_font130]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.39"/>
+  <testcase name="fullPages[main_font200_zoomin]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.544"/>
+  <testcase name="widget[main_font200_zoomin]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.228"/>
+  <testcase name="home[main_font200_zoomin]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.463"/>
+  <testcase name="forms[main_font200_zoomin]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.67"/>
+  <testcase name="overlays[main_font200_zoomin]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.391"/>
+  <testcase name="fullPages[main_landscape]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.012"/>
+  <testcase name="widget[main_landscape]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.011"/>
+  <testcase name="home[main_landscape]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.514"/>
+  <testcase name="forms[main_landscape]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.468"/>
+  <testcase name="overlays[main_landscape]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.353"/>
+  <testcase name="fullPages[main_landscape_font130]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.012"/>
+  <testcase name="widget[main_landscape_font130]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.012"/>
+  <testcase name="home[main_landscape_font130]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.514"/>
+  <testcase name="forms[main_landscape_font130]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.479"/>
+  <testcase name="overlays[main_landscape_font130]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.365"/>
+  <testcase name="fullPages[cover_default]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.322"/>
+  <testcase name="widget[cover_default]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.182"/>
+  <testcase name="home[cover_default]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.15"/>
+  <testcase name="forms[cover_default]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.438"/>
+  <testcase name="overlays[cover_default]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.278"/>
+  <testcase name="fullPages[cover_font130]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.343"/>
+  <testcase name="widget[cover_font130]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.175"/>
+  <testcase name="home[cover_font130]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.152"/>
+  <testcase name="forms[cover_font130]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.457"/>
+  <testcase name="overlays[cover_font130]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.3"/>
+  <testcase name="fullPages[cover_font200]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.35"/>
+  <testcase name="widget[cover_font200]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.188"/>
+  <testcase name="home[cover_font200]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.144"/>
+  <testcase name="forms[cover_font200]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.467"/>
+  <testcase name="overlays[cover_font200]" classname="com.tempo.planner.ui.LayoutSnapshots" time="0.312"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[Dec 05, 2026 1:51:49 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:51:51 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:51 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:51 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:51 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:51 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:51 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:51 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:51 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:51 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:51 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:51 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:51 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:51 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:51:52 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:51:53 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:51:54 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key render_shadows_in_compositor from content://settings/global
+Dec 05, 2026 1:51:54 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: WindowOnBackDispatcher [3]: OnBackInvokedCallback is not enabled for the application.
+Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+Dec 05, 2026 1:51:54 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:51:55 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:51:56 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:51:56 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key render_shadows_in_compositor from content://settings/global
+Dec 05, 2026 1:51:56 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: WindowOnBackDispatcher [3]: OnBackInvokedCallback is not enabled for the application.
+Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+Dec 05, 2026 1:51:56 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:51:57 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:51:58 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:51:58 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:51:59 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key render_shadows_in_compositor from content://settings/global
+Dec 05, 2026 1:51:59 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: WindowOnBackDispatcher [3]: OnBackInvokedCallback is not enabled for the application.
+Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+Dec 05, 2026 1:51:59 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:00 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:01 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:01 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key render_shadows_in_compositor from content://settings/global
+Dec 05, 2026 1:52:01 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: WindowOnBackDispatcher [3]: OnBackInvokedCallback is not enabled for the application.
+Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+Dec 05, 2026 1:52:01 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:02 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:03 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:03 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:03 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key render_shadows_in_compositor from content://settings/global
+Dec 05, 2026 1:52:03 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: WindowOnBackDispatcher [3]: OnBackInvokedCallback is not enabled for the application.
+Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+Dec 05, 2026 1:52:04 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:04 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:05 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:05 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key render_shadows_in_compositor from content://settings/global
+Dec 05, 2026 1:52:05 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: WindowOnBackDispatcher [3]: OnBackInvokedCallback is not enabled for the application.
+Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+Dec 05, 2026 1:52:05 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:05 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:06 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:06 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key render_shadows_in_compositor from content://settings/global
+Dec 05, 2026 1:52:06 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: WindowOnBackDispatcher [3]: OnBackInvokedCallback is not enabled for the application.
+Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+Dec 05, 2026 1:52:06 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:07 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key render_shadows_in_compositor from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: WindowOnBackDispatcher [3]: OnBackInvokedCallback is not enabled for the application.
+Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:08 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:09 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:09 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key render_shadows_in_compositor from content://settings/global
+Dec 05, 2026 1:52:09 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: WindowOnBackDispatcher [3]: OnBackInvokedCallback is not enabled for the application.
+Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+Dec 05, 2026 1:52:09 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:09 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:09 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:09 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:09 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:09 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:09 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:09 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:09 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:09 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:09 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:09 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:09 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:09 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatTextView is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: ThemeUtils [4]: View class androidx.appcompat.widget.AppCompatImageButton is an AppCompat widget that can only be used with a Theme.AppCompat theme (or descendant).
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key settings_auto_text_wrapping from content://settings/global
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:10 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key animator_duration_scale from content://settings/global
+Dec 05, 2026 1:52:11 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: Settings [3]: Can't get key render_shadows_in_compositor from content://settings/global
+Dec 05, 2026 1:52:11 AM app.cash.paparazzi.internal.PaparazziLogger logAndroidFramework
+INFO: WindowOnBackDispatcher [3]: OnBackInvokedCallback is not enabled for the application.
+Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+]]></system-err>
+</testsuite>
