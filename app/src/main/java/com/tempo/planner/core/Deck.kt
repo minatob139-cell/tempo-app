@@ -101,6 +101,13 @@ object Deck {
     fun active(timers: List<RunningTimer>, nowMillis: Long): List<RunningTimer> =
         timers.filter { it.endsAt > nowMillis }.sortedBy { it.endsAt }
 
+    /**
+     * The running timers without [gone]: stopped in the Clock app (which Vektor can't see) or cancelled
+     * here. Finished ones go too.
+     */
+    fun without(timers: List<RunningTimer>, gone: RunningTimer, nowMillis: Long): List<RunningTimer> =
+        active(timers, nowMillis).filter { it != gone }
+
     /** "6:12", "1:02:05"; "0:00" once it has rung. Rounded up so it never shows less than is left. */
     fun countdown(endsAt: Long, nowMillis: Long): String {
         val s = ((endsAt - nowMillis + 999) / 1000).coerceAtLeast(0)

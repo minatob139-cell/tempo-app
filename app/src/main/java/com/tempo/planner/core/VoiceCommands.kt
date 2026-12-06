@@ -30,6 +30,8 @@ object VoiceCommands {
         LIST_ADD, LIST_READ(true), LIST_REMOVE, NOTE, NOTES_READ(true),
         /** Handed to the phone's Clock app. */
         TIMER, ALARM,
+        /** Clears Vektor's timer tile and opens the Clock app's timers (apps can't stop them). */
+        TIMER_CANCEL,
         /** Fires when you arrive at / leave home or work. */
         PLACE,
     }
@@ -121,6 +123,11 @@ object VoiceCommands {
             "Πηγαίνουν στο Ρολόι του τηλεφώνου, οπότε χτυπούν ακόμα κι αν το Vektor είναι κλειστό.",
             listOf(
                 Example("Timer 10 minutes", "Χρονόμετρο 10 λεπτά", Check.TIMER),
+                Example(
+                    "Cancel the timer", "Ακύρωσε το χρονόμετρο", Check.TIMER_CANCEL,
+                    "Clears it from Vektor and opens the Clock app, where you stop it.",
+                    "Το βγάζει από το Vektor και ανοίγει το Ρολόι, όπου το σταματάτε.",
+                ),
                 Example("Wake me up at 7", "Ξύπνα με στις 7", Check.ALARM),
             ),
         ),

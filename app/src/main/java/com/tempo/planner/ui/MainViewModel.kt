@@ -508,6 +508,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun showTimers() { extraEffect = ExtraEffect.ShowTimers() }
 
+    /**
+     * The ✕ on the timer tile. Android gives apps no way to read or stop the Clock app's timers, so a timer
+     * stopped there keeps counting here until it is cleared. Clearing it here doesn't stop it in the Clock
+     * app, so the message offers to open it.
+     */
+    fun clearTimer(t: RunningTimer) {
+        timers = Deck.without(timers, t, System.currentTimeMillis())
+        extras.timersJson = Deck.encodeTimers(timers)
+        message = UiMessage(if (greekUi) "Το χρονόμετρο βγήκε από το Vektor" else "Timer cleared from Vektor", if (greekUi) "Ρολόι" else "Open Clock") { showTimers() }
+    }
+
     /** Loads today's forecast for the weather tile (cached for a while; online only while Weather is on). */
     fun refreshForecast() {
         val ctx = getApplication<Application>()
@@ -631,6 +642,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 convo = null
                 form = FormState(draft = r.parse.draft, parse = r.parse)
                 nextStep(greek)
+            }
+            is ClockRequest.CancelTimer -> {
+                // Vektor can't stop the Clock app's timer: clear the tile and open the Clock app's timers.
+                followUp = null
+                val had = Deck.active(timers, System.currentTimeMillis()).isNotEmpty()
+                timers = emptyList()
+                extras.timersJson = Deck.encodeTimers(timers)
+                val t = Clock.cancelTimerSpeech(greek, had)
+                convo = Convo(heard = heard, reply = t)
+                say(t, greek)
+                // Leaving Vektor stops the voice, so let the short line be heard first.
+                viewModelScope.launch {
+                    if (readBack) delay(2500)
+                    extraEffect = ExtraEffect.ShowTimers()
+                }
             }
             is ClockRequest.Timer, is ClockRequest.Alarm -> {
                 val t = if (r is ClockRequest.Timer) Clock.timerSpeech(r) else Clock.alarmSpeech(r as ClockRequest.Alarm)

@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -349,10 +350,16 @@ private fun TimerTile(vm: MainViewModel, compact: Boolean, modifier: Modifier) {
     Tile(modifier, onClick = if (first != null) vm::showTimers else null) {
         TileLabel("TIMER", if (first != null) Tempo.Orange else Tempo.Muted)
         if (first != null) {
-            Text(
-                Deck.countdown(first.endsAt, nowMs), color = Tempo.Orange, fontFamily = FontFamily.Monospace,
-                fontSize = 24.sp, lineHeight = 28.sp, maxLines = 1,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    Deck.countdown(first.endsAt, nowMs), color = Tempo.Orange, fontFamily = FontFamily.Monospace,
+                    fontSize = 24.sp, lineHeight = 28.sp, maxLines = 1, modifier = Modifier.weight(1f),
+                )
+                // Stopped in the Clock app? Vektor can't see that, so the countdown can be cleared here.
+                IconButton(onClick = { vm.clearTimer(first) }, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Filled.Close, contentDescription = "Clear timer", tint = Tempo.Muted)
+                }
+            }
             val name = first.label ?: (if (first.seconds >= 60) "${first.seconds / 60} min timer" else "Timer")
             TileSmall(name + if (active.size > 1) " · +${active.size - 1}" else "")
         } else {

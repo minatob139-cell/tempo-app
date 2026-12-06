@@ -169,7 +169,7 @@ private fun setClock(ctx: Context, r: ClockRequest): Boolean {
             .putExtra(AlarmClock.EXTRA_MINUTES, r.time.minute)
             .putExtra(AlarmClock.EXTRA_MESSAGE, r.label ?: "Vektor")
             .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
-        is ClockRequest.AlarmNoTime, is ClockRequest.AlarmOnDay -> return true
+        is ClockRequest.AlarmNoTime, is ClockRequest.AlarmOnDay, is ClockRequest.CancelTimer -> return true
     }
     return runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
 }
