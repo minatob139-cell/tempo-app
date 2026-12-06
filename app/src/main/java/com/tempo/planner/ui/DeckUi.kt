@@ -45,7 +45,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -68,6 +77,8 @@ import androidx.compose.ui.unit.sp
 import com.tempo.planner.core.Commitments
 import com.tempo.planner.core.DayLine
 import com.tempo.planner.core.Deck
+import com.tempo.planner.core.TileMotion
+import com.tempo.planner.core.WeatherFreshness
 import com.tempo.planner.core.DeckTile
 import com.tempo.planner.core.Entry
 import com.tempo.planner.core.GamePlanner
@@ -134,6 +145,11 @@ private fun rememberDeckData(vm: MainViewModel, entries: List<Entry>): DeckData 
 @Composable
 fun DeckHome(vm: MainViewModel, entries: List<Entry>, orbState: OrbState, onOrb: () -> Unit) {
     val data = rememberDeckData(vm, entries)
+    ProvideTileClock(vm.animatedTiles) { DeckHomeBody(vm, data, orbState, onOrb) }
+}
+
+@Composable
+private fun DeckHomeBody(vm: MainViewModel, data: DeckData, orbState: OrbState, onOrb: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Tempo.Ink)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 6.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -195,6 +211,11 @@ fun DeckHome(vm: MainViewModel, entries: List<Entry>, orbState: OrbState, onOrb:
 @Composable
 fun DeckCover(vm: MainViewModel, entries: List<Entry>, orbState: OrbState, onOrb: () -> Unit) {
     val data = rememberDeckData(vm, entries)
+    ProvideTileClock(vm.animatedTiles) { DeckCoverBody(vm, data, orbState, onOrb) }
+}
+
+@Composable
+private fun DeckCoverBody(vm: MainViewModel, data: DeckData, orbState: OrbState, onOrb: () -> Unit) {
     val tiles = Deck.coverTiles(vm.deckLayout, empty = if (data.birthday == null) setOf(DeckTile.BIRTHDAY) else emptySet())
     BoxWithConstraints(Modifier.fillMaxSize().background(Tempo.Ink).safeDrawingPadding()) {
         val orb = (maxHeight * 0.2f).coerceIn(48.dp, 64.dp)
@@ -237,7 +258,12 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
     when (t) {
         DeckTile.NEXT -> {
             val next = d.next
-            Tile(modifier, hot = true, onClick = next?.let { { vm.edit(it.first, it.second.toLocalDate()) } }) {
+            // Countdown line along the bottom in the last hour before it starts.
+            val left = next?.let { TileMotion.nextLeft(Duration.between(d.now, it.second).toMinutes()) }
+            Tile(
+                modifier, hot = true, onClick = next?.let { { vm.edit(it.first, it.second.toLocalDate()) } },
+                scene = left?.let { l -> fun DrawScope.(t: Float) { nextLine(l, t) } },
+            ) {
                 if (next == null) {
                     TileLabel("NEXT UP", Tempo.Orange)
                     TileBig("All clear")
@@ -245,7 +271,15 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
                     return@Tile
                 }
                 val (e, at) = next
-                TileLabel("NEXT · " + relative(d.now, at).uppercase(), Tempo.Orange)
+                val toGo = Duration.between(d.now, at).toMinutes()
+                if (TileMotion.nextPulse(toGo)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BreathingDot(modifier = Modifier.padding(end = 6.dp))
+                        TileLabel("NEXT · " + relative(d.now, at).uppercase(), Tempo.Orange)
+                    }
+                } else {
+                    TileLabel("NEXT · " + relative(d.now, at).uppercase(), Tempo.Orange)
+                }
                 Text(
                     e.title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
@@ -267,7 +301,8 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
         }
         DeckTile.WEATHER -> {
             val f = vm.forecast?.on(today)
-            Tile(modifier, onClick = vm::weatherToday) {
+            val sky = if (f != null && vm.weatherInBriefing) TileMotion.weatherScene(f, d.now.hour) else null
+            Tile(modifier, onClick = vm::weatherToday, scene = sky?.let { k -> fun DrawScope.(t: Float) { weatherScene(k, t, compact) } }) {
                 TileLabel("WEATHER")
                 when {
                     !vm.weatherInBriefing -> { TileBig("Off"); TileSmall("Tap to turn on") }
@@ -275,6 +310,8 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
                     else -> {
                         val (big, small) = Deck.weatherTile(f, d.now.hour)
                         TileBig(big); TileSmall(small)
+                        // Only when downloading again has failed for a while (offline): say how old it is.
+                        vm.forecast?.let { WeatherFreshness.ageLabel(it.fetchedAt, d.now) }?.let { TileSmall(it) }
                     }
                 }
             }
@@ -285,7 +322,7 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
                 TileLabel("TODAY")
                 TileBig(Deck.leftText(d.left, d.total))
                 if (d.todayLine.isNotEmpty()) TileSmall(d.todayLine)
-                if (d.timed.isNotEmpty()) MiniStrip(DayLine.line(d.timed, today, d.now), Modifier.padding(top = 6.dp))
+                if (d.timed.isNotEmpty()) MiniStrip(DayLine.line(d.timed, today, d.now), Modifier.padding(top = 6.dp), glow = true)
             }
         }
         DeckTile.SHOPPING -> {
@@ -305,19 +342,35 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
                 TileLabel("PROMISES" + if (d.promises.isNotEmpty()) " · ${d.promises.size}" else "")
                 if (d.promises.isEmpty()) TileSmall("None open")
                 d.promises.take(if (compact) 1 else 2).forEach { p ->
-                    Text(p.title, color = Color.White, style = MaterialTheme.typography.bodyLarge, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.Top) {
+                        // Due today (or overdue): a slowly breathing dot.
+                        if (!p.date.isAfter(today)) BreathingDot(modifier = Modifier.padding(top = 8.dp, end = 6.dp))
+                        Text(p.title, color = Color.White, style = MaterialTheme.typography.bodyLarge, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis)
+                    }
                     TileSmall(Commitments.due(p.date, today, false))
                 }
             }
         }
         DeckTile.BIRTHDAY -> {
             val b = d.birthday
-            Tile(modifier, onClick = b?.let { { vm.edit(it.first, it.second) } }) {
+            val party = b?.let { TileMotion.birthday(Duration.between(today.atStartOfDay(), it.second.atStartOfDay()).toDays()) }
+            Tile(
+                modifier, onClick = b?.let { { vm.edit(it.first, it.second) } },
+                scene = when (party) {
+                    TileMotion.BirthdayMotion.CAKE -> fun DrawScope.(t: Float) { cake(t) }
+                    TileMotion.BirthdayMotion.PARTY -> fun DrawScope.(t: Float) { confetti(t); cake(t) }
+                    null -> null
+                },
+            ) {
                 TileLabel("BIRTHDAY")
                 if (b == null) {
                     TileSmall("None in the next 30 days", maxLines = 2)
                 } else {
-                    Text(b.first.title, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        b.first.title, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        // Keep the name clear of the cake in the corner.
+                        modifier = Modifier.padding(end = if (party != null) 44.dp else 0.dp),
+                    )
                     TileSmall(PersonalDates.earlyText(b.second, today))
                 }
             }
@@ -325,10 +378,14 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
         DeckTile.NOTES -> {
             Tile(modifier, onClick = { vm.openLists(Lists.NOTES) }) {
                 TileLabel("NOTES" + if (d.notes.isNotEmpty()) " · ${d.notes.size}" else "")
-                Text(
-                    d.notes.firstOrNull()?.text ?: "No notes yet. Say “note: …”", color = if (d.notes.isEmpty()) Tempo.Muted else Tempo.Paper,
-                    style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        d.notes.firstOrNull()?.text ?: "No notes yet. Say “note: …”", color = if (d.notes.isEmpty()) Tempo.Muted else Tempo.Paper,
+                        style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (d.notes.isNotEmpty()) BlinkingCaret(modifier = Modifier.padding(start = 2.dp, bottom = 3.dp))
+                }
             }
         }
     }
@@ -347,7 +404,11 @@ private fun TimerTile(vm: MainViewModel, compact: Boolean, modifier: Modifier) {
     }
     val active = Deck.active(vm.timers, nowMs)
     val first = active.firstOrNull()
-    Tile(modifier, onClick = if (first != null) vm::showTimers else null) {
+    val ring = first?.let { TileMotion.timerLeft(it, nowMs) }
+    Tile(
+        modifier, onClick = if (first != null) vm::showTimers else null,
+        scene = ring?.let { r -> fun DrawScope.(t: Float) { timerRing(r, nowMs, compact) } },
+    ) {
         TileLabel("TIMER", if (first != null) Tempo.Orange else Tempo.Muted)
         if (first != null) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -376,10 +437,20 @@ private fun TimerTile(vm: MainViewModel, compact: Boolean, modifier: Modifier) {
 
 // ---------- building blocks ----------
 @Composable
-private fun Tile(modifier: Modifier, hot: Boolean = false, onClick: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
+private fun Tile(
+    modifier: Modifier, hot: Boolean = false, onClick: (() -> Unit)?,
+    /** Drawn behind the text; gets the tile clock in seconds (0 when still). */
+    scene: (DrawScope.(Float) -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val shape = RoundedCornerShape(22.dp)
+    val clock = LocalTileClock.current
     val body: @Composable () -> Unit = {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(3.dp), content = content)
+        Column(
+            Modifier.then(if (scene != null) Modifier.drawBehind { scene(clock?.value ?: 0f) } else Modifier)
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp), content = content,
+        )
     }
     val bg = if (hot) HotBg else Tempo.Card
     val line = BorderStroke(1.dp, if (hot) HotLine else Tempo.Line)
@@ -426,13 +497,39 @@ private fun TileButton(
 /** A list item with a box: tap the box to tick it off (with Undo). */
 @Composable
 private fun TickRow(text: String, onTick: () -> Unit) {
+    // With motion on: the tick draws in and the item is crossed out, then it goes. Without: it goes at once.
+    val animate = LocalTileClock.current != null
+    var ticked by remember(text) { mutableStateOf(false) }
+    LaunchedEffect(ticked) { if (ticked) { delay(650); onTick() } }
+    val p by animateFloatAsState(if (ticked) 1f else 0f, tween(300), label = "tick")
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 32.dp).clickable(onClick = onTick).semantics { contentDescription = "Tick off $text" },
+        Modifier.fillMaxWidth().heightIn(min = 32.dp)
+            .clickable(enabled = !ticked) { if (animate) ticked = true else onTick() }
+            .semantics { contentDescription = "Tick off $text" },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(18.dp).clip(RoundedCornerShape(5.dp)).border(1.5.dp, CheckLine, RoundedCornerShape(5.dp)))
+        Box(
+            Modifier.size(18.dp).clip(RoundedCornerShape(5.dp)).background(Tempo.Orange.copy(alpha = p))
+                .border(1.5.dp, if (p > 0f) Tempo.Orange else CheckLine, RoundedCornerShape(5.dp))
+                .drawBehind {
+                    if (p <= 0f) return@drawBehind
+                    val a = Offset(size.width * 0.25f, size.height * 0.52f)
+                    val b = Offset(size.width * 0.43f, size.height * 0.70f)
+                    val c = Offset(size.width * 0.76f, size.height * 0.32f)
+                    val sw = 2.dp.toPx()
+                    val first = (p * 2).coerceAtMost(1f)
+                    drawLine(Tempo.OnAccent, a, a + (b - a) * first, sw, StrokeCap.Round)
+                    if (p > 0.5f) drawLine(Tempo.OnAccent, b, b + (c - b) * ((p - 0.5f) * 2), sw, StrokeCap.Round)
+                },
+        )
         Spacer(Modifier.width(8.dp))
-        Text(text, color = Tempo.Paper, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            text, color = lerp(Tempo.Paper, Tempo.Muted, p), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.drawWithContent {
+                drawContent()
+                if (p > 0f) drawLine(Tempo.Muted, Offset(0f, size.height * 0.55f), Offset(size.width * p, size.height * 0.55f), 1.5.dp.toPx())
+            },
+        )
     }
 }
 
@@ -462,6 +559,23 @@ fun DeckSettings(vm: MainViewModel) {
                     )
                 }
                 if (vm.deckHome) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().clickable { vm.changeAnimatedTiles(!vm.animatedTiles) }.padding(vertical = 6.dp),
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text("Animated tiles", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                "A quiet motion on each tile: the sky on Weather, a draining ring on Timer, a cake before a birthday. " +
+                                    "Only while Vektor is on screen; also off when Android's “Remove animations” is on.",
+                                style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted,
+                            )
+                        }
+                        Switch(
+                            checked = vm.animatedTiles, onCheckedChange = vm::changeAnimatedTiles,
+                            colors = SwitchDefaults.colors(checkedTrackColor = Tempo.Orange, checkedThumbColor = Tempo.OnAccent),
+                        )
+                    }
                     HorizontalDivider(color = Tempo.Line, modifier = Modifier.padding(vertical = 4.dp))
                     Text("Tiles: tick to show, arrows to reorder. The first three that fit go on the cover screen.", style = MaterialTheme.typography.bodySmall, color = Tempo.Muted)
                     val layout = vm.deckLayout

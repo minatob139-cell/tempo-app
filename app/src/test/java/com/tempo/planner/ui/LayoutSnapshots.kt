@@ -20,11 +20,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
@@ -234,6 +236,32 @@ class LayoutSnapshots(private val c: Cfg) {
                 (com.tempo.planner.data.Extras::class.java.getDeclaredField("_lists").apply { isAccessible = true }.get(com.tempo.planner.data.Extras)
                     as kotlinx.coroutines.flow.MutableStateFlow<List<com.tempo.planner.core.ListItem>>).value = emptyList()
                 DeckHome(vm(), emptyList(), OrbState.IDLE) {}
+            }
+        }
+    }
+
+    /** Every weather scene of the Deck's Weather tile, drawn as a still frame. */
+    @Test
+    fun weatherScenes() {
+        if (c.cover) return
+        shot("weather_scenes") {
+            androidx.compose.foundation.layout.Column(
+                androidx.compose.ui.Modifier.background(Tempo.Ink).padding(12.dp),
+            ) {
+                com.tempo.planner.core.WeatherScene.values().toList().chunked(2).forEach { row ->
+                    androidx.compose.foundation.layout.Row {
+                        row.forEach { k ->
+                            androidx.compose.foundation.layout.Box(
+                                androidx.compose.ui.Modifier.weight(1f).height(96.dp).padding(4.dp)
+                                    .background(Tempo.Card, androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
+                                    .drawBehind { weatherScene(k, 1.3f, compact = false) }
+                                    .padding(14.dp),
+                            ) {
+                                androidx.compose.material3.Text(k.name.lowercase(), color = Tempo.Paper)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

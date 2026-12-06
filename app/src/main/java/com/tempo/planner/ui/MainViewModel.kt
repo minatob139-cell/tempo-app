@@ -53,6 +53,7 @@ import com.tempo.planner.core.Place
 import com.tempo.planner.core.PlaceReminder
 import com.tempo.planner.core.Places
 import com.tempo.planner.core.WeatherAsk
+import com.tempo.planner.core.WeatherFreshness
 import com.tempo.planner.core.WeatherSpeech
 import com.tempo.planner.core.VoiceParser
 import com.tempo.planner.data.ContactBirthdaySync
@@ -288,6 +289,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val n = LocalDateTime.now()
         if (n.toLocalDate() != now.toLocalDate() && selectedDate == now.toLocalDate()) selectedDate = n.toLocalDate()
         now = n
+        // Keep the weather tile current while the app stays open (no background downloads).
+        val f = forecast
+        if (weatherInBriefing && (f == null || WeatherFreshness.due(f.fetchedAt, n)) &&
+            System.currentTimeMillis() - forecastTriedAt >= WeatherFreshness.RETRY_AFTER_MIN * 60_000L
+        ) refreshForecast()
     }
 
     private val greekUi: Boolean get() = language == "el"
@@ -493,6 +499,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // =====================================================================
     fun changeDeckHome(b: Boolean) { deckHome = b; extras.deckHome = b }
 
+    /** Settings → Home screen → Animated tiles. */
+    var animatedTiles by mutableStateOf(extras.animatedTiles)
+        private set
+    fun changeAnimatedTiles(b: Boolean) { animatedTiles = b; extras.animatedTiles = b }
+
     fun changeDeckLayout(l: DeckLayout) { deckLayout = l; extras.deckLayout = l.encode() }
 
     /** Day / Week / Month, from the Deck. */
@@ -525,12 +536,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         message = UiMessage(if (greekUi) "Το χρονόμετρο βγήκε από το Vektor" else "Timer cleared from Vektor", if (greekUi) "Ρολόι" else "Open Clock") { showTimers() }
     }
 
-    /** Loads today's forecast for the weather tile (cached for a while; online only while Weather is on). */
+    private var forecastTriedAt = 0L
+    private var forecastLoading = false
+
+    /**
+     * Loads today's forecast for the weather tile: from the phone when it's under 2 hours old, else
+     * downloaded again (online only while Weather is on). Offline, the last forecast stays on the tile.
+     */
     fun refreshForecast() {
         val ctx = getApplication<Application>()
         if (!weatherInBriefing || WeatherStore.spot(ctx) == null) { forecast = null; return }
+        if (forecastLoading) return
+        forecastLoading = true
+        forecastTriedAt = System.currentTimeMillis()
         viewModelScope.launch {
-            forecast = withContext(Dispatchers.IO) { runCatching { WeatherStore.forecast(ctx) }.getOrNull() }
+            try {
+                val f = withContext(Dispatchers.IO) { runCatching { WeatherStore.forecast(ctx) }.getOrNull() }
+                // Keep what's on the tile when the download fails and nothing is cached.
+                if (f != null || forecast?.on(LocalDate.now()) == null) forecast = f
+            } finally {
+                forecastLoading = false
+            }
         }
     }
 
