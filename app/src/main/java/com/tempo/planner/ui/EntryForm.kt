@@ -68,6 +68,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.tempo.planner.core.Category
 import com.tempo.planner.core.ClarOption
+import com.tempo.planner.core.Commitments
 import com.tempo.planner.core.Draft
 import com.tempo.planner.core.Entry
 import com.tempo.planner.core.Recurrence
@@ -113,6 +114,8 @@ fun EntryForm(
             // ----- header -----
             Text(
                 when {
+                    d.promise && state.existing != null -> "Edit promise"
+                    d.promise && state.parse == null -> "New promise"
                     state.existing != null -> "Edit"
                     state.parse != null -> "Here's what I understood"
                     else -> "New entry"
@@ -152,144 +155,148 @@ fun EntryForm(
                 }
             }
 
-            // ----- title -----
-            OutlinedTextField(
-                value = d.title,
-                onValueChange = { t -> onUpdate { it.copy(title = t) } },
-                label = { Text("What") },
-                maxLines = 3,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (state.parse == null && state.existing == null && d.title.isNotBlank()) {
-                TextButton(onClick = { onParseText(d.title) }) { Text("✨ Understand this sentence (date, time, repeat…)") }
-            }
-
-            // ----- timed vs task -----
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(
-                    selected = d.time != null,
-                    onClick = { onUpdate { if (it.time != null) it else it.copy(time = nextHalfHour(), reminders = if (it.reminders.isEmpty()) listOf(15) else it.reminders) } },
-                    shape = SegmentedButtonDefaults.itemShape(0, 2),
-                ) { Text("At a time") }
-                SegmentedButton(
-                    selected = d.time == null,
-                    onClick = { onUpdate { it.copy(time = null) } },
-                    shape = SegmentedButtonDefaults.itemShape(1, 2),
-                ) { Text("Anytime task") }
-            }
-
-            // ----- date -----
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalIconButton(onClick = { onUpdate { it.copy(date = it.date.minusDays(1)) } }, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Filled.KeyboardArrowLeft, "Previous day")
-                }
-                Surface(
-                    onClick = { showDate = true }, shape = RoundedCornerShape(16.dp), color = Tempo.CardHigh,
-                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                ) {
-                    Column(Modifier.padding(vertical = 10.dp, horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(dayLabel(d.date, today), style = MaterialTheme.typography.titleMedium)
-                        Text(d.date.format(FULL_DATE), style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
-                    }
-                }
-                FilledTonalIconButton(onClick = { onUpdate { it.copy(date = it.date.plusDays(1)) } }, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Filled.KeyboardArrowRight, "Next day")
-                }
-            }
-
-            // ----- time -----
-            if (d.time != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    FilledTonalButton(onClick = { onUpdate { it.copy(time = it.time?.minusMinutes(15)) } }, modifier = Modifier.height(48.dp)) { Text("−15") }
-                    Box(
-                        Modifier.weight(1f).padding(horizontal = 8.dp).clip(RoundedCornerShape(16.dp)).background(Tempo.brandSoft)
-                            .clickable { showTime = true }.padding(vertical = 6.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(d.time.format(HHMM), style = MaterialTheme.typography.headlineMedium, color = Color.White, textAlign = TextAlign.Center)
-                    }
-                    FilledTonalButton(onClick = { onUpdate { it.copy(time = it.time?.plusMinutes(15)) } }, modifier = Modifier.height(48.dp)) { Text("+15") }
-                }
-            }
-
-            // ----- reminders -----
-            Label(if (d.time != null) "Remind me (pick any)" else "Remind me")
-            if (d.time != null) {
-                val options = listOf(0, 5, 10, 15, 30, 60, 120, 1440)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    PillChip("Off", d.reminders.isEmpty(), compact) { onUpdate { it.copy(reminders = emptyList()) } }
-                    options.forEach { m ->
-                        val on = m in d.reminders
-                        PillChip(offsetLabel(m), on, compact) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onUpdate { it.copy(reminders = if (on) it.reminders - m else (it.reminders + m)) }
-                        }
-                    }
-                }
+            if (d.promise) {
+                PromiseFields(state, compact, today, onUpdate, onOpenDate = { showDate = true }, onOtherTime = { showTaskTime = true }, onDelete = onDelete)
             } else {
-                val t = d.taskReminderTime
-                val presets = listOf(LocalTime.of(8, 0), LocalTime.of(9, 0), LocalTime.of(12, 0), LocalTime.of(17, 0), LocalTime.of(20, 0))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    PillChip("Off", t == null, compact) { onUpdate { it.copy(taskReminderTime = null) } }
-                    presets.forEach { p -> PillChip(p.format(HHMM), t == p, compact) { onUpdate { it.copy(taskReminderTime = p) } } }
-                    PillChip(if (t != null && t !in presets) t.format(HHMM) else "Other…", t != null && t !in presets, compact) { showTaskTime = true }
+                // ----- title -----
+                OutlinedTextField(
+                    value = d.title,
+                    onValueChange = { t -> onUpdate { it.copy(title = t) } },
+                    label = { Text("What") },
+                    maxLines = 3,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (state.parse == null && state.existing == null && d.title.isNotBlank()) {
+                    TextButton(onClick = { onParseText(d.title) }) { Text("✨ Understand this sentence (date, time, repeat…)") }
                 }
-            }
 
-            if (compact) {
-                TextButton(onClick = { more = !more }) { Text(if (more) "Fewer details" else "More: repeat, place, notes") }
-            }
-            if (more) {
-                Label("Repeat")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf(Recurrence.NONE to "Once", Recurrence.DAILY to "Daily", Recurrence.WEEKLY to "Weekly", Recurrence.MONTHLY to "Monthly", Recurrence.YEARLY to "Yearly").forEach { (r, l) ->
-                        PillChip(l, d.recurrence == r, compact) {
-                            onUpdate { it.copy(recurrence = r, weekDays = if (r == Recurrence.WEEKLY && it.weekDays.isEmpty()) setOf(it.date.dayOfWeek) else it.weekDays) }
+                // ----- timed vs task -----
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SegmentedButton(
+                        selected = d.time != null,
+                        onClick = { onUpdate { if (it.time != null) it else it.copy(time = nextHalfHour(), reminders = if (it.reminders.isEmpty()) listOf(15) else it.reminders) } },
+                        shape = SegmentedButtonDefaults.itemShape(0, 2),
+                    ) { Text("At a time") }
+                    SegmentedButton(
+                        selected = d.time == null,
+                        onClick = { onUpdate { it.copy(time = null) } },
+                        shape = SegmentedButtonDefaults.itemShape(1, 2),
+                    ) { Text("Anytime task") }
+                }
+
+                // ----- date -----
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FilledTonalIconButton(onClick = { onUpdate { it.copy(date = it.date.minusDays(1)) } }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Filled.KeyboardArrowLeft, "Previous day")
+                    }
+                    Surface(
+                        onClick = { showDate = true }, shape = RoundedCornerShape(16.dp), color = Tempo.CardHigh,
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                    ) {
+                        Column(Modifier.padding(vertical = 10.dp, horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(dayLabel(d.date, today), style = MaterialTheme.typography.titleMedium)
+                            Text(d.date.format(FULL_DATE), style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
                         }
                     }
-                }
-                if (d.recurrence == Recurrence.WEEKLY) WeekdayPicker(d.weekDays.ifEmpty { setOf(d.date.dayOfWeek) }) { s -> onUpdate { it.copy(weekDays = s) } }
-                if (d.recurrence == Recurrence.MONTHLY) {
-                    val wk = Entry.weekOfMonth(d.date)
-                    val isLast = d.date.plusDays(7).month != d.date.month
-                    val dow = d.date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        PillChip("On day ${d.date.dayOfMonth}", d.monthlyWeek == null, compact) { onUpdate { it.copy(monthlyWeek = null) } }
-                        if (wk <= 4) PillChip("${ordinal(wk)} $dow", d.monthlyWeek == wk, compact) { onUpdate { it.copy(monthlyWeek = wk) } }
-                        if (isLast) PillChip("Last $dow", d.monthlyWeek == -1, compact) { onUpdate { it.copy(monthlyWeek = -1) } }
+                    FilledTonalIconButton(onClick = { onUpdate { it.copy(date = it.date.plusDays(1)) } }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Filled.KeyboardArrowRight, "Next day")
                     }
                 }
 
-                if (d.recurrence == Recurrence.YEARLY || d.advanceDays > 0) {
-                    Label("Early reminder")
+                // ----- time -----
+                if (d.time != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        FilledTonalButton(onClick = { onUpdate { it.copy(time = it.time?.minusMinutes(15)) } }, modifier = Modifier.height(48.dp)) { Text("−15") }
+                        Box(
+                            Modifier.weight(1f).padding(horizontal = 8.dp).clip(RoundedCornerShape(16.dp)).background(Tempo.brandSoft)
+                                .clickable { showTime = true }.padding(vertical = 6.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(d.time.format(HHMM), style = MaterialTheme.typography.headlineMedium, color = Color.White, textAlign = TextAlign.Center)
+                        }
+                        FilledTonalButton(onClick = { onUpdate { it.copy(time = it.time?.plusMinutes(15)) } }, modifier = Modifier.height(48.dp)) { Text("+15") }
+                    }
+                }
+
+                // ----- reminders -----
+                Label(if (d.time != null) "Remind me (pick any)" else "Remind me")
+                if (d.time != null) {
+                    val options = listOf(0, 5, 10, 15, 30, 60, 120, 1440)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf(0 to "Off", 1 to "1 day before", 3 to "3 days before", 7 to "1 week before").forEach { (n, l) ->
-                            PillChip(l, d.advanceDays == n, compact) {
-                                onUpdate { it.copy(advanceDays = n, taskReminderTime = if (n > 0 && it.time == null) it.taskReminderTime ?: FLEX_REMINDER_TIME else it.taskReminderTime) }
+                        PillChip("Off", d.reminders.isEmpty(), compact) { onUpdate { it.copy(reminders = emptyList()) } }
+                        options.forEach { m ->
+                            val on = m in d.reminders
+                            PillChip(offsetLabel(m), on, compact) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onUpdate { it.copy(reminders = if (on) it.reminders - m else (it.reminders + m)) }
                             }
                         }
                     }
+                } else {
+                    val t = d.taskReminderTime
+                    val presets = listOf(LocalTime.of(8, 0), LocalTime.of(9, 0), LocalTime.of(12, 0), LocalTime.of(17, 0), LocalTime.of(20, 0))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        PillChip("Off", t == null, compact) { onUpdate { it.copy(taskReminderTime = null) } }
+                        presets.forEach { p -> PillChip(p.format(HHMM), t == p, compact) { onUpdate { it.copy(taskReminderTime = p) } } }
+                        PillChip(if (t != null && t !in presets) t.format(HHMM) else "Other…", t != null && t !in presets, compact) { showTaskTime = true }
+                    }
                 }
 
-                Label("Type")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillChip("Work", d.category == Category.WORK, compact) { onUpdate { it.copy(category = Category.WORK) } }
-                    PillChip("Personal", d.category == Category.PERSONAL, compact) { onUpdate { it.copy(category = Category.PERSONAL) } }
+                if (compact) {
+                    TextButton(onClick = { more = !more }) { Text(if (more) "Fewer details" else "More: repeat, place, notes") }
                 }
+                if (more) {
+                    Label("Repeat")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(Recurrence.NONE to "Once", Recurrence.DAILY to "Daily", Recurrence.WEEKLY to "Weekly", Recurrence.MONTHLY to "Monthly", Recurrence.YEARLY to "Yearly").forEach { (r, l) ->
+                            PillChip(l, d.recurrence == r, compact) {
+                                onUpdate { it.copy(recurrence = r, weekDays = if (r == Recurrence.WEEKLY && it.weekDays.isEmpty()) setOf(it.date.dayOfWeek) else it.weekDays) }
+                            }
+                        }
+                    }
+                    if (d.recurrence == Recurrence.WEEKLY) WeekdayPicker(d.weekDays.ifEmpty { setOf(d.date.dayOfWeek) }) { s -> onUpdate { it.copy(weekDays = s) } }
+                    if (d.recurrence == Recurrence.MONTHLY) {
+                        val wk = Entry.weekOfMonth(d.date)
+                        val isLast = d.date.plusDays(7).month != d.date.month
+                        val dow = d.date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            PillChip("On day ${d.date.dayOfMonth}", d.monthlyWeek == null, compact) { onUpdate { it.copy(monthlyWeek = null) } }
+                            if (wk <= 4) PillChip("${ordinal(wk)} $dow", d.monthlyWeek == wk, compact) { onUpdate { it.copy(monthlyWeek = wk) } }
+                            if (isLast) PillChip("Last $dow", d.monthlyWeek == -1, compact) { onUpdate { it.copy(monthlyWeek = -1) } }
+                        }
+                    }
 
-                OutlinedTextField(
-                    value = d.location.orEmpty(), onValueChange = { v -> onUpdate { it.copy(location = v) } },
-                    label = { Text("Location (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = d.notes.orEmpty(), onValueChange = { v -> onUpdate { it.copy(notes = v) } },
-                    label = { Text("Notes (optional)") }, maxLines = 5, modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                )
-                if (onDelete != null) {
-                    TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                        Text(if (state.isRecurringEdit && state.scope == Scope.THIS) "Delete this occurrence" else "Delete")
+                    if (d.recurrence == Recurrence.YEARLY || d.advanceDays > 0) {
+                        Label("Early reminder")
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf(0 to "Off", 1 to "1 day before", 3 to "3 days before", 7 to "1 week before").forEach { (n, l) ->
+                                PillChip(l, d.advanceDays == n, compact) {
+                                    onUpdate { it.copy(advanceDays = n, taskReminderTime = if (n > 0 && it.time == null) it.taskReminderTime ?: FLEX_REMINDER_TIME else it.taskReminderTime) }
+                                }
+                            }
+                        }
+                    }
+
+                    Label("Type")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PillChip("Work", d.category == Category.WORK, compact) { onUpdate { it.copy(category = Category.WORK) } }
+                        PillChip("Personal", d.category == Category.PERSONAL, compact) { onUpdate { it.copy(category = Category.PERSONAL) } }
+                    }
+
+                    OutlinedTextField(
+                        value = d.location.orEmpty(), onValueChange = { v -> onUpdate { it.copy(location = v) } },
+                        label = { Text("Location (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = d.notes.orEmpty(), onValueChange = { v -> onUpdate { it.copy(notes = v) } },
+                        label = { Text("Notes (optional)") }, maxLines = 5, modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    )
+                    if (onDelete != null) {
+                        TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                            Text(if (state.isRecurringEdit && state.scope == Scope.THIS) "Delete this occurrence" else "Delete")
+                        }
                     }
                 }
             }
@@ -307,7 +314,7 @@ fun EntryForm(
                     onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onSave() },
                     enabled = state.canSave,
                     modifier = Modifier.weight(1f).height(if (compact) 56.dp else 52.dp),
-                ) { Text(if (state.existing != null) "Save changes" else "Save") }
+                ) { Text(if (state.existing != null) "Save changes" else if (d.promise) "Save promise" else "Save") }
             }
         }
     }
@@ -347,6 +354,80 @@ fun EntryForm(
             dismissButton = { TextButton(onClick = { showTime = false; showTaskTime = false }) { Text("Cancel") } },
             text = { if (compact) TimeInput(state = st) else TimePicker(state = st) },
         )
+    }
+}
+
+/** The promise form: what, to whom, by when, and when to be nudged (the day before and on the day). */
+@Composable
+private fun PromiseFields(
+    state: FormState,
+    compact: Boolean,
+    today: LocalDate,
+    onUpdate: ((Draft) -> Draft) -> Unit,
+    onOpenDate: () -> Unit,
+    onOtherTime: () -> Unit,
+    onDelete: (() -> Unit)?,
+) {
+    val d = state.draft
+    OutlinedTextField(
+        value = d.title,
+        onValueChange = { t -> onUpdate { it.copy(title = t) } },
+        label = { Text("What did you promise?") },
+        placeholder = { Text("Send the numbers", color = Tempo.Muted) },
+        maxLines = 3,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    OutlinedTextField(
+        value = d.promisedTo.orEmpty(),
+        onValueChange = { v ->
+            // A spoken promise already has "for Maria" in its title: take it off before the person changes.
+            onUpdate { if (state.parse != null) it.copy(title = Commitments.whatOf(it.title, it.promisedTo), promisedTo = v) else it.copy(promisedTo = v) }
+        },
+        label = { Text("To whom (optional)") },
+        placeholder = { Text("Maria", color = Tempo.Muted) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+        modifier = Modifier.fillMaxWidth(),
+    )
+
+    Label("Due by")
+    val quick = remember(today) { Commitments.deadlineQuestion(today).options }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        PillChip("Today", d.date == today, compact) { onUpdate { it.copy(date = today) } }
+        quick.forEach { o -> PillChip(o.label.substringBefore(" ("), d.date == o.date, compact) { onUpdate { it.copy(date = o.date!!) } } }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        FilledTonalIconButton(onClick = { onUpdate { it.copy(date = it.date.minusDays(1)) } }, modifier = Modifier.size(48.dp)) {
+            Icon(Icons.Filled.KeyboardArrowLeft, "Previous day")
+        }
+        Surface(onClick = onOpenDate, shape = RoundedCornerShape(16.dp), color = Tempo.CardHigh, modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
+            Column(Modifier.padding(vertical = 10.dp, horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(dayLabel(d.date, today), style = MaterialTheme.typography.titleMedium)
+                Text(d.date.format(FULL_DATE), style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
+            }
+        }
+        FilledTonalIconButton(onClick = { onUpdate { it.copy(date = it.date.plusDays(1)) } }, modifier = Modifier.size(48.dp)) {
+            Icon(Icons.Filled.KeyboardArrowRight, "Next day")
+        }
+    }
+
+    Label("Remind me at")
+    val t = d.taskReminderTime
+    val presets = listOf(LocalTime.of(8, 0), LocalTime.of(9, 0), LocalTime.of(12, 0), LocalTime.of(17, 0))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        PillChip("Off", t == null, compact) { onUpdate { it.copy(taskReminderTime = null) } }
+        presets.forEach { p -> PillChip(p.format(HHMM), t == p, compact) { onUpdate { it.copy(taskReminderTime = p) } } }
+        PillChip(if (t != null && t !in presets) t.format(HHMM) else "Other…", t != null && t !in presets, compact) { onOtherTime() }
+    }
+    if (t != null) {
+        Text(
+            if (d.date.minusDays(1).isBefore(today)) "On the day, at ${t.format(HHMM)}." else "The day before, and on the day, at ${t.format(HHMM)}.",
+            style = MaterialTheme.typography.bodySmall, color = Tempo.Muted,
+        )
+    }
+    if (onDelete != null) {
+        TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Delete") }
     }
 }
 
