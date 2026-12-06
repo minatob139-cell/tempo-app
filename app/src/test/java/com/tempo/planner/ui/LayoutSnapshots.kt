@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -257,12 +259,23 @@ class LayoutSnapshots(private val c: Cfg) {
     @Test
     fun permissionRows() {
         if (c.landscape) return
-        paparazzi.unsafeUpdateConfig(deviceConfig = deviceFor(c.h * 2))
+        // The cover screen is short: render it taller so every row is in the picture.
+        if (c.cover) paparazzi.unsafeUpdateConfig(deviceConfig = deviceFor(c.h * 3))
         val pad = if (c.cover) 12.dp else 20.dp
-        shot("settings_permission_rows") {
-            Column(Modifier.padding(horizontal = pad, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        @Composable
+        fun page(content: @Composable () -> Unit) =
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = pad, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) { content() }
+        shot("settings_contacts_rows") {
+            page {
                 ContactBirthdaysCard(vm(), allowed = false, blocked = false, onAllow = {}, onOpenSettings = {})
                 ContactBirthdaysCard(vm(), allowed = false, blocked = true, onAllow = {}, onOpenSettings = {})
+            }
+        }
+        shot("settings_status_rows") {
+            page {
                 PremiumCard(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         PlaceRow("Home", isSet = true, onClear = {}, onHere = {})
