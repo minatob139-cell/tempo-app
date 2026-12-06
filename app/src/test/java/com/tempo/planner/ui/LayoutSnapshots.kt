@@ -27,6 +27,7 @@ import com.android.resources.ScreenOrientation
 import com.tempo.planner.R
 import com.tempo.planner.core.AnswerLine
 import com.tempo.planner.core.Category
+import com.tempo.planner.core.Commitments
 import com.tempo.planner.core.Draft
 import com.tempo.planner.core.Entry
 import com.tempo.planner.core.Headline
@@ -268,6 +269,8 @@ class LayoutSnapshots(private val c: Cfg) {
             "form_edit_series" to FormState(Draft(title = "Call with Visa", date = TODAY, time = LocalTime.of(12, 30), recurrence = Recurrence.WEEKLY), existing = sample()[3], occurrence = TODAY),
             "form_birthday" to VoiceParser.parse("Maria's birthday is on 12 March", NOW).let { FormState(it.draft, it) },
             "form_edit" to FormState(Draft(title = existing.title, date = existing.date, time = existing.time, location = existing.location, reminders = existing.reminders), existing = existing),
+            "form_promise_new" to FormState(Commitments.newDraft(TODAY, LocalTime.of(9, 0))),
+            "form_promise_filled" to FormState(Commitments.newDraft(TODAY, LocalTime.of(9, 0)).copy(title = "Send the Q4 numbers", promisedTo = "Maria", date = TODAY.plusDays(4))),
         ).forEach { (name, f) ->
             shot(name) {
                 Column(Modifier.fillMaxSize()) {
@@ -276,6 +279,16 @@ class LayoutSnapshots(private val c: Cfg) {
                 }
             }
         }
+    }
+
+    @Test
+    fun promises() {
+        val open = listOf(
+            Entry(title = "Send the Q4 numbers for Maria", date = TODAY.plusDays(1), promise = true, promisedTo = "Maria", taskReminderTime = LocalTime.of(9, 0)),
+            Entry(title = "Τα συμβόλαια για τον Νίκο", date = TODAY.plusDays(4), promise = true, promisedTo = "Νίκο", taskReminderTime = LocalTime.of(9, 0)),
+        )
+        shot("promises") { PromisesScreen(vm(), open, c.cover) }
+        shot("promises_empty") { PromisesScreen(vm(), emptyList(), c.cover) }
     }
 
     @Test
