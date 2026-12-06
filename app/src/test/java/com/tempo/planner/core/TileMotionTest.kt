@@ -61,7 +61,21 @@ class TileMotionTest {
         assertEquals(TileMotion.BirthdayMotion.PARTY, TileMotion.birthday(0))
         assertEquals(TileMotion.BirthdayMotion.CAKE, TileMotion.birthday(3))
         assertEquals(TileMotion.BirthdayMotion.CAKE, TileMotion.birthday(7))
-        assertNull(TileMotion.birthday(8))
+        assertEquals(TileMotion.BirthdayMotion.GIFT, TileMotion.birthday(8))
+        assertEquals(TileMotion.BirthdayMotion.GIFT, TileMotion.birthday(18))
+    }
+
+    @Test fun noteTypesOnceThenTheCursorGoes() {
+        assertEquals(0, TileMotion.typed(4, 0))
+        assertEquals(2, TileMotion.typed(4, 100))
+        assertEquals(4, TileMotion.typed(4, 10_000))
+        assertTrue(TileMotion.caretOn(4, 100)) // typing
+        // After typing: blinks for a moment, then stays off.
+        val done = 4 * TileMotion.TYPE_MS_PER_CHAR
+        assertFalse(TileMotion.caretOn(4, done + 100))
+        assertTrue(TileMotion.caretOn(4, done + 500))
+        assertFalse(TileMotion.caretOn(4, done + TileMotion.CARET_AFTER_MS))
+        assertFalse(TileMotion.caretOn(4, 60_000))
     }
 
     @Test fun windIsParsed() {

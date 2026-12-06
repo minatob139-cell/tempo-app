@@ -43,13 +43,30 @@ object TileMotion {
         return ((t.endsAt - nowMillis).toFloat() / total).coerceIn(0f, 1f)
     }
 
-    enum class BirthdayMotion { CAKE, PARTY }
+    enum class BirthdayMotion { GIFT, CAKE, PARTY }
 
-    /** A small cake in the week before; on the day the cake with confetti (PARTY); nothing further off. */
-    fun birthday(daysToGo: Long): BirthdayMotion? = when (daysToGo) {
-        0L -> BirthdayMotion.PARTY
-        in 1L..7L -> BirthdayMotion.CAKE
-        else -> null
+    /** A gift further off, a small cake in the week before, on the day the cake with confetti (PARTY). */
+    fun birthday(daysToGo: Long): BirthdayMotion = when {
+        daysToGo <= 0L -> BirthdayMotion.PARTY
+        daysToGo <= 7L -> BirthdayMotion.CAKE
+        else -> BirthdayMotion.GIFT
+    }
+
+    /** Notes tile: the latest note types itself in once, at this speed, then the cursor blinks a little and goes. */
+    const val TYPE_MS_PER_CHAR = 45L
+    const val CARET_AFTER_MS = 1_600L
+    const val BLINK_MS = 400L
+
+    /** How many characters of a [length]-character note are shown [elapsedMs] after it appeared. */
+    fun typed(length: Int, elapsedMs: Long): Int = (elapsedMs / TYPE_MS_PER_CHAR).toInt().coerceIn(0, length)
+
+    /** Cursor while typing, then a few blinks, then gone for good, so the tile never looks stuck. */
+    fun caretOn(length: Int, elapsedMs: Long): Boolean {
+        val done = length * TYPE_MS_PER_CHAR
+        if (elapsedMs < done) return true
+        val after = elapsedMs - done
+        if (after >= CARET_AFTER_MS) return false
+        return (after / BLINK_MS) % 2 == 1L
     }
 
     /** Frames per second for the tile scenes: slow motion needs few, and fewer frames save battery. */

@@ -262,7 +262,8 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
             val left = next?.let { TileMotion.nextLeft(Duration.between(d.now, it.second).toMinutes()) }
             Tile(
                 modifier, hot = true, onClick = next?.let { { vm.edit(it.first, it.second.toLocalDate()) } },
-                scene = left?.let { l -> fun DrawScope.(t: Float) { nextLine(l, t) } },
+                // Further off: a soft light sweeps across now and then.
+                scene = left?.let { l -> fun DrawScope.(t: Float) { nextLine(l, t) } } ?: fun DrawScope.(t: Float) { nextSheen(t) },
             ) {
                 if (next == null) {
                     TileLabel("NEXT UP", Tempo.Orange)
@@ -326,7 +327,7 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
             }
         }
         DeckTile.SHOPPING -> {
-            Tile(modifier, onClick = { vm.openLists(Lists.SHOPPING) }) {
+            Tile(modifier, onClick = { vm.openLists(Lists.SHOPPING) }, scene = fun DrawScope.(t: Float) { basket(t) }) {
                 TileLabel("SHOPPING" + if (d.shopping.isNotEmpty()) " · ${d.shopping.size}" else "")
                 if (d.shopping.isEmpty()) {
                     TileSmall(if (compact) "Empty" else "Empty. Say “add milk to the shopping list”.", maxLines = 3)
@@ -338,7 +339,8 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
             }
         }
         DeckTile.PROMISES -> {
-            Tile(modifier, onClick = { vm.screen = Screen.PROMISES }) {
+            val anyOpen = d.promises.isNotEmpty()
+            Tile(modifier, onClick = { vm.screen = Screen.PROMISES }, scene = fun DrawScope.(t: Float) { promiseRing(t, anyOpen) }) {
                 TileLabel("PROMISES" + if (d.promises.isNotEmpty()) " · ${d.promises.size}" else "")
                 if (d.promises.isEmpty()) TileSmall("None open")
                 d.promises.take(if (compact) 1 else 2).forEach { p ->
@@ -357,6 +359,7 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
             Tile(
                 modifier, onClick = b?.let { { vm.edit(it.first, it.second) } },
                 scene = when (party) {
+                    TileMotion.BirthdayMotion.GIFT -> fun DrawScope.(t: Float) { gift(t) }
                     TileMotion.BirthdayMotion.CAKE -> fun DrawScope.(t: Float) { cake(t) }
                     TileMotion.BirthdayMotion.PARTY -> fun DrawScope.(t: Float) { confetti(t); cake(t) }
                     null -> null
@@ -368,8 +371,8 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
                 } else {
                     Text(
                         b.first.title, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        // Keep the name clear of the cake in the corner.
-                        modifier = Modifier.padding(end = if (party != null) 44.dp else 0.dp),
+                        // Keep the name clear of the cake in the corner (the gift sits in the label row).
+                        modifier = Modifier.padding(end = if (party == TileMotion.BirthdayMotion.GIFT || party == null) 0.dp else 44.dp),
                     )
                     TileSmall(PersonalDates.earlyText(b.second, today))
                 }
@@ -378,13 +381,12 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
         DeckTile.NOTES -> {
             Tile(modifier, onClick = { vm.openLists(Lists.NOTES) }) {
                 TileLabel("NOTES" + if (d.notes.isNotEmpty()) " · ${d.notes.size}" else "")
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        d.notes.firstOrNull()?.text ?: "No notes yet. Say “note: …”", color = if (d.notes.isEmpty()) Tempo.Muted else Tempo.Paper,
-                        style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (d.notes.isNotEmpty()) BlinkingCaret(modifier = Modifier.padding(start = 2.dp, bottom = 3.dp))
+                if (d.notes.isEmpty()) {
+                    TileSmall("No notes yet. Say “note: …”", maxLines = 3)
+                } else {
+                    // The newest note types itself in once; the one before it sits under it, dimmer.
+                    TypedText(d.notes[0].text, Tempo.Paper, MaterialTheme.typography.bodyMedium, maxLines = if (compact || d.notes.size == 1) 3 else 2)
+                    if (!compact && d.notes.size > 1) TileSmall(d.notes[1].text, maxLines = 1)
                 }
             }
         }
@@ -407,7 +409,8 @@ private fun TimerTile(vm: MainViewModel, compact: Boolean, modifier: Modifier) {
     val ring = first?.let { TileMotion.timerLeft(it, nowMs) }
     Tile(
         modifier, onClick = if (first != null) vm::showTimers else null,
-        scene = ring?.let { r -> fun DrawScope.(t: Float) { timerRing(r, nowMs, compact) } },
+        // Running: a ring that drains. Waiting: a small stopwatch ticking round.
+        scene = ring?.let { r -> fun DrawScope.(t: Float) { timerRing(r, nowMs, compact) } } ?: fun DrawScope.(t: Float) { stopwatch(t) },
     ) {
         TileLabel("TIMER", if (first != null) Tempo.Orange else Tempo.Muted)
         if (first != null) {
