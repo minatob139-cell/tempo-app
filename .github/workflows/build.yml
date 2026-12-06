@@ -59,8 +59,10 @@ jobs:
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           APK=app/build/outputs/apk/release/app-release.apk
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee signing.txt
-          SIGNERS=$(grep -cE '^Signer #[0-9]+ certificate SHA-256 digest' signing.txt || true)
-          FOUND=$(grep -m1 'Signer #1 certificate SHA-256 digest' signing.txt | awk -F': ' '{print $2}' | tr -d ' :' | tr 'A-F' 'a-f')
+          SIGNERS=$(sed -n 's/^Number of signers: //p' signing.txt)
+          # apksigner prints "Signer #1 certificate SHA-256 digest: ..." or "V2 Signer: certificate SHA-256 digest: ...",
+          # depending on its version and the signature schemes in the APK. All lines must name the same certificate.
+          FOUND=$(grep -E 'certificate SHA-256 digest: ' signing.txt | awk -F': ' '{print $NF}' | tr -d ' :' | tr 'A-F' 'a-f' | sort -u || true)
           if [ "$SIGNERS" != "1" ] || [ "$FOUND" != "$EXPECTED_CERT_SHA256" ]; then
             echo "::error::APK certificate is '$FOUND' ($SIGNERS signer(s)), expected $EXPECTED_CERT_SHA256. Not publishing."
             exit 1
