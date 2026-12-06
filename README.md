@@ -1,6 +1,6 @@
 # Vektor: personal voice scheduler for the Galaxy Z Flip6
 
-Version 0.6.1 · Kotlin + Jetpack Compose · Android 8.0+ (made for Android 14–16 / One UI 6.1–8)
+Version 0.6.2 · Kotlin + Jetpack Compose · Android 8.0+ (made for Android 14–16 / One UI 6.1–8)
 
 Vektor (called Tempo until v0.2) is a private, voice-first planner. You talk to it in English or Greek, it writes the appointment or task, reminds you on time and reads your day back to you. It keeps its **own schedule on the phone** (no Google, Outlook or Samsung Calendar sync, no account) and is built for one person's daily use, not for sale.
 
@@ -27,6 +27,15 @@ Every change that reaches the `main` branch is built automatically by GitHub Act
 3. To update later, do the same with the newer release. It installs over the current app; your schedule and settings stay.
 
 Updates install over each other only because every release is signed with the same permanent key. Never uninstall to "fix" an update: uninstalling deletes the schedule. Make a backup first (Settings → Backup & privacy).
+
+### New in 0.6.2
+- **Reminders** stay on time across the summer/winter clock change.
+- **End of the day:** "move everything to tomorrow" never moves promises, the notification moves only what it listed, and there is **Undo**.
+- **Text messages:** Vektor says **Sent** only once Android confirms it, and explains a failure.
+- **Restore** replaces everything from the backup (lists, notes and places too) and finishes even if the phone switches off midway.
+- **Place reminders** show whether they are active, with **Try again** if not.
+- **Releases** are checked to carry Vektor's permanent signature before they are published.
+- Clearer privacy note on speech recognition.
 
 ### New in 0.6.1
 - **Deck:** every tile now has its own small animation, also on a quiet day. The newest note types itself in once, then stays still, and the Notes tile shows your two newest notes.
