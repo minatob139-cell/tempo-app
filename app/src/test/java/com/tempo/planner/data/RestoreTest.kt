@@ -50,6 +50,25 @@ class RestoreTest {
         assertEquals(true, after[SecurityKeys.APP_LOCK])
     }
 
+    @Test fun alertSoundsAndAnimatedTilesComeFromTheBackup() {
+        val phone = mapOf<String, Any>("sound_starting" to "vektor:glass", "animatedTiles" to false, "sound_wrap" to "silent")
+        // A v0.6 backup with its own choices: they are written, the phone's other sound choice is removed (back to default).
+        val v06 = mapOf<String, Any>("sound_starting" to "vektor:beacon", "animatedTiles" to true)
+        val plan = BackupFile.restorePlan(phone, v06)
+        assertEquals(v06, plan.put)
+        assertEquals(setOf("sound_wrap"), plan.remove)
+        // A v0.5 backup knows neither setting: both go back to their defaults.
+        val v05 = BackupFile.restorePlan(phone, mapOf("language" to "en"))
+        assertEquals(setOf("sound_starting", "animatedTiles", "sound_wrap"), v05.remove)
+    }
+
+    @Test fun backupRoundTripKeepsNewSettings() {
+        val c = BackupContents(emptyList(), mapOf("sound_birthday" to "vektor:chime", "animatedTiles" to false, "placeReminders" to "[]"),
+            LocalDateTime.of(2026, 12, 6, 21, 0), "0.6.1")
+        val back = BackupFile.parse(BackupFile.build(c))
+        assertEquals(c.settings, back.settings)
+    }
+
     @Test fun deviceOnlyKeysInABackupAreIgnored() {
         val plan = BackupFile.restorePlan(phoneSettings, backupSettings + (SecurityKeys.APP_LOCK to false))
         assertFalse(SecurityKeys.APP_LOCK in plan.put)
