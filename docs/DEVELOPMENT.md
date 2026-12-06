@@ -21,7 +21,7 @@ app/src/main/java/com/tempo/planner/
               Assistant, ReadBack, GamePlan, Commitments (promises), DayModes (wrap, quiet, countdown, birthdays), Fold,
               Dial, DayLine, QuickAdd, Voices, News/NewsFetcher, BackupCrypto, Privacy,
               Calling ("call Maria", Greek ⇄ English name matching),
-              Weather (Open-Meteo forecast + speech), Lists (lists and notes), Clock (timers, alarms),
+              Weather (Open-Meteo forecast + speech), Lists (lists and notes), Clock (timers, alarms), AlertSounds,
               Places (place reminders + contact birthdays sync)
   data/       Repo (JSON storage + settings), EntryJson, BackupFile, SecurityPrefs, NewsStore,
               Extras (lists, place reminders, WeatherStore, ContactBirthdaySync)
@@ -35,6 +35,8 @@ app/src/main/java/com/tempo/planner/
 app/src/test/ Unit tests for core and data, plus LayoutSnapshots (screens at Flip6 sizes)
 ```
 Rule of thumb: new behaviour goes into `core/` with tests in `app/src/test`.
+
+Repeats: cancelling or changing one occurrence goes through `core/Series.kt` (scope THIS / FOLLOWING / ALL, each with its undo). "This and the following" ends the series with `Entry.until` (stored as `"until"` in EntryJson; entries and backups without it have no end) and, for a change, starts a new series from that day. Voice asks with `Reply.AskScope` unless the scope is said in the command.
 
 New voice command? Add an example to `core/VoiceCommands.kt` (the in-app *Voice commands* list). `VoiceCommandsTest` checks that every example, in English and Greek, reaches the right intent, and fails if a command type has no example.
 
@@ -67,6 +69,14 @@ Check that the feeds still work: `TEMPO_LIVE_FEEDS=1 ./gradlew testDebugUnitTest
 
 ---
 
+## Alert sounds
+
+- `core/AlertSounds.kt`: `AlertKind` (one per kind of alert, EN/EL labels), `SoundChoice` (phone default, silent, bundled Vektor tone, phone sound URI; saved as a short string in `tempo_settings` as `sound_<kind>`, so backups carry it), defaults, and `AlertChannels.plan()`.
+- Android fixes a channel's sound when it is created, and re-creating a deleted channel id brings back its old settings. So every kind has its own channel, and a new sound means a new id `alert_<kind>_<time code>`; the old channel of that kind is then deleted (no duplicates in Android's settings). The new channel copies importance, vibration, lights and badge from the old one (or from its parent kind the first time).
+- The pre-sounds channels `reminders_v1` and `briefing_v1` are kept as the Reminders and Briefing channels until their sound is changed, so existing settings carry over. `reminders_quiet_v1` (quiet mode) is never touched.
+- `data/AlertSoundStore.kt` keeps the channel ids (and the choice each was made with) in `tempo_channels`, which is not backed up. After a restore, a different saved choice moves that kind to a new channel.
+- Bundled sounds are `res/raw/vektor_*.ogg` (synthesized for Vektor, a few KB each), referenced by name (`android.resource://<package>/raw/<name>`) so the reference stays valid across versions. Adding one: add the file and a `VektorTone` in `VektorTones`; `BundledTonesTest` checks the file exists.
+
 ## Calls
 
 - `core/Calling.kt` turns a name into a sound key (`key()`), so «Νίκος», Nikos and Nickos meet; Greek case endings are dropped for comparison (Νίκο, Νίκου, της Μαρίας). A small nickname table adds George = Γιώργος, Mum = Μαμά and similar. Every word said must fit a word of the contact; a first name beats a surname that sounds the same; near misses ("Marina" for "Maria") are only offered with "Shall I call…?".
@@ -81,7 +91,7 @@ Check that the feeds still work: `TEMPO_LIVE_FEEDS=1 ./gradlew testDebugUnitTest
 
 Voice routing order (MainViewModel.onUtterance, mirrored in VoiceCommandsTest): help → news → weather → timers/alarms → place reminders → messages → lists/notes → calls → the assistant. Each parser only takes whole requests ("Weather station call at 3" stays an appointment); `ExtrasTest.appointmentsStillReachTheAssistant` guards that.
 
-- **Weather** (`core/Weather.kt`, `data/Extras.kt` WeatherStore): Open-Meteo, no key. Only `api.open-meteo.com` over HTTPS, no redirects, 256 KB cap, short timeouts. The position is rounded to 0.1° (about 10 km) before it's saved or sent. It comes from the phone's last known location when the app opens (ACCESS_COARSE_LOCATION, asked on the first weather question), so the morning notification can use it with the app closed; home is the fallback. Forecast cached for an hour. Briefing: spoken line after "Good morning", short line on the briefing notification.
+- **Weather** (`core/Weather.kt`, `data/Extras.kt` WeatherStore): Open-Meteo, no key. Only `api.open-meteo.com` over HTTPS, no redirects, 256 KB cap, short timeouts. The position is rounded to 0.1° (about 10 km) before it's saved or sent. It comes from the phone's last known location when the app opens (ACCESS_COARSE_LOCATION, asked on the first weather question), so the morning notification can use it with the app closed; home is the fallback. Forecast (daily + hourly temperature, code and rain chance) cached for 2 hours (`WeatherFreshness`); it is downloaded again only while the app is open (on resume, or from the 20-second tick when it is due, at most one try per 15 minutes), never in the background. Hourly wind (`wind_speed_10m`) picks the wind scene. The tile reads the current hour from the cached hourly forecast, so it follows the day without new downloads; past 3 hours old (offline) it shows "Updated HH:MM". Briefing: spoken line after "Good morning", short line on the briefing notification.
 - **Lists and notes** (`core/Lists.kt`): stored as JSON in the settings file (`lists`), so encrypted backups include them. Shopping list aliases: groceries, supermarket, «ψώνια», «σούπερ μάρκετ». "I bought milk" ticks it off only if it's on the list. Screen: list button at the top of the main screen.
 - **Timers and alarms** (`core/Clock.kt`): handed to the phone's Clock app with `AlarmClock.ACTION_SET_TIMER` / `ACTION_SET_ALARM` and `EXTRA_SKIP_UI` (permission SET_ALARM, normal). Alarms without am/pm are morning times.
 - **Place reminders** (`core/Places.kt`, `location/Geofences.kt`): home/work set in Settings → Places ("I'm here"). One geofence per place and direction with waiting reminders (150 m), none otherwise; re-registered after restart. Needs fine + background location ("Allow all the time"), asked on first use. Each reminder fires once, with a Call button for "call …".
@@ -102,3 +112,7 @@ Voice routing order (MainViewModel.onUtterance, mirrored in VoiceCommandsTest): 
 - The app's internal id stays `com.tempo.planner` (the old name Tempo) so updates install over the existing app and keep its data. Code packages and the `.tempo` backup extension also keep the old name.
 - Releases are tagged `build-N`; Android checks `versionCode` in `app/build.gradle.kts`, so raise it with every release.
 - The cloud sandbox used for development cannot download from Google Maven, so Android builds run only in GitHub Actions. Actions artifacts can't be downloaded there either; layout screenshots for the branch `claude/project-thread-wsglk5` are pushed to the `layout-shots` branch by `.github/workflows/layout-shots.yml`.
+
+## Tile motion
+
+`core/TileMotion.kt` decides which motion a Deck tile shows (weather scene for this hour, Next countdown in its last hour, timer ring, birthday cake, with confetti on the day); `TileMotionTest` covers it. `ui/TileMotionUi.kt` draws it. One clock (`ProvideTileClock`, `LocalTileClock`) runs at 30 fps only while the activity is resumed, the Settings switch *Animated tiles* is on and Android's animator scale is not 0 ("Remove animations"); otherwise tiles draw a still frame. Scenes read the clock in the draw phase only (`Tile(scene = …)` uses `drawBehind`), so frames do not recompose the tiles. Paparazzi shot `weather_scenes` shows every scene.

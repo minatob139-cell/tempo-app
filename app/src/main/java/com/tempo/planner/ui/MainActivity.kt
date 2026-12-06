@@ -391,7 +391,6 @@ fun App(vm: MainViewModel = viewModel()) {
                     EntryForm(
                         state = form, compact = isCompact, today = today,
                         onUpdate = vm::updateDraft, onAnswer = vm::answer, onParseText = vm::parseTyped,
-                        onScope = vm::setScope,
                         onSave = { speaker.stop(); dictation.cancel(); vm.save() },
                         onCancel = { speaker.stop(); dictation.cancel(); vm.dismissForm() },
                         onDelete = if (form.existing != null) ({ vm.delete() }) else null,
@@ -452,10 +451,12 @@ fun App(vm: MainViewModel = viewModel()) {
                 onSend = { m -> vm.sendMessage(m) },
                 onCancelMessage = { speaker.stop(); dictation.cancel(); vm.cancelMessage() },
                 onOpenLists = { dictation.cancel(); speaker.stop(); vm.openLists() },
+                onScope = { ask, scope -> dictation.cancel(); speaker.stop(); vm.pickScope(ask, scope) },
             )
         }
 
         if (vm.wrapOpen && form == null) WrapDialog(vm, entries)
+        vm.scopeQuestion?.let { q -> SeriesScopeDialog(q, vm.language == "el", vm::answerScope) }
 
         // HomeFull has its own snackbar above the bottom bar; everywhere else it floats here.
         val ownSnackbar = !compact && !showOverlay &&

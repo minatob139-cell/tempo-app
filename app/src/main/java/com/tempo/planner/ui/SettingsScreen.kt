@@ -143,6 +143,8 @@ fun SettingsScreen(
                 }
             }
 
+            AlertSoundsSettings()
+
             Section("Morning briefing") {
                 SwitchRow(
                     "Daily briefing", "A notification with today's plan. Tap it and Vektor reads your day.",
@@ -421,14 +423,17 @@ private fun SwitchRow(title: String, sub: String, checked: Boolean, onChange: (B
 }
 
 @Composable
-private fun StatusRow(label: String, ok: Boolean, fix: String?, onFix: (() -> Unit)?) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(44.dp)) {
-        Icon(
-            if (ok) Icons.Filled.CheckCircle else Icons.Filled.Warning, null,
-            tint = if (ok) Tempo.Green else Tempo.Amber, modifier = Modifier.size(20.dp),
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        if (!ok && fix != null && onFix != null) TextButton(onClick = onFix) { Text(fix) }
+internal fun StatusRow(label: String, ok: Boolean, fix: String?, onFix: (() -> Unit)?) {
+    ActionRow(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 2.dp), text = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                if (ok) Icons.Filled.CheckCircle else Icons.Filled.Warning, null,
+                tint = if (ok) Tempo.Green else Tempo.Amber, modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+        }
+    }) {
+        if (!ok && fix != null && onFix != null) TextButton(onClick = onFix) { Text(fix, maxLines = 1, softWrap = false) }
     }
 }

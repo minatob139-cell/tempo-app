@@ -95,8 +95,9 @@ fun DayTimeline(timed: List<Entry>, day: LocalDate, now: LocalDateTime, modifier
 
 /** The Week view's small strip: same colours as the day strip, no labels. */
 @Composable
-fun MiniStrip(line: DayLine.Line, modifier: Modifier = Modifier) {
+fun MiniStrip(line: DayLine.Line, modifier: Modifier = Modifier, glow: Boolean = false) {
     val done = Color(0xFF4A4741)
+    val clock = if (glow) LocalTileClock.current else null
     Canvas(modifier.fillMaxWidth().height(12.dp)) {
         val w = size.width
         val h = size.height
@@ -111,6 +112,8 @@ fun MiniStrip(line: DayLine.Line, modifier: Modifier = Modifier) {
         }
         line.nowMinute?.let { m ->
             val x = (w * line.fraction(m)).coerceIn(1.dp.toPx(), w - 1.dp.toPx())
+            // Soft glow under "now" on the Deck's Today tile, while tiles are animated.
+            if (clock != null) nowGlow(x, clock.value)
             drawLine(Tempo.Orange, Offset(x, 0f), Offset(x, h), strokeWidth = 2.dp.toPx())
         }
     }

@@ -1,6 +1,6 @@
 # Vektor: personal voice scheduler for the Galaxy Z Flip6
 
-Version 0.5.0 · Kotlin + Jetpack Compose · Android 8.0+ (made for Android 14–16 / One UI 6.1–8)
+Version 0.6.0 · Kotlin + Jetpack Compose · Android 8.0+ (made for Android 14–16 / One UI 6.1–8)
 
 Vektor (called Tempo until v0.2) is a private, voice-first planner. You talk to it in English or Greek, it writes the appointment or task, reminds you on time and reads your day back to you. It keeps its **own schedule on the phone** (no Google, Outlook or Samsung Calendar sync, no account) and is built for one person's daily use, not for sale.
 
@@ -23,6 +23,15 @@ Every change that reaches the `main` branch is built automatically by GitHub Act
 3. To update later, do the same with the newer release. It installs over the current app; your schedule and settings stay.
 
 Updates install over each other only because every release is signed with the same permanent key. Never uninstall to "fix" an update: uninstalling deletes the schedule. Make a backup first (Settings → Backup & privacy).
+
+### New in 0.6.0
+- **Repeating entries:** cancelling, moving, editing or deleting one asks *just this one, this and the following, or all of them*, by voice, swipe or in the form.
+- **Promises:** a **+ New promise** button and form on the Promises screen.
+- **Alert sounds:** a different sound for each kind of alert (Settings → Alert sounds).
+- **Deck:** the Weather tile shows the temperature for the current hour and refreshes every 2 hours; tiles have quiet animations (can be turned off).
+- **Timers:** clear a timer from the Timer tile (✕) or say "cancel the timer".
+- **Messages:** answering "yes" / «ναι» to *Send it?* now sends reliably by voice.
+- **Settings:** permission rows (contacts, places, car, phone setup) no longer squeeze the Allow button.
 
 ---
 
@@ -52,25 +61,25 @@ Matte black, warm off-white text and one safety-orange signal colour, used only 
 - **Tell it:** "Call with Visa next Tuesday at 3 pm, remind me 30 minutes before", "Add a task to follow up with the partner on Friday", «Θύμισέ μου αύριο στις 9 να καλέσω τον πελάτη».
 - **Ask it:** "What's next?", "What do I have tomorrow?", "Am I free tomorrow at 3?", «Τι έχω αύριο;», "What's the news?", «Τι νέα;».
 - **Call people:** "Call Maria", «Πάρε τον Νίκο τηλέφωνο». Vektor finds them in your contacts in Greek or English (Nikos finds Νίκος and the other way round, Νίκο / της Μαρίας too) and dials. If two people fit, it asks which one. "Remind me to call Nikos at 5" gives a reminder with a **Call** button. The first time, Android asks to let Vektor read contacts and make calls; say no to calls and it opens the dialler with the number ready instead. Contacts stay on the phone.
-- **Send messages:** "Text Maria that I'm running late", «Στείλε μήνυμα στη Μαρία ότι αργώ». Vektor reads the message back and sends it only after you say yes or tap **Send**. SMS goes out from the phone straight away (the first time Android asks; say no and Messages opens ready to send). Say "WhatsApp Maria …" or «στείλε viber …» and that app opens with the text typed in: WhatsApp straight in Maria's chat, Viber asks you to pick her. You press send there, because those apps don't let other apps send for you.
+- **Send messages:** "Text Maria that I'm running late", «Στείλε μήνυμα στη Μαρία ότι αργώ». Vektor reads the message back and sends it only after you say yes («ναι», "yes please", «μάλιστα») or tap **Send**. SMS goes out from the phone straight away (the first time Android asks; say no and Messages opens ready to send). Say "WhatsApp Maria …" or «στείλε viber …» and that app opens with the text typed in: WhatsApp straight in Maria's chat, Viber asks you to pick her. You press send there, because those apps don't let other apps send for you.
 - **Weather:** "What's the weather tomorrow?", "Do I need an umbrella?", «Τι καιρό θα κάνει αύριο;», «Θα βρέξει;». The first time, Android asks for your rough location.
 - **Lists and notes:** "Add milk and eggs to the shopping list", "Read me my shopping list", "Remove milk from the shopping list", «Βάλε γάλα στη λίστα για ψώνια». Any list you name works ("add passport to my packing list"). Notes: "Note: Nikos' new number is …", «Σημείωση: …», "Read me my notes". Tap the **list button** at the top of the main screen to see, add or delete by hand.
-- **Timers and alarms:** "Timer 10 minutes", "Wake me up at 7", «Χρονόμετρο 10 λεπτά», «Ξύπνα με στις 7». They go to the phone's Clock app, so they ring even if Vektor is closed. An alarm time without am/pm is in the morning ("wake me at 7" = 07:00).
+- **Timers and alarms:** "Timer 10 minutes", "Wake me up at 7", «Χρονόμετρο 10 λεπτά», «Ξύπνα με στις 7». They go to the phone's Clock app, so they ring even if Vektor is closed. An alarm time without am/pm is in the morning ("wake me at 7" = 07:00). If you stop a timer in the Clock app, clear it from Vektor with the **✕** on the Timer tile or say "cancel the timer" / «ακύρωσε το χρονόμετρο» (Vektor also opens the Clock app's timers).
 - **Place reminders:** "Remind me to call mum when I get home", "When I leave work, remind me to buy bread", «Θύμισέ μου να πάρω τη μαμά όταν φτάσω σπίτι». Set home and work once in **Settings → Places** (tap **I'm here** while you're there). The first time, choose **Allow all the time** for location, so the phone can tell when you arrive or leave even with Vektor closed. Each reminder shows once; "call …" ones get a **Call** button.
-- **Change things:** "Cancel the call with Visa", "Move the call with Visa to 5 pm", "Mark the partner follow-up as done". Every change has **Undo**. For a repeating entry, only the next occurrence changes.
+- **Change things:** "Cancel the call with Visa", "Move the call with Visa to 5 pm", "Mark the partner follow-up as done". Every change has **Undo**. For a repeating entry Vektor asks **"Just this one, this and the following, or all of them?"** («Μόνο αυτό, αυτό και τα επόμενα, ή όλα;»). Answer by voice or tap, or say it straight away: "Cancel the gym, just this once", "Cancel the vitamins from now on", «Ακύρωσε το γυμναστήριο για πάντα».
 - **Talks back** and asks follow-up questions out loud when something is unclear ("Which Tuesday?", "Morning or evening?").
 - **Auto-save** (Settings → Assistant): a command with a clear date and time is saved at once, with Undo.
 - **Voice picker** (Settings → Voice): choose the English and the Greek voice from the phone's own free voices, with speed, pitch and preview.
 
 ### Home screen: the Deck
-Vektor opens on a grid of live tiles: **Next up** (with **Running late**, **Directions** and **Call**), **Weather**, a running **Timer** (or 5 / 10 / 15 min to start one), **Today** with its day strip, your **Shopping list** (tick things off in the shop), **Promises**, the next **Birthday** and your latest **Note**. Tap a tile to open it; the calendar button at the top opens Day / Week / Month. At the bottom, tap "Ask or tell Vektor…" to type, or the mic to talk.
+Vektor opens on a grid of live tiles: **Next up** (with **Running late**, **Directions** and **Call**), **Weather** (the temperature now and today's range, refreshed every 2 hours while the app is open), a running **Timer** (or 5 / 10 / 15 min to start one), **Today** with its day strip, your **Shopping list** (tick things off in the shop), **Promises**, the next **Birthday** and your latest **Note**. Each tile has a quiet motion (the sky on Weather, a draining ring on Timer, a cake before a birthday); turn it off in Settings → Home screen → *Animated tiles*. Tap a tile to open it; the calendar button at the top opens Day / Week / Month. At the bottom, tap "Ask or tell Vektor…" to type, or the mic to talk.
 - **Running late** writes to the person in the appointment ("Lunch with Eleni", «Συνάντηση με τον Παπαδόπουλο»), read back first as always; with nobody named, Messages opens with the text ready and you pick who.
 - **Choose your tiles:** Settings → Home screen: tick to show or hide, arrows to reorder. Turn the Deck off there to open on Day / Week / Month as before.
 - **Cover screen:** folded, the first three tiles that fit plus a big mic.
 
 ### Your day
 - **Day / Week / Month** views. The Week view shows each day as one row with a mini day strip.
-- **Swipe:** a long swipe right = done. A short swipe left shows Done, Tomorrow and Delete (a long swipe left deletes). Undo is always offered.
+- **Swipe:** a long swipe right = done. A short swipe left shows Done, Tomorrow and Delete (a long swipe left deletes). Undo is always offered. Deleting or editing a repeat asks which ones: just this one, this and the following, or all.
 - **Quick add:** tap Add and type it like you'd say it ("Lunch with Eleni tomorrow 13:30"); tap chips to fix the day, time or reminder.
 - Busy days stay short: lists show the first few items and a **Show N more** button; today starts at the first appointment that has not finished.
 - **Repeats:** daily, chosen weekdays, monthly ("every first Monday", "on the 5th of every month").
@@ -81,10 +90,13 @@ Vektor opens on a grid of live tiles: **Next up** (with **Running late**, **Dire
 At the time you choose, a notification with today's plan. Tap **Read aloud** (or say "What's my game plan?", "Brief me", «Ενημέρωσέ με») and Vektor speaks a short plan: how many meetings, the big one, your free hours, tasks, and promises due today or tomorrow. With **Weather in the briefing** on (Settings → Weather), it starts with today's weather and tells you when to take an umbrella ("Light rain from about 18:00, so take an umbrella"); the notification shows it too. With **News in the briefing** on, 3 economy and 3 world headlines follow (see *Privacy and safety*). Say "more news" / «κι άλλα» for the next 3 + 3.
 
 ### Promises
-Say "I promised Maria the numbers by Thursday", "I owe the client a proposal by Monday" or «Υποσχέθηκα στη Μαρία τα νούμερα μέχρι την Πέμπτη». Vektor saves a promise due that day and reminds you the day before and on the day; with no deadline it asks "By when?". Ask "What did I promise (Maria)?" / «Τι υποσχέθηκα;», or tap **Promises** at the top of the main screen.
+Say "I promised Maria the numbers by Thursday", "I owe the client a proposal by Monday" or «Υποσχέθηκα στη Μαρία τα νούμερα μέχρι την Πέμπτη». Vektor saves a promise due that day and reminds you the day before and on the day; with no deadline it asks "By when?". Ask "What did I promise (Maria)?" / «Τι υποσχέθηκα;», or tap **Promises** at the top of the main screen. To add one by hand, tap **+ New promise** there: what you promised, to whom (optional), the due day and the reminder time. Tap a promise to edit it in the same form.
 
 ### End of the day
 At 19:00 (Settings, on) a "What's still open?" notification lists unfinished tasks, with **Move all to tomorrow** or **Review**. Vektor reads the list and asks whether to move them; you can answer by voice. Any time: "what's still open", "move everything to tomorrow", «τι έμεινε».
+
+### Alert sounds (Settings → Alert sounds)
+Each kind of alert can have its own sound, so you know what it is without looking: **Reminders**, **Starting now**, **Promises**, **Birthdays and dates**, **Place reminders**, **Morning briefing** and **End-of-day wrap**. Tap one to choose the phone's default, one of 7 Vektor sounds (Pulse, Signal, Beacon, Chime, Glass, Ember, Orbit), any notification sound on the phone, or Silent. Tapping a sound plays it; **▶** next to each alert plays the current one. Out of the box Starting now, Promises, Birthdays, Place reminders and the wrap each have a different Vektor sound; reminders and the briefing keep the phone's sound. Quiet mode still silences reminders. Vibration and importance stay in Android's notification settings (button at the bottom of the card).
 
 ### Smart modes
 - **Cover screen "next move":** folded, Vektor shows the next appointment with a live countdown. The widget counts down too (within 24 hours).

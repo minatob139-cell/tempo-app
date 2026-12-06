@@ -55,7 +55,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.tempo.planner.core.ClockRequest
 import com.tempo.planner.core.Lists
 import com.tempo.planner.core.Place
@@ -169,7 +171,7 @@ private fun setClock(ctx: Context, r: ClockRequest): Boolean {
             .putExtra(AlarmClock.EXTRA_MINUTES, r.time.minute)
             .putExtra(AlarmClock.EXTRA_MESSAGE, r.label ?: "Vektor")
             .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
-        is ClockRequest.AlarmNoTime, is ClockRequest.AlarmOnDay -> return true
+        is ClockRequest.AlarmNoTime, is ClockRequest.AlarmOnDay, is ClockRequest.CancelTimer -> return true
     }
     return runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
 }
@@ -283,14 +285,7 @@ fun ExtrasSettings(vm: MainViewModel, compact: Boolean) {
         @Suppress("UNUSED_VARIABLE") val v = vm.placesVersion
         Place.values().forEach { p ->
             val pt = vm.placePoint(p)
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.weight(1f)) {
-                    Text(Places.placeName(p, false), style = MaterialTheme.typography.bodyLarge)
-                    Text(if (pt == null) "Not set" else "Set", style = MaterialTheme.typography.bodyMedium, color = if (pt == null) Tempo.Amber else Tempo.Muted)
-                }
-                if (pt != null) TextButton(onClick = { vm.clearPlace(p) }) { Text("Clear") }
-                OutlinedButton(onClick = { vm.setPlaceHere(p) }) { Text(if (pt == null) "I'm here" else "Here again") }
-            }
+            PlaceRow(Places.placeName(p, false), isSet = pt != null, onClear = { vm.clearPlace(p) }, onHere = { vm.setPlaceHere(p) })
         }
         XDivider()
         XHint(
@@ -301,6 +296,61 @@ fun ExtrasSettings(vm: MainViewModel, compact: Boolean) {
             XHint("Location must be set to “Allow all the time” for place reminders.", warn = true)
         }
     }
+    // Read again on every return to the app, so the row updates after the permission
+    // dialog or after the user allows contacts in the phone's own settings.
+    var contactsAllowed by remember { mutableStateOf(ContactBirthdaySync.canRead(ctx)) }
+    var contactsBlocked by remember { mutableStateOf(false) }
+    val contactsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        contactsAllowed = ok || ContactBirthdaySync.canRead(ctx)
+        if (contactsAllowed) vm.syncBirthdays(force = true)
+        // Android stops showing the dialog after it was refused twice; send the user to settings then.
+        else contactsBlocked = ctx.activity()?.let { !ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.READ_CONTACTS) } ?: false
+    }
+    LifecycleResumeEffect(Unit) {
+        val now = ContactBirthdaySync.canRead(ctx)
+        if (now && !contactsAllowed && vm.contactBirthdays) vm.syncBirthdays(force = true)
+        contactsAllowed = now
+        if (now) contactsBlocked = false
+        onPauseOrDispose { }
+    }
+    ContactBirthdaysCard(
+        vm, allowed = contactsAllowed, blocked = contactsBlocked,
+        onAllow = { contactsLauncher.launch(Manifest.permission.READ_CONTACTS) },
+        onOpenSettings = {
+            runCatching {
+                ctx.startActivity(
+                    Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        },
+    )
+    LaunchedEffect(Unit) { if (ContactBirthdaySync.canRead(ctx)) vm.syncBirthdays() }
+}
+
+private tailrec fun android.content.Context.activity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.activity()
+    else -> null
+}
+
+/** Home or Work, with "I'm here" (and "Clear" once set). */
+@Composable
+internal fun PlaceRow(name: String, isSet: Boolean, onClear: () -> Unit, onHere: () -> Unit) {
+    ActionRow(Modifier.fillMaxWidth(), text = {
+        Column {
+            Text(name, style = MaterialTheme.typography.bodyLarge)
+            Text(if (isSet) "Set" else "Not set", style = MaterialTheme.typography.bodyMedium, color = if (isSet) Tempo.Muted else Tempo.Amber)
+        }
+    }) {
+        if (isSet) TextButton(onClick = onClear) { Text("Clear", maxLines = 1, softWrap = false) }
+        OutlinedButton(onClick = onHere) { Text(if (isSet) "Here again" else "I'm here", maxLines = 1, softWrap = false) }
+    }
+}
+
+/** The "Birthdays from contacts" card. [allowed]: contacts permission granted; [blocked]: Android no longer shows the dialog. */
+@Composable
+internal fun ContactBirthdaysCard(vm: MainViewModel, allowed: Boolean, blocked: Boolean, onAllow: () -> Unit, onOpenSettings: () -> Unit) {
     XCard("Birthdays from contacts") {
         XSwitch(
             "Add contacts' birthdays", "Birthdays saved in your contacts appear as yearly birthdays, with the early reminder. Kept up to date.",
@@ -308,25 +358,26 @@ fun ExtrasSettings(vm: MainViewModel, compact: Boolean) {
         )
         if (vm.contactBirthdays) {
             XDivider()
-            val canRead = ContactBirthdaySync.canRead(ctx)
-            if (!canRead) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    XHint("Vektor needs to read your contacts for this.", warn = true)
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { vm.changeContactBirthdays(true) }) { Text("Allow") }
+            if (!allowed) {
+                ActionRow(Modifier.fillMaxWidth(), text = {
+                    if (blocked) XHint("Contacts access is off for Vektor. Turn on Contacts under Permissions in the phone's settings.", warn = true)
+                    else XHint("Vektor needs to read your contacts for this.", warn = true)
+                }) {
+                    if (blocked) TextButton(onClick = onOpenSettings) { Text("Open settings", maxLines = 1, softWrap = false) }
+                    else TextButton(onClick = onAllow) { Text("Allow", maxLines = 1, softWrap = false) }
                 }
             } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                ActionRow(Modifier.fillMaxWidth(), text = {
                     Text(
                         "${vm.contactBirthdayCount} birthday" + (if (vm.contactBirthdayCount == 1) "" else "s") + " from contacts",
-                        style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted, modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted,
                     )
-                    TextButton(onClick = { vm.syncBirthdays(force = true) }) { Text("Update now") }
+                }) {
+                    TextButton(onClick = { vm.syncBirthdays(force = true) }) { Text("Update now", maxLines = 1, softWrap = false) }
                 }
             }
         }
     }
-    LaunchedEffect(Unit) { if (ContactBirthdaySync.canRead(ctx)) vm.syncBirthdays() }
 }
 
 @Composable

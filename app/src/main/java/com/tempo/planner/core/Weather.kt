@@ -20,6 +20,9 @@ import kotlin.math.roundToInt
  * (rounded to about 10 km), over HTTPS, to that one address. Nothing else about you is sent.
  */
 
+/** One hour of forecast: temperature in °C, WMO weather code and wind in km/h (null if not sent). */
+data class HourWeather(val hour: Int, val temp: Double, val code: Int? = null, val wind: Double? = null)
+
 /** One day of forecast. Temperatures in °C. */
 data class DayForecast(
     val date: LocalDate,
@@ -31,10 +34,49 @@ data class DayForecast(
     val rainChance: Int? = null,
     /** Hours of the day (0–23) with a rain chance of 50 % or more. */
     val wetHours: List<Int> = emptyList(),
-)
+    /** Hour by hour, so "now" can be read on the phone without downloading again. */
+    val hours: List<HourWeather> = emptyList(),
+) {
+    /** The forecast for [hour] (or the closest earlier hour that has one). */
+    fun hourAt(hour: Int): HourWeather? = hours.lastOrNull { it.hour <= hour } ?: hours.firstOrNull()
+}
 
+/** [fetchedAt] = when it was downloaded (not when it was read from the phone's cache). */
 data class Forecast(val days: List<DayForecast>, val fetchedAt: LocalDateTime) {
     fun on(d: LocalDate): DayForecast? = days.firstOrNull { it.date == d }
+
+    /** The forecast for this hour, worked out on the phone from the hourly forecast. */
+    fun now(t: LocalDateTime): HourWeather? = on(t.toLocalDate())?.hourAt(t.hour)
+
+    /** Downloaded before the hourly temperatures were asked for: worth downloading again. */
+    val hasHours: Boolean get() = days.any { it.hours.isNotEmpty() }
+}
+
+/**
+ * How often the forecast is downloaded: every 2 hours at most, and only while the app is open
+ * (no background downloads). In between, the temperature for the current hour comes from the
+ * hourly forecast already on the phone, so the tile follows the day without using the network.
+ */
+object WeatherFreshness {
+    const val REFRESH_AFTER_MIN = 120L
+    /** Older than this means downloading again failed (offline): say how old it is. */
+    const val STALE_AFTER_MIN = 180L
+    /** After a failed download, wait this long before trying again while the app stays open. */
+    const val RETRY_AFTER_MIN = 15L
+
+    private fun ageMin(fetchedAt: LocalDateTime, now: LocalDateTime) = java.time.Duration.between(fetchedAt, now).toMinutes()
+
+    fun due(fetchedAt: LocalDateTime, now: LocalDateTime): Boolean = ageMin(fetchedAt, now) >= REFRESH_AFTER_MIN || fetchedAt.isAfter(now.plusMinutes(5))
+
+    /** "Updated 14:05" / "Updated Fri 21:10" once the reading is old; null while it's recent. */
+    fun ageLabel(fetchedAt: LocalDateTime, now: LocalDateTime, greek: Boolean = false): String? {
+        if (ageMin(fetchedAt, now) < STALE_AFTER_MIN) return null
+        val time = fetchedAt.format(DateTimeFormatter.ofPattern("HH:mm"))
+        val head = if (greek) "Ενημέρωση" else "Updated"
+        if (fetchedAt.toLocalDate() == now.toLocalDate()) return "$head $time"
+        val day = fetchedAt.format(DateTimeFormatter.ofPattern("EEE", if (greek) Locale.forLanguageTag("el-GR") else Locale.ENGLISH))
+        return "$head $day $time"
+    }
 }
 
 /** What was asked: which day, and whether it was about rain ("do I need an umbrella?"). */
@@ -49,7 +91,7 @@ object WeatherSource {
     fun url(lat: Double, lon: Double): String =
         "https://$HOST/v1/forecast?latitude=${rough(lat)}&longitude=${rough(lon)}" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
-            "&hourly=precipitation_probability&timezone=auto&forecast_days=7"
+            "&hourly=precipitation_probability,temperature_2m,weather_code,wind_speed_10m&timezone=auto&forecast_days=7"
 
     fun isAllowed(url: String): Boolean = runCatching {
         val u = URL(url)
@@ -70,8 +112,19 @@ object WeatherParser {
         val min = daily.getJSONArray("temperature_2m_min")
         val rain = daily.optJSONArray("precipitation_probability_max")
         val wet = HashMap<LocalDate, MutableList<Int>>()
+        val hourly = HashMap<LocalDate, MutableList<HourWeather>>()
         o.optJSONObject("hourly")?.let { h ->
             val ht = h.getJSONArray("time")
+            val temps = h.optJSONArray("temperature_2m")
+            val hcodes = h.optJSONArray("weather_code")
+            val winds = h.optJSONArray("wind_speed_10m")
+            if (temps != null) for (i in 0 until minOf(ht.length(), temps.length())) {
+                if (temps.isNull(i)) continue
+                val t = runCatching { LocalDateTime.parse(ht.getString(i)) }.getOrNull() ?: continue
+                val c = hcodes?.takeIf { i < it.length() && !it.isNull(i) }?.optInt(i)
+                val w = winds?.takeIf { i < it.length() && !it.isNull(i) }?.optDouble(i)
+                hourly.getOrPut(t.toLocalDate()) { mutableListOf() } += HourWeather(t.hour, temps.getDouble(i), c, w)
+            }
             val hp = h.optJSONArray("precipitation_probability")
             if (hp != null) for (i in 0 until minOf(ht.length(), hp.length())) {
                 if (hp.isNull(i)) continue
@@ -91,6 +144,7 @@ object WeatherParser {
                 min = min.getDouble(i),
                 rainChance = rain?.takeIf { !it.isNull(i) }?.optInt(i),
                 wetHours = wet[d].orEmpty().sorted(),
+                hours = hourly[d].orEmpty().sortedBy { it.hour },
             )
         }
         return Forecast(days, fetchedAt)
@@ -260,7 +314,12 @@ object WeatherSpeech {
             return "$head ${name}: ${describe(d.code, greek)}, " +
                 (if (greek) "από ${deg(d.min)} έως ${deg(d.max)} βαθμούς." else "${deg(d.min)} to ${deg(d.max)} degrees.")
         }
-        return "$name: " + dayLine(d, greek, fromHour).replaceFirstChar { it.lowercase() }
+        val nowLine = if (d.date == today) f.now(now)?.let { h ->
+            val what = h.code?.let { describe(it, greek) }
+            if (greek) " Τώρα ${deg(h.temp)} βαθμοί" + (what?.let { ", $it." } ?: ".")
+            else " Right now ${deg(h.temp)} degrees" + (what?.let { ", $it." } ?: ".")
+        }.orEmpty() else ""
+        return "$name: " + dayLine(d, greek, fromHour).replaceFirstChar { it.lowercase() } + nowLine
     }
 
     /** The briefing line for today, or null when there's no forecast for today. */

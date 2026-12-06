@@ -12,9 +12,17 @@ import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -27,6 +35,7 @@ import com.android.resources.ScreenOrientation
 import com.tempo.planner.R
 import com.tempo.planner.core.AnswerLine
 import com.tempo.planner.core.Category
+import com.tempo.planner.core.Commitments
 import com.tempo.planner.core.Draft
 import com.tempo.planner.core.Entry
 import com.tempo.planner.core.Headline
@@ -231,6 +240,32 @@ class LayoutSnapshots(private val c: Cfg) {
         }
     }
 
+    /** Every weather scene of the Deck's Weather tile, drawn as a still frame. */
+    @Test
+    fun weatherScenes() {
+        if (c.cover) return
+        shot("weather_scenes") {
+            androidx.compose.foundation.layout.Column(
+                androidx.compose.ui.Modifier.background(Tempo.Ink).padding(12.dp),
+            ) {
+                com.tempo.planner.core.WeatherScene.values().toList().chunked(2).forEach { row ->
+                    androidx.compose.foundation.layout.Row {
+                        row.forEach { k ->
+                            androidx.compose.foundation.layout.Box(
+                                androidx.compose.ui.Modifier.weight(1f).height(96.dp).padding(4.dp)
+                                    .background(Tempo.Card, androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
+                                    .drawBehind { weatherScene(k, 1.3f, compact = false) }
+                                    .padding(14.dp),
+                            ) {
+                                androidx.compose.material3.Text(k.name.lowercase(), color = Tempo.Paper)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /** The whole scrolling page, on an extra-tall screen of the same width. */
     @Test
     fun fullPages() {
@@ -246,6 +281,42 @@ class LayoutSnapshots(private val c: Cfg) {
             shot("deck_home_all") { DeckHome(deckVm(), deckSample(), OrbState.IDLE) {} }
             shot("home_day_all") { HomeFull(vm().withView(ViewMode.DAY), e, SnackbarHostState(), OrbState.IDLE) {} }
             shot("home_week_all") { HomeFull(vm().withView(ViewMode.WEEK), e, SnackbarHostState(), OrbState.IDLE) {} }
+        }
+    }
+
+    /** Settings rows that pair a hint or label with a button (permissions, places, phone setup). */
+    @Test
+    fun permissionRows() {
+        if (c.landscape) return
+        // The cover screen is short: render it taller so every row is in the picture.
+        if (c.cover) paparazzi.unsafeUpdateConfig(deviceConfig = deviceFor(c.h * 3))
+        val pad = if (c.cover) 12.dp else 20.dp
+        @Composable
+        fun page(content: @Composable () -> Unit) =
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = pad, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) { content() }
+        shot("settings_contacts_rows") {
+            page {
+                ContactBirthdaysCard(vm(), allowed = false, blocked = false, onAllow = {}, onOpenSettings = {})
+                ContactBirthdaysCard(vm(), allowed = false, blocked = true, onAllow = {}, onOpenSettings = {})
+            }
+        }
+        shot("settings_status_rows") {
+            page {
+                PremiumCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PlaceRow("Home", isSet = true, onClear = {}, onHere = {})
+                        PlaceRow("Work", isSet = false, onClear = {}, onHere = {})
+                        StatusRow("Notifications allowed", false, "Allow") {}
+                        StatusRow("Exact alarm timing", false, "Allow") {}
+                        StatusRow("Battery: unrestricted", false, "Fix") {}
+                        StatusRow("Microphone", false, "Allow") {}
+                        StatusRow("Speech recognition", true, null, null)
+                    }
+                }
+            }
         }
     }
 
@@ -268,14 +339,26 @@ class LayoutSnapshots(private val c: Cfg) {
             "form_edit_series" to FormState(Draft(title = "Call with Visa", date = TODAY, time = LocalTime.of(12, 30), recurrence = Recurrence.WEEKLY), existing = sample()[3], occurrence = TODAY),
             "form_birthday" to VoiceParser.parse("Maria's birthday is on 12 March", NOW).let { FormState(it.draft, it) },
             "form_edit" to FormState(Draft(title = existing.title, date = existing.date, time = existing.time, location = existing.location, reminders = existing.reminders), existing = existing),
+            "form_promise_new" to FormState(Commitments.newDraft(TODAY, LocalTime.of(9, 0))),
+            "form_promise_filled" to FormState(Commitments.newDraft(TODAY, LocalTime.of(9, 0)).copy(title = "Send the Q4 numbers", promisedTo = "Maria", date = TODAY.plusDays(4))),
         ).forEach { (name, f) ->
             shot(name) {
                 Column(Modifier.fillMaxSize()) {
                     VoiceBar(OrbState.IDLE, "", 0f) {}
-                    EntryForm(f, c.cover, TODAY, {}, { _, _ -> }, {}, {}, {}, {}, if (f.existing != null) ({}) else null)
+                    EntryForm(f, c.cover, TODAY, {}, { _, _ -> }, {}, {}, {}, if (f.existing != null) ({}) else null)
                 }
             }
         }
+    }
+
+    @Test
+    fun promises() {
+        val open = listOf(
+            Entry(title = "Send the Q4 numbers for Maria", date = TODAY.plusDays(1), promise = true, promisedTo = "Maria", taskReminderTime = LocalTime.of(9, 0)),
+            Entry(title = "Τα συμβόλαια για τον Νίκο", date = TODAY.plusDays(4), promise = true, promisedTo = "Νίκο", taskReminderTime = LocalTime.of(9, 0)),
+        )
+        shot("promises") { PromisesScreen(vm(), open, c.cover) }
+        shot("promises_empty") { PromisesScreen(vm(), emptyList(), c.cover) }
     }
 
     @Test
@@ -303,6 +386,15 @@ class LayoutSnapshots(private val c: Cfg) {
             val m = PendingMessage(maria, "+30 694 412 3456", "Θα αργήσω 10 λεπτά, ξεκινήστε χωρίς εμένα και τα λέμε στη σύσκεψη", com.tempo.planner.core.MessageApp.SMS)
             AssistantOverlay(Dictation.State.Idle, OrbState.SPEAKING, Convo(heard = "Στείλε μήνυμα στη Μαρία ότι θα αργήσω 10 λεπτά", reply = "Μήνυμα προς Μαρία Ιωάννου-Παπαγεωργοπούλου: «Θα αργήσω 10 λεπτά». Να το στείλω;", message = m), "el", c.cover, {}, {}, null, {}, {}, { _, _ -> })
         }
+        shot("alert_sound_picker") {
+            SoundPicker(com.tempo.planner.core.AlertKind.STARTING, com.tempo.planner.core.AlertSounds.defaultFor(com.tempo.planner.core.AlertKind.STARTING), false, {}, {})
+        }
+        shot("alert_sound_picker_el") {
+            SoundPicker(com.tempo.planner.core.AlertKind.BIRTHDAY, com.tempo.planner.core.SoundChoice.Phone("content://media/internal/audio/media/42", "Spacebar"), true, {}, {})
+        }
+        shot("settings_alert_sounds") {
+            AlertSoundsPage(c.cover)
+        }
         shot("lock") { LockScreen {} }
         shot("wrap_dialog") {
             val open = listOf(
@@ -311,6 +403,35 @@ class LayoutSnapshots(private val c: Cfg) {
                 Entry(title = "Book flights for Thessaloniki", date = TODAY),
             )
             WrapDialog(vm(), open)
+        }
+    }
+
+    @Test
+    fun repeatScope() {
+        // "Just this one, or all of them?" for a repeat: said by voice, and the dialog after a swipe / Delete / Save.
+        val gym = Entry(id = "gym", title = "Γυμναστήριο με τον προσωπικό γυμναστή στο κέντρο", date = TODAY.minusDays(7), time = LocalTime.of(7, 0),
+            recurrence = Recurrence.WEEKLY, weekDays = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY))
+        val ask = com.tempo.planner.core.SeriesAsk(com.tempo.planner.core.SeriesAction.DELETE, gym, TODAY)
+        shot("overlay_repeat_scope") {
+            AssistantOverlay(Dictation.State.Idle, OrbState.SPEAKING,
+                Convo(heard = "Ακύρωσε το γυμναστήριο σήμερα", reply = com.tempo.planner.core.Series.question(ask, true), scope = ask, scopeGreek = true),
+                "el", c.cover, {}, {}, null, {}, {}, { _, _ -> })
+        }
+        shot("overlay_repeat_scope_en") {
+            val en = ask.copy(entry = gym.copy(title = "Gym"))
+            AssistantOverlay(Dictation.State.Idle, OrbState.SPEAKING,
+                Convo(heard = "Cancel the gym today", reply = com.tempo.planner.core.Series.question(en, false), scope = en),
+                "en", c.cover, {}, {}, null, {}, {}, { _, _ -> })
+        }
+        shot("repeat_scope_dialog") {
+            Box(Modifier.fillMaxSize().background(Tempo.Ink), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                SeriesScopeCard(ScopeQuestion(gym.copy(title = "Team standup"), TODAY, saving = false), greek = false, onPick = {})
+            }
+        }
+        shot("repeat_scope_dialog_save_el") {
+            Box(Modifier.fillMaxSize().background(Tempo.Ink), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                SeriesScopeCard(ScopeQuestion(gym, TODAY, saving = true), greek = true, onPick = {})
+            }
         }
     }
 

@@ -101,6 +101,13 @@ object Deck {
     fun active(timers: List<RunningTimer>, nowMillis: Long): List<RunningTimer> =
         timers.filter { it.endsAt > nowMillis }.sortedBy { it.endsAt }
 
+    /**
+     * The running timers without [gone]: stopped in the Clock app (which Vektor can't see) or cancelled
+     * here. Finished ones go too.
+     */
+    fun without(timers: List<RunningTimer>, gone: RunningTimer, nowMillis: Long): List<RunningTimer> =
+        active(timers, nowMillis).filter { it != gone }
+
     /** "6:12", "1:02:05"; "0:00" once it has rung. Rounded up so it never shows less than is left. */
     fun countdown(endsAt: Long, nowMillis: Long): String {
         val s = ((endsAt - nowMillis + 999) / 1000).coerceAtLeast(0)
@@ -148,17 +155,29 @@ object Deck {
         if (greek) "Καθυστερώ λίγο, θα είμαι εκεί σε περίπου $minutes λεπτά." else "Running a little late, I'll be there in about $minutes minutes."
 
     // ---------- weather ----------
-    /** Big and small line for the weather tile: ("14°", "Rain from 18:00") or ("21°", "Sunny"). */
+    /**
+     * Big and small line for the weather tile. With the hourly forecast: the temperature for this
+     * hour and the day's range, ("12°", "Cloudy · 9–15°") or ("12°", "Rain from 18:00"). Without it
+     * (an older download): the day's high, ("14°", "Rain from 18:00") or ("21°", "Sunny").
+     */
     fun weatherTile(d: DayForecast, nowHour: Int, greek: Boolean = false): Pair<String, String> {
-        val big = "${Math.round(d.max)}°"
+        val hour = d.hourAt(nowHour)
+        val big = "${Math.round(hour?.temp ?: d.max)}°"
         val rain = WeatherSpeech.rainFrom(d, nowHour)
         val small = when {
             rain != null && rain <= nowHour -> if (greek) "Βρέχει τώρα" else "Rain now"
             rain != null -> (if (greek) "Βροχή από " else "Rain from ") + "%02d:00".format(rain)
+            hour != null -> nightAware(hour.code ?: d.code, nowHour, greek) +
+                " · ${Math.round(d.min)}–${Math.round(d.max)}°"
             else -> WeatherSpeech.describe(d.code, greek).replaceFirstChar { it.titlecase() }
         }
         return big to small
     }
+
+    /** "Clear" rather than "Clear and sunny" after dark. */
+    private fun nightAware(code: Int, hour: Int, greek: Boolean): String =
+        if (code <= 1 && (hour >= 18 || hour < 7)) (if (greek) "Αίθριος" else "Clear")
+        else WeatherSpeech.describe(code, greek).replaceFirstChar { it.titlecase() }
 
     // ---------- today ----------
     /**

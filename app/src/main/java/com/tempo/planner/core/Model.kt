@@ -44,6 +44,8 @@ data class Entry(
     val promisedTo: String? = null,
     /** Extra early reminder this many days before each occurrence (birthdays: "3 days before"). 0 = none. */
     val advanceDays: Int = 0,
+    /** Last date a repeating entry can happen ("this and the following" removed). Null = no end. */
+    val until: LocalDate? = null,
 ) {
     val isTimed: Boolean get() = time != null
     val isRecurring: Boolean get() = recurrence != Recurrence.NONE
@@ -54,6 +56,7 @@ data class Entry(
 
     fun occursOn(d: LocalDate): Boolean {
         if (d in skippedDates) return false
+        if (until != null && d.isAfter(until)) return false
         return when (recurrence) {
             Recurrence.NONE -> d == date
             Recurrence.DAILY -> !d.isBefore(date)
@@ -77,6 +80,8 @@ data class Entry(
 
     fun isDoneOn(d: LocalDate): Boolean = d in completedDates
 
+    private fun ended(d: LocalDate) = until != null && d.isAfter(until)
+
     /** All reminder trigger times for the occurrence on [d]. */
     fun triggersOn(d: LocalDate): List<LocalDateTime> {
         val onDay = if (time != null) reminders.map { LocalDateTime.of(d, time).minusMinutes(it.toLong()) }
@@ -96,7 +101,7 @@ data class Entry(
         if (date.isAfter(d)) d = date
         var best: Pair<LocalDate, LocalDateTime>? = null
         repeat(800) {
-            if (recurrence == Recurrence.NONE && d.isAfter(date)) return best
+            if ((recurrence == Recurrence.NONE && d.isAfter(date)) || ended(d)) return best
             val b = best
             if (b != null && d.minusDays(maxLeadDays).atStartOfDay().isAfter(b.second)) return b
             if (occursOn(d) && !isDoneOn(d)) {
@@ -113,7 +118,7 @@ data class Entry(
     fun nextOccurrence(from: LocalDate): LocalDate? {
         var d = if (date.isAfter(from)) date else from
         repeat(800) {
-            if (recurrence == Recurrence.NONE && d.isAfter(date)) return null
+            if ((recurrence == Recurrence.NONE && d.isAfter(date)) || ended(d)) return null
             if (occursOn(d)) return d
             d = d.plusDays(1)
         }
