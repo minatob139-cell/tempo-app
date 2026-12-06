@@ -143,6 +143,8 @@ fun SettingsScreen(
                 }
             }
 
+            AlertSoundsSettings()
+
             Section("Morning briefing") {
                 SwitchRow(
                     "Daily briefing", "A notification with today's plan. Tap it and Vektor reads your day.",

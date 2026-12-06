@@ -86,6 +86,9 @@ Say "I promised Maria the numbers by Thursday", "I owe the client a proposal by 
 ### End of the day
 At 19:00 (Settings, on) a "What's still open?" notification lists unfinished tasks, with **Move all to tomorrow** or **Review**. Vektor reads the list and asks whether to move them; you can answer by voice. Any time: "what's still open", "move everything to tomorrow", «τι έμεινε».
 
+### Alert sounds (Settings → Alert sounds)
+Each kind of alert can have its own sound, so you know what it is without looking: **Reminders**, **Starting now**, **Promises**, **Birthdays and dates**, **Place reminders**, **Morning briefing** and **End-of-day wrap**. Tap one to choose the phone's default, one of 7 Vektor sounds (Pulse, Signal, Beacon, Chime, Glass, Ember, Orbit), any notification sound on the phone, or Silent. Tapping a sound plays it; **▶** next to each alert plays the current one. Out of the box Starting now, Promises, Birthdays, Place reminders and the wrap each have a different Vektor sound; reminders and the briefing keep the phone's sound. Quiet mode still silences reminders. Vibration and importance stay in Android's notification settings (button at the bottom of the card).
+
 ### Smart modes
 - **Cover screen "next move":** folded, Vektor shows the next appointment with a live countdown. The widget counts down too (within 24 hours).
 - **Quiet mode** (off): reminders arrive silently while another appointment is on and/or at night (default 22:00–07:00).

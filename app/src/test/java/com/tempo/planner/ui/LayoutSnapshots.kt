@@ -358,6 +358,15 @@ class LayoutSnapshots(private val c: Cfg) {
             val m = PendingMessage(maria, "+30 694 412 3456", "Θα αργήσω 10 λεπτά, ξεκινήστε χωρίς εμένα και τα λέμε στη σύσκεψη", com.tempo.planner.core.MessageApp.SMS)
             AssistantOverlay(Dictation.State.Idle, OrbState.SPEAKING, Convo(heard = "Στείλε μήνυμα στη Μαρία ότι θα αργήσω 10 λεπτά", reply = "Μήνυμα προς Μαρία Ιωάννου-Παπαγεωργοπούλου: «Θα αργήσω 10 λεπτά». Να το στείλω;", message = m), "el", c.cover, {}, {}, null, {}, {}, { _, _ -> })
         }
+        shot("alert_sound_picker") {
+            SoundPicker(com.tempo.planner.core.AlertKind.STARTING, com.tempo.planner.core.AlertSounds.defaultFor(com.tempo.planner.core.AlertKind.STARTING), false, {}, {})
+        }
+        shot("alert_sound_picker_el") {
+            SoundPicker(com.tempo.planner.core.AlertKind.BIRTHDAY, com.tempo.planner.core.SoundChoice.Phone("content://media/internal/audio/media/42", "Spacebar"), true, {}, {})
+        }
+        shot("settings_alert_sounds") {
+            AlertSoundsPage(c.cover)
+        }
         shot("lock") { LockScreen {} }
         shot("wrap_dialog") {
             val open = listOf(

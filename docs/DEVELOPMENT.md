@@ -21,7 +21,7 @@ app/src/main/java/com/tempo/planner/
               Assistant, ReadBack, GamePlan, Commitments (promises), DayModes (wrap, quiet, countdown, birthdays), Fold,
               Dial, DayLine, QuickAdd, Voices, News/NewsFetcher, BackupCrypto, Privacy,
               Calling ("call Maria", Greek ⇄ English name matching),
-              Weather (Open-Meteo forecast + speech), Lists (lists and notes), Clock (timers, alarms),
+              Weather (Open-Meteo forecast + speech), Lists (lists and notes), Clock (timers, alarms), AlertSounds,
               Places (place reminders + contact birthdays sync)
   data/       Repo (JSON storage + settings), EntryJson, BackupFile, SecurityPrefs, NewsStore,
               Extras (lists, place reminders, WeatherStore, ContactBirthdaySync)
@@ -66,6 +66,14 @@ How it stays safe:
 Check that the feeds still work: `TEMPO_LIVE_FEEDS=1 ./gradlew testDebugUnitTest --tests '*LiveFeedsTest*'`.
 
 ---
+
+## Alert sounds
+
+- `core/AlertSounds.kt`: `AlertKind` (one per kind of alert, EN/EL labels), `SoundChoice` (phone default, silent, bundled Vektor tone, phone sound URI; saved as a short string in `tempo_settings` as `sound_<kind>`, so backups carry it), defaults, and `AlertChannels.plan()`.
+- Android fixes a channel's sound when it is created, and re-creating a deleted channel id brings back its old settings. So every kind has its own channel, and a new sound means a new id `alert_<kind>_<time code>`; the old channel of that kind is then deleted (no duplicates in Android's settings). The new channel copies importance, vibration, lights and badge from the old one (or from its parent kind the first time).
+- The pre-sounds channels `reminders_v1` and `briefing_v1` are kept as the Reminders and Briefing channels until their sound is changed, so existing settings carry over. `reminders_quiet_v1` (quiet mode) is never touched.
+- `data/AlertSoundStore.kt` keeps the channel ids (and the choice each was made with) in `tempo_channels`, which is not backed up. After a restore, a different saved choice moves that kind to a new channel.
+- Bundled sounds are `res/raw/vektor_*.ogg` (synthesized for Vektor, a few KB each), referenced by name (`android.resource://<package>/raw/<name>`) so the reference stays valid across versions. Adding one: add the file and a `VektorTone` in `VektorTones`; `BundledTonesTest` checks the file exists.
 
 ## Calls
 
