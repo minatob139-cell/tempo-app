@@ -18,13 +18,16 @@ import com.tempo.planner.core.PlacePoint
 import com.tempo.planner.core.PlaceReminder
 import com.tempo.planner.core.Places
 import com.tempo.planner.core.WeatherFetcher
+import com.tempo.planner.core.WeatherFreshness
 import com.tempo.planner.core.WeatherParser
 import com.tempo.planner.core.WeatherSource
 import com.tempo.planner.location.Geofences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 /**
  * Settings and data for weather, lists and notes, place reminders and contact birthdays.
@@ -132,9 +135,12 @@ object Extras {
     }
 }
 
-/** The forecast: downloaded at most once an hour, for the rough position saved on this phone. */
+/**
+ * The forecast: downloaded at most every 2 hours (see core/WeatherFreshness), only when something
+ * asks for it, for the rough position saved on this phone.
+ */
 object WeatherStore {
-    private const val MAX_AGE_MS = 60 * 60 * 1000L
+    private const val MAX_AGE_MS = WeatherFreshness.REFRESH_AFTER_MIN * 60 * 1000L
 
     fun hasLocationPermission(ctx: Context) =
         granted(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) || granted(ctx, Manifest.permission.ACCESS_FINE_LOCATION)
@@ -183,8 +189,12 @@ object WeatherStore {
         val p = ExtrasPrefs(ctx)
         val at = spot(ctx) ?: return null
         val cached = p.weatherCache
-        val fresh = System.currentTimeMillis() - p.weatherCacheAt < MAX_AGE_MS
-        if (cached != null && fresh) runCatching { return WeatherParser.parse(cached, now) }
+        val cachedAt = LocalDateTime.ofInstant(Instant.ofEpochMilli(p.weatherCacheAt), ZoneId.systemDefault())
+        val age = System.currentTimeMillis() - p.weatherCacheAt
+        val fresh = age in 0 until MAX_AGE_MS
+        val old = cached?.let { c -> runCatching { WeatherParser.parse(c, cachedAt) }.getOrNull() }
+        // An older download without the hourly temperatures is fetched again once.
+        if (old != null && fresh && old.hasHours) return old
         val json = WeatherFetcher.download(WeatherSource.url(at.lat, at.lon))
         if (json != null) {
             val f = runCatching { WeatherParser.parse(json, now) }.getOrNull()
@@ -195,7 +205,7 @@ object WeatherStore {
             }
         }
         // Offline: an older forecast still knows today's weather.
-        return cached?.let { c -> runCatching { WeatherParser.parse(c, now) }.getOrNull()?.takeIf { it.on(LocalDate.now()) != null } }
+        return old?.takeIf { it.on(now.toLocalDate()) != null }
     }
 }
 

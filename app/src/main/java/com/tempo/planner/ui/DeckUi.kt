@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import com.tempo.planner.core.Commitments
 import com.tempo.planner.core.DayLine
 import com.tempo.planner.core.Deck
+import com.tempo.planner.core.WeatherFreshness
 import com.tempo.planner.core.DeckTile
 import com.tempo.planner.core.Entry
 import com.tempo.planner.core.GamePlanner
@@ -274,6 +275,8 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
                     else -> {
                         val (big, small) = Deck.weatherTile(f, d.now.hour)
                         TileBig(big); TileSmall(small)
+                        // Only when downloading again has failed for a while (offline): say how old it is.
+                        vm.forecast?.let { WeatherFreshness.ageLabel(it.fetchedAt, d.now) }?.let { TileSmall(it) }
                     }
                 }
             }
