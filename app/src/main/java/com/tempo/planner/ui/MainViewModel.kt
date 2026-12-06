@@ -20,6 +20,7 @@ import com.tempo.planner.core.MessageApp
 import com.tempo.planner.core.MessageRequest
 import com.tempo.planner.core.Messaging
 import com.tempo.planner.core.Change
+import com.tempo.planner.core.Commitments
 import com.tempo.planner.core.ClarOption
 import com.tempo.planner.core.Draft
 import com.tempo.planner.core.Deck
@@ -1103,6 +1104,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // =====================================================================
     fun newManual() { convo = null; form = FormState(draft = Draft(date = selectedDate, taskReminderTime = null)) }
 
+    /** "+ New promise" on the Promises screen: what, to whom, by when. Nudged at the usual task reminder time. */
+    fun newPromise() { convo = null; form = FormState(draft = Commitments.newDraft(LocalDate.now(), taskReminderTime)) }
+
     /** Typed text in quick add: same understanding as voice, but no speaking. */
     fun parseTyped(text: String) {
         if (VoiceCommands.isHelpRequest(text)) { form = null; openVoiceHelp(); return }
@@ -1114,7 +1118,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun edit(e: Entry, occurrence: LocalDate? = null) {
         convo = null
         val occ = if (e.isRecurring) occurrence else null
-        form = FormState(draft = Draft.from(e, occ), existing = e, occurrence = occ)
+        form = FormState(draft = Commitments.forForm(Draft.from(e, occ)), existing = e, occurrence = occ)
     }
 
     fun setScope(s: Scope) { form = form?.copy(scope = s) }
@@ -1130,8 +1134,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun dismissForm() { form = null; followUp = null }
 
     fun save(spokenGreek: Boolean? = null) {
-        val f = form ?: return
-        if (!f.canSave) return
+        val f0 = form ?: return
+        if (!f0.canSave) return
+        val f = f0.copy(draft = Commitments.finish(f0.draft, f0.existing))
         followUp = null
         val ctx = getApplication<Application>()
         val ex = f.existing

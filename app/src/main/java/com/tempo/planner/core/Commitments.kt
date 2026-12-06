@@ -100,6 +100,57 @@ object Commitments {
         return Clarification(Clarification.Kind.DATE, DEADLINE_QUESTION, opts, anyDate = true)
     }
 
+    // ------------------------------------------------------------ typed promises (the "+ New promise" form)
+
+    /** A blank promise for the form: due tomorrow, nudged at [reminderTime] the day before and on the day. */
+    fun newDraft(today: LocalDate, reminderTime: LocalTime = FLEX_REMINDER_TIME): Draft =
+        Draft(title = "", date = today.plusDays(1), time = null, taskReminderTime = reminderTime, promise = true)
+
+    private val GREEK_ARTICLES = "(?:τη|την|το|τον|τους|τις|τα|στη|στην|στο|στον)"
+
+    /**
+     * The "what" of a promise title, without the "for Maria" / «για τη Μαρία» ending that names [person],
+     * so the form can show the two apart. Titles that don't end with the person come back unchanged.
+     */
+    fun whatOf(title: String, person: String?): String {
+        val who = person?.trim().orEmpty()
+        if (who.isEmpty()) return title.trim()
+        val q = Regex.escape(who)
+        val en = Regex("(?i)\\s+for\\s+$q\\s*$")
+        val gr = Regex("(?i)\\s+για(?:\\s+$GREEK_ARTICLES)?\\s+$q\\s*$")
+        val stripped = title.trim().replace(en, "").replace(gr, "").trim()
+        return stripped.ifEmpty { title.trim() }
+    }
+
+    /**
+     * Title saved for a promise: "Send the numbers for Maria", or «Στείλε τα νούμερα για Μαρία» when the
+     * "what" is in Greek. Safe to call again on a title that already ends with the person.
+     */
+    fun titleFor(what: String, person: String?): String {
+        val w = what.trim()
+        val who = person?.trim().orEmpty()
+        if (who.isEmpty() || w.isEmpty()) return w
+        if (whatOf(w, who) != w) return w
+        return if (Assistant.isGreek(w)) "$w για $who" else "$w for $who"
+    }
+
+    /**
+     * A promise draft ready to save: title joined with the person, a blank person cleared, no clock time.
+     * When editing [original] without changing the what or the person, its title is kept as it was
+     * (so a spoken «για τη Μαρία» keeps its article).
+     */
+    fun finish(d: Draft, original: Entry? = null): Draft {
+        if (!d.promise) return d
+        val who = d.promisedTo?.trim()?.ifEmpty { null }
+        val unchanged = original != null && original.promise && original.promisedTo?.trim()?.ifEmpty { null } == who &&
+            whatOf(original.title, original.promisedTo) == d.title.trim()
+        val title = if (unchanged) original!!.title else titleFor(d.title, who)
+        return d.copy(title = title, promisedTo = who, time = null, reminders = emptyList())
+    }
+
+    /** The same draft as the form shows it: "what" and "to whom" apart. */
+    fun forForm(d: Draft): Draft = if (d.promise) d.copy(title = whatOf(d.title, d.promisedTo)) else d
+
     private data class Found(val person: String?, val what: String, val article: String?)
 
     // ------------------------------------------------------------ English
