@@ -12,13 +12,19 @@ import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
@@ -246,6 +252,42 @@ class LayoutSnapshots(private val c: Cfg) {
             shot("deck_home_all") { DeckHome(deckVm(), deckSample(), OrbState.IDLE) {} }
             shot("home_day_all") { HomeFull(vm().withView(ViewMode.DAY), e, SnackbarHostState(), OrbState.IDLE) {} }
             shot("home_week_all") { HomeFull(vm().withView(ViewMode.WEEK), e, SnackbarHostState(), OrbState.IDLE) {} }
+        }
+    }
+
+    /** Settings rows that pair a hint or label with a button (permissions, places, phone setup). */
+    @Test
+    fun permissionRows() {
+        if (c.landscape) return
+        // The cover screen is short: render it taller so every row is in the picture.
+        if (c.cover) paparazzi.unsafeUpdateConfig(deviceConfig = deviceFor(c.h * 3))
+        val pad = if (c.cover) 12.dp else 20.dp
+        @Composable
+        fun page(content: @Composable () -> Unit) =
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = pad, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) { content() }
+        shot("settings_contacts_rows") {
+            page {
+                ContactBirthdaysCard(vm(), allowed = false, blocked = false, onAllow = {}, onOpenSettings = {})
+                ContactBirthdaysCard(vm(), allowed = false, blocked = true, onAllow = {}, onOpenSettings = {})
+            }
+        }
+        shot("settings_status_rows") {
+            page {
+                PremiumCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PlaceRow("Home", isSet = true, onClear = {}, onHere = {})
+                        PlaceRow("Work", isSet = false, onClear = {}, onHere = {})
+                        StatusRow("Notifications allowed", false, "Allow") {}
+                        StatusRow("Exact alarm timing", false, "Allow") {}
+                        StatusRow("Battery: unrestricted", false, "Fix") {}
+                        StatusRow("Microphone", false, "Allow") {}
+                        StatusRow("Speech recognition", true, null, null)
+                    }
+                }
+            }
         }
     }
 
