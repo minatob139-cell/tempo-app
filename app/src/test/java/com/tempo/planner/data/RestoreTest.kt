@@ -110,4 +110,54 @@ class RestoreTest {
         assertTrue(j.isPending)
         assertNull(j.read())
     }
+
+    private fun contents() = BackupContents(
+        entries = listOf(Entry(id = "b1", title = "From backup", date = day)),
+        settings = backupSettings,
+        createdAt = LocalDateTime.of(2026, 12, 1, 10, 0),
+        appVersion = "0.6.2",
+    )
+
+    @Test fun failedSettingsSaveKeepsTheJournal() {
+        // SharedPreferences.commit() returned false: the restore must stay pending, not be marked done.
+        val j = RestoreJournal(tmp.root)
+        assertFalse(j.runWith(contents()) { false })
+        assertTrue(RestoreJournal(tmp.root).isPending)
+        assertEquals(listOf("b1"), RestoreJournal(tmp.root).read()!!.entries.map { it.id })
+    }
+
+    @Test fun crashWhileApplyingKeepsTheJournal() {
+        val j = RestoreJournal(tmp.root)
+        assertFalse(j.runWith(contents()) { throw IllegalStateException("disk full") })
+        assertTrue(RestoreJournal(tmp.root).isPending)
+    }
+
+    @Test fun successfulRestoreClearsTheJournal() {
+        val j = RestoreJournal(tmp.root)
+        var applied: BackupContents? = null
+        assertTrue(j.runWith(contents()) { applied = it; true })
+        assertEquals(listOf("b1"), applied!!.entries.map { it.id })
+        assertFalse(RestoreJournal(tmp.root).isPending)
+    }
+
+    @Test fun nextStartRetriesUntilTheSettingsAreSaved() {
+        val j = RestoreJournal(tmp.root)
+        j.runWith(contents()) { false }
+        // Next start: saving fails again, so it is still pending and reported as failed.
+        assertEquals(false, RestoreJournal(tmp.root).resumeWith { false })
+        assertTrue(RestoreJournal(tmp.root).isPending)
+        // The start after that: it works, and the journal is gone.
+        assertEquals(true, RestoreJournal(tmp.root).resumeWith { it.entries.size == 1 })
+        assertFalse(RestoreJournal(tmp.root).isPending)
+        // Nothing left to do afterwards.
+        assertNull(RestoreJournal(tmp.root).resumeWith { true })
+    }
+
+    @Test fun damagedJournalIsDroppedOnResume() {
+        File(tmp.root, "restore.pending.json").writeText("{ not json")
+        var called = false
+        assertNull(RestoreJournal(tmp.root).resumeWith { called = true; true })
+        assertFalse(called)
+        assertFalse(RestoreJournal(tmp.root).isPending)
+    }
 }

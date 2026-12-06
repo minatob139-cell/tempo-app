@@ -1,6 +1,6 @@
 # Vektor: personal voice scheduler for the Galaxy Z Flip6
 
-Version 0.6.2 · Kotlin + Jetpack Compose · Android 8.0+ (made for Android 14–16 / One UI 6.1–8)
+Version 0.6.3 · Kotlin + Jetpack Compose · Android 8.0+ (made for Android 14–16 / One UI 6.1–8)
 
 Vektor (called Tempo until v0.2) is a private, voice-first planner. You talk to it in English or Greek, it writes the appointment or task, reminds you on time and reads your day back to you. It keeps its **own schedule on the phone** (no Google, Outlook or Samsung Calendar sync, no account) and is built for one person's daily use, not for sale.
 
@@ -27,6 +27,11 @@ Every change that reaches the `main` branch is built automatically by GitHub Act
 3. To update later, do the same with the newer release. It installs over the current app; your schedule and settings stay.
 
 Updates install over each other only because every release is signed with the same permanent key. Never uninstall to "fix" an update: uninstalling deletes the schedule. Make a backup first (Settings → Backup & privacy).
+
+### New in 0.6.3
+- **Reminder text** shows the right "starts in" time on the night the clocks change, on the phone and the cover screen.
+- **Restore:** if the settings can't be saved, Vektor says so and finishes the restore the next time it opens.
+- **End of the day:** the "Move all to tomorrow" notification goes away at midnight; an old one tapped the next day moves nothing and opens the review instead.
 
 ### New in 0.6.2
 - **Reminders** stay on time across the summer/winter clock change.
@@ -126,7 +131,7 @@ Each kind of alert can have its own sound, so you know what it is without lookin
 
 ### Backup and privacy (Settings → Backup & privacy)
 - **Back up now:** pick a password (8+ characters) and where to save (Google Drive, Downloads, ...). One encrypted `.tempo` file with every appointment, task, list, note, place reminder and setting.
-- **Restore:** pick the file, type the password. It replaces what is on the phone (schedule, lists, notes, place reminders and settings, as one set) and re-arms all reminders. Phone-only settings such as the app lock stay as they are. If the phone switches off mid-restore, Vektor finishes it the next time it opens. A wrong password changes nothing.
+- **Restore:** pick the file, type the password. It replaces what is on the phone (schedule, lists, notes, place reminders and settings, as one set) and re-arms all reminders. Phone-only settings such as the app lock stay as they are. If the phone switches off mid-restore, or the settings can't be saved, Vektor finishes it the next time it opens. A wrong password changes nothing.
 - **Monthly backup reminder** (on).
 - **Lock with fingerprint or face** (off): asks when you open Vektor; PIN works too. Reminders and the widget keep working while locked.
 - **Hide details on lock screen** (off): the locked phone, cover screen and widget show "Appointment at 15:00" instead of the title.

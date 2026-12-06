@@ -9,24 +9,17 @@ import com.tempo.planner.widget.TempoWidget
 object Restore {
     private fun journal(ctx: Context) = RestoreJournal(ctx.applicationContext.filesDir)
 
-    /** Replace this phone's schedule and settings with [b]. */
-    fun run(ctx: Context, b: BackupContents) {
-        val j = journal(ctx)
-        j.write(b)
-        apply(ctx, b)
-        j.clear()
-    }
+    /**
+     * Replace this phone's schedule and settings with [b]. Returns false if the settings could not be
+     * saved: the journal is then kept and the restore is tried again at the next start.
+     */
+    fun run(ctx: Context, b: BackupContents): Boolean = journal(ctx).runWith(b) { apply(ctx, it) }
 
-    /** Call at app start: finishes a restore that was interrupted. */
-    fun resumeIfPending(ctx: Context) {
-        val j = journal(ctx)
-        if (!j.isPending) return
-        val b = j.read()
-        if (b != null) apply(ctx, b)
-        j.clear()
-    }
+    /** Call at app start: finishes a restore that was interrupted. False = saving failed again. */
+    fun resumeIfPending(ctx: Context): Boolean? = journal(ctx).resumeWith { apply(ctx, it) }
 
-    private fun apply(ctx: Context, b: BackupContents) {
+    /** True only when the settings were written to disk. */
+    private fun apply(ctx: Context, b: BackupContents): Boolean {
         Repo.replaceAll(ctx, b.entries)
         val sp = ctx.applicationContext.getSharedPreferences("tempo_settings", Context.MODE_PRIVATE)
         val current = sp.all.filterValues { it != null }.mapValues { it.value!! }
@@ -44,11 +37,13 @@ object Restore {
                 is Set<*> -> e.putStringSet(k, v as Set<String>)
             }
         }
-        // commit (not apply): the settings are on disk before the journal is removed.
-        e.commit()
+        // commit (not apply): the settings are on disk before the journal is removed. commit() reports
+        // whether the write worked; on failure the journal stays so the schedule and settings stay one set.
+        val saved = e.commit()
         Extras.reload(ctx)
         Geofences.sync(ctx)
         Reminders.rescheduleAll(ctx)
         TempoWidget.refresh(ctx)
+        return saved
     }
 }

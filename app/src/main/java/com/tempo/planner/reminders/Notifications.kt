@@ -17,6 +17,7 @@ import com.tempo.planner.R
 import com.tempo.planner.calls.PhoneCalls
 import com.tempo.planner.core.AlertKind
 import com.tempo.planner.core.Calling
+import com.tempo.planner.core.ReminderCountdown
 import com.tempo.planner.core.ContactMatch
 import com.tempo.planner.core.Entry
 import com.tempo.planner.core.PersonalDates
@@ -27,7 +28,6 @@ import com.tempo.planner.data.AlertSoundStore
 import com.tempo.planner.data.SmartPrefs
 import com.tempo.planner.data.SecurityPrefs
 import com.tempo.planner.ui.MainActivity
-import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -175,14 +175,10 @@ object Notifications {
         var startingNow = false
         val where = e.location?.let { " · $it" } ?: ""
         val text = if (e.time != null) {
-            val start = LocalDateTime.of(date, e.time)
-            val mins = Duration.between(LocalDateTime.now(), start).toMinutes()
+            // Real elapsed time (time-zone aware), so a clock change in between doesn't skew the countdown.
+            val mins = ReminderCountdown.minutesUntil(date, e.time, java.time.Instant.now(), java.time.ZoneId.systemDefault())
             startingNow = mins <= 1
-            val rel = when {
-                mins < 60 -> "in $mins min"
-                mins < 24 * 60 -> "in ${mins / 60} h ${mins % 60} min"
-                else -> "on ${date.format(DateTimeFormatter.ofPattern("EEE d MMM"))}"
-            }
+            val rel = ReminderCountdown.relative(mins, date)
             if (startingNow) "Starting now · ${e.time.format(hhmm)}$where" else "${e.time.format(hhmm)} · starts $rel$where"
         } else if (e.promise) {
             val who = e.promisedTo?.let { " to $it" } ?: ""
@@ -275,6 +271,8 @@ object Notifications {
                 .putExtra(Reminders.EXTRA_DATE, java.time.LocalDate.now().toString()),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        // The list is about today: the notification goes away at midnight (the receiver also rejects a late tap).
+        val untilMidnight = Wrap.millisUntilMidnight(java.time.Instant.now(), java.time.ZoneId.systemDefault())
         val b = NotificationCompat.Builder(ctx, if (quiet) QUIET_CHANNEL else ch)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(Wrap.title(gr))
@@ -285,9 +283,26 @@ object Notifications {
             .setColor(0xFFFF5A1F.toInt())
             .setAutoCancel(true)
             .setContentIntent(openWrap(ctx))
+            .setTimeoutAfter(untilMidnight)
         if (movable.isNotEmpty()) b.addAction(0, if (gr) "Όλα για αύριο" else "Move all to tomorrow", move)
         val n = b.addAction(0, if (gr) "Έλεγχος" else "Review", openWrap(ctx))
             .hideDetailsIfAsked(ctx, ch, "${items.size} open", title = Wrap.title(false))
+            .build()
+        post(ctx, WRAP_ID, n)
+    }
+
+    /** "Move all to tomorrow" tapped after midnight: nothing is moved; tap opens the review. */
+    fun showWrapExpired(ctx: Context) {
+        ensureQuiet(ctx)
+        val gr = greek(ctx)
+        val n = NotificationCompat.Builder(ctx, QUIET_CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(if (gr) "Αυτή η λίστα ήταν για χθες" else "That list was for yesterday")
+            .setContentText(if (gr) "Δεν μετακινήθηκε τίποτα. Πάτα για έλεγχο." else "Nothing was moved. Tap to review what's open.")
+            .setColor(0xFFFF5A1F.toInt())
+            .setAutoCancel(true)
+            .setTimeoutAfter(60_000)
+            .setContentIntent(openWrap(ctx))
             .build()
         post(ctx, WRAP_ID, n)
     }
@@ -373,6 +388,20 @@ object Notifications {
     const val WRAP_ID = 4345
     const val CAR_ID = 4346
     const val READING_ID = 4347
+    const val RESTORE_FAILED_ID = 4349
+
+    /** A restore could not save the settings; it stays pending and is retried at the next start. */
+    fun showRestoreFailed(ctx: Context) {
+        val n = NotificationCompat.Builder(ctx, channel(ctx, AlertKind.REMINDER))
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Restore not finished")
+            .setContentText("Vektor couldn't save your settings. It will try again next time it opens.")
+            .setColor(0xFFFF5A1F.toInt())
+            .setAutoCancel(true)
+            .setContentIntent(openApp(ctx))
+            .build()
+        post(ctx, RESTORE_FAILED_ID, n)
+    }
 
     fun showTest(ctx: Context) {
         val n = NotificationCompat.Builder(ctx, channel(ctx, AlertKind.REMINDER))

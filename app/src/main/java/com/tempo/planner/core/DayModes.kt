@@ -92,6 +92,18 @@ object Wrap {
             back != null && e.date == movedTo && !e.isTimed && e.recurrence == Recurrence.NONE && !e.isDoneOn(movedTo)
         }.map { it.copy(date = before.getValue(it.id)) })
 
+    /**
+     * The notification's "Move all to tomorrow" is about the day it was posted ([postedOn]). Tapped on a
+     * later day (or with no date), it has expired: "tomorrow" would mean a different day.
+     */
+    fun isMoveExpired(postedOn: LocalDate?, today: LocalDate): Boolean = postedOn == null || postedOn != today
+
+    /** How long until the next midnight in [zone]: the wrap notification is withdrawn then. */
+    fun millisUntilMidnight(now: java.time.Instant, zone: java.time.ZoneId): Long {
+        val midnight = now.atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant()
+        return java.time.Duration.between(now, midnight).toMillis().coerceAtLeast(1L)
+    }
+
     fun title(greek: Boolean) = if (greek) "Τι έμεινε ανοιχτό;" else "What's still open?"
 
     /** Notification line: "3 open · Call the bank, Send the deck…". */
@@ -186,8 +198,9 @@ object Countdown {
     /** Big text and the small word under it, e.g. ("42:07", "min"), ("2 h 05", "to go"), ("Now", "started"). */
     data class Parts(val big: String, val small: String)
 
-    fun parts(now: LocalDateTime, at: LocalDateTime, greek: Boolean = false): Parts {
-        val secs = Duration.between(now, at).seconds
+    fun parts(now: LocalDateTime, at: LocalDateTime, greek: Boolean = false, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Parts {
+        // Real elapsed time: wall-clock times are turned into instants, so a clock change in between counts correctly.
+        val secs = Duration.between(now.atZone(zone).toInstant(), at.atZone(zone).toInstant()).seconds
         return when {
             secs <= 0 -> Parts(if (greek) "Τώρα" else "Now", if (greek) "ξεκίνησε" else "started")
             secs < 3600 -> Parts("%d:%02d".format(secs / 60, secs % 60), if (greek) "λεπτά" else "min")
