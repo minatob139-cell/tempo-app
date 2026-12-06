@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -270,7 +271,7 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
                 TileLabel("WEATHER")
                 when {
                     !vm.weatherInBriefing -> { TileBig("Off"); TileSmall("Tap to turn on") }
-                    f == null -> { TileBig("–°"); TileSmall("Tap to hear it") }
+                    f == null -> TileSmall("Tap to hear today's weather", maxLines = 3)
                     else -> {
                         val (big, small) = Deck.weatherTile(f, d.now.hour)
                         TileBig(big); TileSmall(small)
@@ -398,7 +399,10 @@ private fun TileButton(text: String, primary: Boolean = false, small: Boolean = 
         modifier = Modifier.heightIn(min = if (small) 40.dp else 44.dp)
             .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
     ) {
-        Box(Modifier.padding(horizontal = if (small) 12.dp else 14.dp).heightIn(min = if (small) 40.dp else 44.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.widthIn(min = if (small) 44.dp else 0.dp).padding(horizontal = if (small) 6.dp else 14.dp).heightIn(min = if (small) 40.dp else 44.dp),
+            contentAlignment = Alignment.Center,
+        ) {
             Text(
                 text, color = if (primary) Tempo.OnAccent else Tempo.Paper, maxLines = 1,
                 style = MaterialTheme.typography.labelLarge, fontWeight = if (primary) FontWeight.Bold else FontWeight.Medium,
