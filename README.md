@@ -28,7 +28,7 @@ Every change that reaches the `main` branch is built automatically by GitHub Act
 
 Updates install over each other only because every release is signed with the same permanent key. Never uninstall to "fix" an update: uninstalling deletes the schedule. Make a backup first (Settings → Backup & privacy).
 
-### Coming in the next update
+### New in 0.6.4
 - **Messages are SMS only.** WhatsApp and Viber drafts are gone, so a message's number and text can never reach a chat app's web page.
 - **Late reminders catch up.** If Android holds an alert back while the phone sleeps, anything that fell due in the meantime is still shown instead of skipped. After the phone was switched off, reminders that fell due while it was off (up to 12 hours back) are shown when it starts again.
 - **Never late** (Settings → Reminders, off): reminders are set like alarm-clock alarms, which Android never holds back. The phone shows an alarm icon while one is waiting.
