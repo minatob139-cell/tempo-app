@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -358,8 +357,11 @@ private fun TimerTile(vm: MainViewModel, compact: Boolean, modifier: Modifier) {
             TileSmall(name + if (active.size > 1) " · +${active.size - 1}" else "")
         } else {
             TileSmall(if (compact) "Start:" else "Start one:")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
-                listOf(5, 10, 15).forEach { m -> TileButton("$m", small = true, description = "$m minute timer") { vm.startTimer(m) } }
+            // Three equal buttons on one row, so none drops out of sight on a narrow tile.
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                listOf(5, 10, 15).forEach { m ->
+                    TileButton("$m", small = true, description = "$m minute timer", modifier = Modifier.weight(1f)) { vm.startTimer(m) }
+                }
             }
         }
     }
@@ -391,16 +393,19 @@ private fun TileSmall(text: String, maxLines: Int = 1) =
     Text(text, color = Tempo.Muted, style = MaterialTheme.typography.bodyMedium, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 
 @Composable
-private fun TileButton(text: String, primary: Boolean = false, small: Boolean = false, description: String? = null, onClick: () -> Unit) {
+private fun TileButton(
+    text: String, primary: Boolean = false, small: Boolean = false, description: String? = null,
+    modifier: Modifier = Modifier, onClick: () -> Unit,
+) {
     Surface(
         onClick = onClick, shape = RoundedCornerShape(50),
         color = if (primary) Tempo.Orange else Color.Transparent,
         border = if (primary) null else BorderStroke(1.dp, HotLine),
-        modifier = Modifier.heightIn(min = if (small) 40.dp else 44.dp)
+        modifier = modifier.heightIn(min = if (small) 40.dp else 44.dp)
             .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
     ) {
         Box(
-            Modifier.widthIn(min = if (small) 44.dp else 0.dp).padding(horizontal = if (small) 6.dp else 14.dp).heightIn(min = if (small) 40.dp else 44.dp),
+            Modifier.padding(horizontal = if (small) 4.dp else 14.dp).heightIn(min = if (small) 40.dp else 44.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
