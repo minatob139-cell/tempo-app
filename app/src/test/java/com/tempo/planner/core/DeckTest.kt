@@ -95,6 +95,16 @@ class DeckTest {
         assertEquals(emptyList<RunningTimer>(), Deck.decodeTimers(null))
     }
 
+    @Test fun clearingATimerKeepsTheOthers() {
+        val a = RunningTimer(10_000, "Pasta", 600)
+        val b = RunningTimer(5_000, null, 300)
+        val done = RunningTimer(1_000, "Eggs", 60)
+        assertEquals(listOf(a), Deck.without(listOf(a, done, b), b, 2_000))
+        assertEquals(emptyList<RunningTimer>(), Deck.without(listOf(a), a, 2_000))
+        // Clearing one that already finished changes nothing else.
+        assertEquals(listOf(b, a), Deck.without(listOf(a, b), done, 2_000))
+    }
+
     // ---------- next up: who to tell you're late ----------
     @Test fun personFromTitle() {
         assertEquals("Eleni", Deck.personOf("Lunch with Eleni"))

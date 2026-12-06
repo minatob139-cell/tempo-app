@@ -110,6 +110,7 @@ class VoiceCommandsTest {
             Check.NOTE -> assertTrue("$label: $r", r is ListCommand.Note && r.text.isNotBlank() && Regex("\\d{4}").containsMatchIn(r.text))
             Check.NOTES_READ -> assertEquals(label, ListCommand.Read(Lists.NOTES, greek), r)
             Check.TIMER -> assertEquals(label, ClockRequest.Timer(600, null, greek), r)
+            Check.TIMER_CANCEL -> assertEquals(label, ClockRequest.CancelTimer(greek), r)
             Check.ALARM -> assertTrue("$label: $r", r is ClockRequest.Alarm && r.time == LocalTime.of(7, 0))
             Check.PLACE -> assertTrue("$label: $r", r is PlaceReminder && r.text.isNotBlank())
             Check.CALL_REMINDER -> create().let {

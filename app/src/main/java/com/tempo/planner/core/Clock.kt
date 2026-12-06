@@ -19,6 +19,11 @@ sealed interface ClockRequest {
     data class AlarmOnDay(val parse: ParseResult, override val greek: Boolean) : ClockRequest
     /** "Set an alarm" with no time said: ask for it. */
     data class AlarmNoTime(override val greek: Boolean) : ClockRequest
+    /**
+     * "Cancel the timer", «ακύρωσε το χρονόμετρο». Android gives apps no way to stop or read the Clock app's
+     * timers, so Vektor clears its own countdown and opens the Clock app's timers to stop it there.
+     */
+    data class CancelTimer(override val greek: Boolean) : ClockRequest
 }
 
 object Clock {
@@ -71,6 +76,8 @@ object Clock {
 
     private val EN_TIMER = Regex("${LEAD}(?:(?:set|start|put on|make|create|give me)\\s+)?(?:a |an |the |my )?(?:\\S+ (?:minute |hour |second )?)?(?:timer|countdown)(?:\\s|$)|${LEAD}time me|${LEAD}count down")
     private val EL_TIMER = Regex("${LEAD}(?:(?:βαλε|βαλτε|ξεκινα|ξεκινησε|ρυθμισε)\\s+)?(?:ενα |το )?(?:χρονομετρο|χρονοδιακοπτη|αντιστροφη μετρηση|τιμερ|timer)")
+    private val EN_CANCEL_TIMER = Regex("${LEAD}(?:cancel|stop|clear|end|kill|delete|remove|reset|dismiss|turn off|switch off)\\s+(?:the |my |a |that |this |all |all the |all my )?(?:\\S+ (?:minute |hour |second )?)?(?:timers?|countdown)(?:\\s|$)|${LEAD}(?:timers?|countdown) (?:off|cancel|cancelled|canceled|stop)$")
+    private val EL_CANCEL_TIMER = Regex("${LEAD}(?:ακυρωσε|ακυρωστε|σταματα|σταματησε|σταματηστε|σβησε|σβηστε|κλεισε|κλειστε|διαγραψε|μηδενισε)\\s+(?:το |τα |ολα τα )?(?:χρονομετρα|χρονομετρο|χρονοδιακοπτη|ταιμερ|τιμερ|timer|αντιστροφη μετρηση)")
     private val EN_ALARM = Regex("${LEAD}(?:wake me(?: up)?|get me up)(?:\\s|$)|${LEAD}(?:(?:set|put|make|create)\\s+)?(?:an |my |the |a )?alarm(?:\\s|$)")
     private val EL_ALARM = Regex("${LEAD}(?:ξυπνα με|ξυπνησε με|ξυπνηστε με|να με ξυπνησεισ)|${LEAD}(?:(?:βαλε|βαλτε|ρυθμισε|κανε)\\s+)?(?:ενα |το )?(?:ξυπνητηρι|συναγερμο|αφυπνιση)")
 
@@ -92,6 +99,7 @@ object Clock {
         val orig = text.trim().replace(Regex("\\s+"), " ").trimEnd('?', '.', '!', ';')
         val n = VoiceParser.normalize(orig)
         val greek = Assistant.isGreek(orig)
+        if (EN_CANCEL_TIMER.containsMatchIn(n) || EL_CANCEL_TIMER.containsMatchIn(n)) return ClockRequest.CancelTimer(greek)
         if (EN_TIMER.containsMatchIn(n) || EL_TIMER.containsMatchIn(n)) {
             val s = duration(n) ?: return null
             val label = Regex("(?:timer|countdown|χρονομετρο).*? (?:for|για) (?:the |my |το |τα |τη |την )?([\\p{L} ]{3,30})$").find(n)
@@ -194,6 +202,17 @@ object Clock {
 
     fun alarmSpeech(r: ClockRequest.Alarm): String =
         if (r.greek) "Ξυπνητήρι για τις ${VoiceParser.fmtTime(r.time)}." else "Alarm set for ${VoiceParser.fmtTime(r.time)}."
+
+    /**
+     * Said after "cancel the timer". [had] = Vektor was showing one. Either way the Clock app's timers open
+     * next, because only there can a running timer be stopped.
+     */
+    fun cancelTimerSpeech(greek: Boolean, had: Boolean): String = when {
+        greek && had -> "Το έβγαλα από το Vektor. Σταματήστε το και στο Ρολόι."
+        greek -> "Ανοίγω τα χρονόμετρα στο Ρολόι."
+        had -> "Cleared from Vektor. Stop it in the Clock app too."
+        else -> "Opening your timers in the Clock app."
+    }
 
     fun askTimeSpeech(greek: Boolean) = if (greek) "Για τι ώρα να βάλω το ξυπνητήρι;" else "What time should the alarm be?"
 
