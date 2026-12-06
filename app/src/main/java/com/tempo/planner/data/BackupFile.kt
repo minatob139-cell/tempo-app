@@ -37,6 +37,8 @@ object BackupFile {
         "lastCarOffer",
         // Weather cache and rough position: this phone only.
         ExtrasPrefs.KEY_WEATHER_SPOT, ExtrasPrefs.KEY_WEATHER_CACHE, ExtrasPrefs.KEY_WEATHER_CACHE_AT, ExtrasPrefs.KEY_BDAY_SYNC,
+        // Running timers live in this phone's Clock app.
+        ExtrasPrefs.KEY_TIMERS,
     )
 
     fun build(contents: BackupContents): String = JSONObject().apply {

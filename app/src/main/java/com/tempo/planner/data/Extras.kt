@@ -92,14 +92,15 @@ class ExtrasPrefs(ctx: Context) {
 
     /** Timers handed to the Clock app, so the Deck can count them down. */
     var timersJson: String?
-        get() = sp.getString("deckTimers", null)
-        set(v) = sp.edit().putString("deckTimers", v).apply()
+        get() = sp.getString(KEY_TIMERS, null)
+        set(v) = sp.edit().putString(KEY_TIMERS, v).apply()
 
     companion object {
         const val KEY_WEATHER_SPOT = "weatherSpot"
         const val KEY_WEATHER_CACHE = "weatherCache"
         const val KEY_WEATHER_CACHE_AT = "weatherCacheAt"
         const val KEY_BDAY_SYNC = "contactBdaySyncAt"
+        const val KEY_TIMERS = "deckTimers"
     }
 }
 
