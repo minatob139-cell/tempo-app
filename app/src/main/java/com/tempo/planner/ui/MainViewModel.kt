@@ -493,6 +493,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // =====================================================================
     fun changeDeckHome(b: Boolean) { deckHome = b; extras.deckHome = b }
 
+    /** Settings → Home screen → Animated tiles. */
+    var animatedTiles by mutableStateOf(extras.animatedTiles)
+        private set
+    fun changeAnimatedTiles(b: Boolean) { animatedTiles = b; extras.animatedTiles = b }
+
     fun changeDeckLayout(l: DeckLayout) { deckLayout = l; extras.deckLayout = l.encode() }
 
     /** Day / Week / Month, from the Deck. */

@@ -88,6 +88,11 @@ class ExtrasPrefs(ctx: Context) {
         get() = sp.getBoolean("deckHome", true)
         set(v) = sp.edit().putBoolean("deckHome", v).apply()
 
+    /** A quiet animation on each Deck tile (see core/TileMotion). On by default. */
+    var animatedTiles: Boolean
+        get() = sp.getBoolean("animatedTiles", true)
+        set(v) = sp.edit().putBoolean("animatedTiles", v).apply()
+
     /** Which Deck tiles show and in which order (see core/DeckLayout). */
     var deckLayout: String?
         get() = sp.getString("deckLayout", null)

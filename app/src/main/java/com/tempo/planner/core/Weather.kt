@@ -20,8 +20,8 @@ import kotlin.math.roundToInt
  * (rounded to about 10 km), over HTTPS, to that one address. Nothing else about you is sent.
  */
 
-/** One hour of forecast: temperature in °C and WMO weather code (null if not sent). */
-data class HourWeather(val hour: Int, val temp: Double, val code: Int? = null)
+/** One hour of forecast: temperature in °C, WMO weather code and wind in km/h (null if not sent). */
+data class HourWeather(val hour: Int, val temp: Double, val code: Int? = null, val wind: Double? = null)
 
 /** One day of forecast. Temperatures in °C. */
 data class DayForecast(
@@ -91,7 +91,7 @@ object WeatherSource {
     fun url(lat: Double, lon: Double): String =
         "https://$HOST/v1/forecast?latitude=${rough(lat)}&longitude=${rough(lon)}" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
-            "&hourly=precipitation_probability,temperature_2m,weather_code&timezone=auto&forecast_days=7"
+            "&hourly=precipitation_probability,temperature_2m,weather_code,wind_speed_10m&timezone=auto&forecast_days=7"
 
     fun isAllowed(url: String): Boolean = runCatching {
         val u = URL(url)
@@ -117,11 +117,13 @@ object WeatherParser {
             val ht = h.getJSONArray("time")
             val temps = h.optJSONArray("temperature_2m")
             val hcodes = h.optJSONArray("weather_code")
+            val winds = h.optJSONArray("wind_speed_10m")
             if (temps != null) for (i in 0 until minOf(ht.length(), temps.length())) {
                 if (temps.isNull(i)) continue
                 val t = runCatching { LocalDateTime.parse(ht.getString(i)) }.getOrNull() ?: continue
                 val c = hcodes?.takeIf { i < it.length() && !it.isNull(i) }?.optInt(i)
-                hourly.getOrPut(t.toLocalDate()) { mutableListOf() } += HourWeather(t.hour, temps.getDouble(i), c)
+                val w = winds?.takeIf { i < it.length() && !it.isNull(i) }?.optDouble(i)
+                hourly.getOrPut(t.toLocalDate()) { mutableListOf() } += HourWeather(t.hour, temps.getDouble(i), c, w)
             }
             val hp = h.optJSONArray("precipitation_probability")
             if (hp != null) for (i in 0 until minOf(ht.length(), hp.length())) {

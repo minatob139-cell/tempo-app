@@ -25,7 +25,7 @@ class WeatherRefreshTest {
 
     @Test fun urlAsksForHourlyTemperatures() {
         val u = WeatherSource.url(37.98, 23.73)
-        assertTrue(u, u.contains("hourly=precipitation_probability,temperature_2m,weather_code"))
+        assertTrue(u, u.contains("hourly=precipitation_probability,temperature_2m,weather_code,wind_speed_10m"))
         assertTrue(WeatherSource.isAllowed(u))
     }
 
