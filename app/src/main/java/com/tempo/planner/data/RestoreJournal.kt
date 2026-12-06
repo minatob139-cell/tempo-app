@@ -29,4 +29,27 @@ class RestoreJournal(dir: File) {
     fun read(): BackupContents? = if (!f.exists()) null else runCatching { BackupFile.parse(f.readText()) }.getOrNull()
 
     fun clear() { f.delete(); File(f.parentFile, f.name + ".tmp").delete() }
+
+    /**
+     * Journals [contents], then runs [apply]. The journal is removed only when [apply] reports that
+     * everything (schedule and settings) was saved; on failure it stays, so the next start retries.
+     */
+    fun runWith(contents: BackupContents, apply: (BackupContents) -> Boolean): Boolean {
+        write(contents)
+        val ok = runCatching { apply(contents) }.getOrDefault(false)
+        if (ok) clear()
+        return ok
+    }
+
+    /**
+     * Finishes a pending restore. Returns null when nothing was pending, true when it was finished,
+     * false when saving failed again (the journal is kept for the next try). A damaged journal is dropped.
+     */
+    fun resumeWith(apply: (BackupContents) -> Boolean): Boolean? {
+        if (!isPending) return null
+        val b = read() ?: run { clear(); return null }
+        val ok = runCatching { apply(b) }.getOrDefault(false)
+        if (ok) clear()
+        return ok
+    }
 }

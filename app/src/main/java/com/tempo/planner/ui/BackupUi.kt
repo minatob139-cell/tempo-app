@@ -232,7 +232,11 @@ fun PrivacyBackupSettings(vm: MainViewModel) {
                 TextButton(onClick = {
                     toRestore = null
                     // Schedule and settings are replaced as one set; finishes on next start if interrupted.
-                    com.tempo.planner.data.Restore.run(ctx, b)
+                    if (!com.tempo.planner.data.Restore.run(ctx, b)) {
+                        // Settings could not be saved: the restore is kept and tried again at the next start.
+                        vm.message = UiMessage("Couldn't save your settings. Vektor will finish the restore next time it opens.")
+                        return@TextButton
+                    }
                     // Reopen Tempo so every screen picks up the restored settings.
                     ctx.findActivity()?.let { act ->
                         act.startActivity(

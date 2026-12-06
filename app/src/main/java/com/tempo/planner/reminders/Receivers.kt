@@ -79,6 +79,9 @@ class ReminderReceiver : BroadcastReceiver() {
             }
             Reminders.ACTION_WRAP_MOVE -> {
                 // Only the items the notification listed; an old notification can't move newer tasks.
+                // An evening list tapped after midnight would move the wrong day: show the review instead.
+                val postedOn = intent.getStringExtra(Reminders.EXTRA_DATE)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                if (Wrap.isMoveExpired(postedOn, LocalDate.now())) { Notifications.showWrapExpired(ctx); return }
                 val ids = intent.getStringArrayExtra(Reminders.EXTRA_IDS)?.toList() ?: emptyList()
                 val (change, undo) = Wrap.moveListed(Repo.entries.value, ids, LocalDate.now())
                 if (change.upserts.isEmpty()) { androidx.core.app.NotificationManagerCompat.from(ctx).cancel(Notifications.WRAP_ID); return }

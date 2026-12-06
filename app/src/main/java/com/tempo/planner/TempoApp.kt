@@ -9,7 +9,8 @@ class TempoApp : Application() {
         super.onCreate()
         Repo.init(this)
         // A restore cut off by a crash or a dead battery is finished before anything else runs.
-        runCatching { com.tempo.planner.data.Restore.resumeIfPending(this) }
+        val resumed = runCatching { com.tempo.planner.data.Restore.resumeIfPending(this) }.getOrDefault(false)
         Notifications.ensureChannel(this)
+        if (resumed == false) runCatching { Notifications.showRestoreFailed(this) }
     }
 }
