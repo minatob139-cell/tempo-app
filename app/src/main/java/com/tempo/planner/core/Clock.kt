@@ -12,6 +12,11 @@ sealed interface ClockRequest {
     val greek: Boolean
     data class Timer(val seconds: Int, val label: String?, override val greek: Boolean) : ClockRequest
     data class Alarm(val time: LocalTime, val label: String?, override val greek: Boolean) : ClockRequest
+    /**
+     * An alarm on another day or a repeating one ("wake me up at 7 on Friday", "every weekday at 7"): the
+     * Clock app can only be given the next time round, so it becomes a Vektor reminder at that time instead.
+     */
+    data class AlarmOnDay(val parse: ParseResult, override val greek: Boolean) : ClockRequest
     /** "Set an alarm" with no time said: ask for it. */
     data class AlarmNoTime(override val greek: Boolean) : ClockRequest
 }
@@ -98,10 +103,33 @@ object Clock {
             // "Alarm company visit tomorrow at 9" is an appointment: besides the time and day, only alarm words may be said.
             if (!EN_WAKE.containsMatchIn(n) && !EL_WAKE.containsMatchIn(n) && leftover(n).isNotEmpty()) return null
             val t = alarmTime(n) ?: return if (Regex("^(?:set |βαλε )?(?:an |my |a |ενα )?(?:alarm|ξυπνητηρι)$").matches(n.removePrefix("please ").trim())) ClockRequest.AlarmNoTime(greek) else null
-            return ClockRequest.Alarm(t, null, greek)
+            return alarmFor(orig, t, greek, now)
         }
         // "Remind me in 10 minutes" stays a reminder; "10 minute timer" is caught above.
         return null
+    }
+
+    /**
+     * The Clock app rings at the next [t] that comes round. A day said that isn't that one ("wake me up at 7
+     * on Friday", "alarm for 11 tomorrow" said at 10 in the morning) or a repeat ("every weekday") can't be
+     * set there, so it is left to the normal reminder instead of ringing on the wrong day.
+     * "Tomorrow at 7" said after midnight still means the coming morning.
+     */
+    /** The Clock app's alarm, or a reminder when it is for another day or repeats (see [isNextAlarm]). */
+    fun alarmFor(text: String, t: LocalTime, greek: Boolean, now: LocalDateTime = LocalDateTime.now()): ClockRequest {
+        if (isNextAlarm(text, t, now)) return ClockRequest.Alarm(t, null, greek)
+        val p = VoiceParser.parse(text, now)
+        val draft = p.draft.copy(title = if (greek) "Ξυπνητήρι" else "Alarm", time = t, reminders = listOf(0))
+        return ClockRequest.AlarmOnDay(p.copy(draft = draft, clarifications = emptyList(), dateImplicit = false), greek)
+    }
+
+    fun isNextAlarm(text: String, t: LocalTime, now: LocalDateTime): Boolean {
+        val p = VoiceParser.parse(text, now)
+        if (p.draft.recurrence != Recurrence.NONE) return false
+        if (p.dateImplicit) return true
+        val today = now.toLocalDate()
+        val next = if (t.isAfter(now.toLocalTime())) today else today.plusDays(1)
+        return p.draft.date == next || (now.hour < 5 && next == today && p.draft.date == today.plusDays(1))
     }
 
     /** "7", "7am", "6:30", "6.45", "half past 6", "quarter to 7", «7 και μισή», «7 παρά τέταρτο», "19:00". AM unless said otherwise. */

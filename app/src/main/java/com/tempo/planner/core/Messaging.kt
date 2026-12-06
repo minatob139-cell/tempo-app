@@ -1,5 +1,7 @@
 package com.tempo.planner.core
 
+import java.time.LocalDateTime
+
 /**
  * Voice messages: "text Maria I'm running late", «στείλε μήνυμα στη Μαρία ότι αργώ».
  *
@@ -23,6 +25,7 @@ data class MessageRequest(
 data class MessageSplit(val name: String, val body: String)
 
 object Messaging {
+    private const val B0 = "(?<![\\p{L}\\p{N}])"
     private const val B1 = "(?![\\p{L}\\p{N}])"
     private const val LEAD = "^(?:(?:hey|ok|okay|please|vektor|tempo)[, ]+)*(?:can you |could you |would you |will you |i want to |i need to |i'd like to |παρακαλω |μπορεισ να |θελω να |θα ηθελα να )?"
     private const val APP = "(?:sms|text|message|whatsapp|viber|μηνυμα|μυνημα|sms)"
@@ -118,6 +121,39 @@ object Messaging {
             if (fits) return MessageSplit(name, cleanBody(words.drop(k).joinToString(" ")).orEmpty())
         }
         return null
+    }
+
+    // ---------------- the yes that sends ----------------
+    private val SEND_WORDS = Regex("^(?:send(?: it)?|στειλ\\p{L}*(?: το)?)$B1")
+    private val NEGATION = Regex("$B0(?:no|not|nope|don'?t|dont|do not|wait|hold on|cancel|stop|never ?mind|οχι|μην|μη|περιμενε|ακυρο|ακυρωσε|σταματα)$B1")
+
+    /**
+     * A message goes out only on a clear yes ("yes", "send it", «ναι», «στείλ' το»). A yes with a no in it
+     * ("okay, don't send it", «εντάξει, όχι ακόμα») is not a yes: a text can't be taken back.
+     */
+    fun isSendYes(text: String): Boolean {
+        val n = VoiceParser.normalize(text.trim())
+        if (NEGATION.containsMatchIn(n)) return false
+        return Assistant.isYes(text) || SEND_WORDS.containsMatchIn(n)
+    }
+
+    /** "No", "wait", "okay, don't send it": don't send. */
+    fun isSendNo(text: String): Boolean =
+        Assistant.isNo(text) || (NEGATION.containsMatchIn(VoiceParser.normalize(text.trim())) && text.trim().split(Regex("\\s+")).size <= 6)
+
+    /**
+     * "Text Maria tomorrow at 10" is something to do later, not a message now. True when a day or a time
+     * is said and either no contact fits or the message would be nothing but that day or time.
+     * "Text Maria I'll be there at 5" stays a message.
+     */
+    fun isForLater(text: String, split: MessageSplit?, now: LocalDateTime = LocalDateTime.now()): Boolean {
+        if (text.isBlank()) return false
+        val p = VoiceParser.parse(text, now)
+        if (p.draft.time == null && p.dateImplicit && p.draft.recurrence == Recurrence.NONE) return false
+        if (split == null || split.body.isBlank()) return true
+        // With nothing left but the day or time, the parser falls back to its placeholder title.
+        val body = VoiceParser.parse(split.body, now)
+        return body.draft.title in setOf("Reminder", "Υπενθύμιση") && VoiceParser.normalize(split.body).let { "reminder" !in it && "υπενθυμιση" !in it }
     }
 
     /** Greek mobile numbers saved without a country code get +30, for WhatsApp links. */

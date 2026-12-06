@@ -257,6 +257,7 @@ object Notifications {
                     .setAction(MainActivity.ACTION_CALL_CONTACT)
                     .setData(Uri.parse("tempo://call/${e.id}/$date"))
                     .putExtra(MainActivity.EXTRA_CALL_NAME, name)
+                    .putExtra(MainActivity.EXTRA_CALL_TOKEN, com.tempo.planner.data.Prefs(ctx).callToken)
                 PendingIntent.getActivity(ctx, reqCode, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             }
         }

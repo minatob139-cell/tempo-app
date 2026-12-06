@@ -34,7 +34,7 @@ object BackupFile {
     /** Settings that belong to this phone, not to the schedule: never copied to another phone. */
     val DEVICE_ONLY_SETTINGS = setOf(
         "askedNotif", SecurityKeys.APP_LOCK, SecurityKeys.LAST_BACKUP, SecurityKeys.LAST_NUDGE, SecurityKeys.FIRST_USE,
-        "lastCarOffer",
+        "lastCarOffer", Prefs.KEY_CALL_TOKEN,
         // Weather cache and rough position: this phone only.
         ExtrasPrefs.KEY_WEATHER_SPOT, ExtrasPrefs.KEY_WEATHER_CACHE, ExtrasPrefs.KEY_WEATHER_CACHE_AT, ExtrasPrefs.KEY_BDAY_SYNC,
         // Running timers live in this phone's Clock app.

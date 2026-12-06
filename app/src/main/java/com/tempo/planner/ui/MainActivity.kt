@@ -96,7 +96,10 @@ class MainActivity : FragmentActivity() {
             ACTION_BRIEFING -> LaunchSignals.briefing = true
             ACTION_NEWS -> LaunchSignals.news = true
             ACTION_WRAP -> LaunchSignals.wrap = true
-            ACTION_CALL_CONTACT -> LaunchSignals.call = i.getStringExtra(EXTRA_CALL_NAME)
+            // Only from Vektor's own reminder: another app must not be able to make Vektor place a call.
+            ACTION_CALL_CONTACT -> if (i.getStringExtra(EXTRA_CALL_TOKEN) == Prefs(this).callToken) {
+                LaunchSignals.call = i.getStringExtra(EXTRA_CALL_NAME)
+            }
         }
     }
 
@@ -125,6 +128,7 @@ class MainActivity : FragmentActivity() {
         const val ACTION_WRAP = "com.tempo.planner.WRAP"
         const val ACTION_CALL_CONTACT = "com.tempo.planner.CALL_CONTACT"
         const val EXTRA_CALL_NAME = "call_name"
+        const val EXTRA_CALL_TOKEN = "call_token"
     }
 }
 

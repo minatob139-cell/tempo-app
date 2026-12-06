@@ -76,9 +76,9 @@ object Calling {
         "(?:\\s+(?:back|now|right now|please|for me|again|on (?:his|her|their|the|my) (?:mobile|cell|cellphone|phone|work phone|work number|number)|" +
             "on speaker|τωρα|αμεσωσ|σε παρακαλω|παρακαλω|ξανα|στο κινητο|στο κινητο τησ|στο κινητο του|στο τηλεφωνο|τηλεφωνο|πισω))+$",
     )
-    /** Not a person: "call me", "call it", "call with Visa" (a meeting). "Home" is kept: it can be a contact. */
+    /** Not a person: "call me", "call it a day", "call off the meeting", "call with Visa" (a meeting). "Home" is kept: it can be a contact. */
     private val NOT_A_NAME = setOf("me", "it", "us", "this", "that", "them", "him", "her", "με", "μασ", "το", "αυτο")
-    private val NOT_A_NAME_START = Regex("^(?:with|about|for|at|in|on|me |με |για |στισ |σε \\d)")
+    private val NOT_A_NAME_START = Regex("^(?:(?:with|about|for|at|in|on|me|it|off|με|για|στισ)(?![\\p{L}\\p{N}])|σε \\d)")
 
     /**
      * "Call Maria" → CallRequest("Maria"). Null when it isn't a call request, including when a time or

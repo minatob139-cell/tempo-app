@@ -318,7 +318,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (fu == FollowUp.AlarmTime) {
             val t = Clock.alarmTime(VoiceParser.normalize(text))
             when {
-                t != null -> { clock(ClockRequest.Alarm(t, null, greek), heard = text); return }
+                t != null -> { followUp = null; clock(Clock.alarmFor(text, t, greek), heard = text); return }
                 Assistant.isNo(text) -> { convo = null; say(if (greek) "Εντάξει." else "Okay.", greek); return }
                 else -> Unit // a new command: fall through
             }
@@ -347,13 +347,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 else -> { writeTo(fu.contact, text.trim().replaceFirstChar { it.uppercaseChar() }, fu.app, heard = text, greek = greek); return }
             }
             is FollowUp.ConfirmMessage -> when {
-                Assistant.isYes(text) -> { sendMessage(fu.message, greek); return }
-                Assistant.isNo(text) -> { convo = null; say(if (greek) "Εντάξει, δεν το στέλνω." else "Okay, I won't send it.", greek); return }
+                // Only a clear yes sends: "okay, don't send it" must never send.
+                Messaging.isSendYes(text) -> { sendMessage(fu.message, greek); return }
+                Messaging.isSendNo(text) -> { convo = null; say(if (greek) "Εντάξει, δεν το στέλνω." else "Okay, I won't send it.", greek); return }
                 else -> Unit // a new command: fall through (nothing is sent)
             }
             is FollowUp.ConfirmCall -> when {
-                Assistant.isYes(text) -> { dial(fu.contact, heard = text, greek = greek); return }
-                Assistant.isNo(text) -> { convo = null; say(if (greek) "Εντάξει, δεν καλώ." else "Okay, I won't call.", greek); return }
+                Messaging.isSendYes(text) -> { dial(fu.contact, heard = text, greek = greek); return }
+                Messaging.isSendNo(text) -> { convo = null; say(if (greek) "Εντάξει, δεν καλώ." else "Okay, I won't call.", greek); return }
                 else -> Unit // a new command: fall through
             }
             else -> Unit
@@ -624,6 +625,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 convo = Convo(heard = heard, reply = q)
                 say(q, greek, listenAfter = true)
             }
+            is ClockRequest.AlarmOnDay -> {
+                // Another day or a repeat: a Vektor reminder at that time, shown for a check as usual.
+                followUp = null
+                convo = null
+                form = FormState(draft = r.parse.draft, parse = r.parse)
+                nextStep(greek)
+            }
             is ClockRequest.Timer, is ClockRequest.Alarm -> {
                 val t = if (r is ClockRequest.Timer) Clock.timerSpeech(r) else Clock.alarmSpeech(r as ClockRequest.Alarm)
                 convo = Convo(heard = heard, reply = t)
@@ -765,6 +773,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         WeatherStore.refreshSpot(ctx)
         syncBirthdays()
         refreshForecast()
+        // The phone drops geofences when Location is switched off: set waiting place reminders up again.
+        if (Extras.placeReminders.value.isNotEmpty()) Geofences.sync(ctx)
     }
 
     // =====================================================================
@@ -834,6 +844,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         val contacts = PhoneCalls.contacts(ctx)
         val split = Messaging.split(req, contacts)
+        // "Text Maria tomorrow at 10": something to do later, so it becomes a task or reminder as usual.
+        if (Messaging.isForLater(heard, split)) { convo = null; interpretAndShow(heard, greek); return }
         if (split == null) {
             val t = Messaging.notFoundSpeech(req.rest, greek)
             convo = Convo(heard = heard, reply = t, failed = true)
