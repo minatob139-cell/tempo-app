@@ -1,9 +1,12 @@
 package com.tempo.planner.core
 
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.UUID
 
 enum class Recurrence { NONE, DAILY, WEEKLY, MONTHLY, YEARLY }
@@ -82,30 +85,46 @@ data class Entry(
 
     private fun ended(d: LocalDate) = until != null && d.isAfter(until)
 
-    /** All reminder trigger times for the occurrence on [d]. */
-    fun triggersOn(d: LocalDate): List<LocalDateTime> {
-        val onDay = if (time != null) reminders.map { LocalDateTime.of(d, time).minusMinutes(it.toLong()) }
+    /**
+     * All reminder trigger times for the occurrence on [d], as wall-clock times in [zone].
+     * Lead times are subtracted from the real start instant, so a clock change between the
+     * reminder and the start (daylight saving) does not shift the alert.
+     */
+    fun triggersOn(d: LocalDate, zone: ZoneId = ZoneId.systemDefault()): List<LocalDateTime> =
+        triggerInstantsOn(d, zone).map { LocalDateTime.ofInstant(it, zone) }
+
+    /** All reminder trigger instants for the occurrence on [d] in [zone]. */
+    fun triggerInstantsOn(d: LocalDate, zone: ZoneId): List<Instant> {
+        fun at(day: LocalDate, t: LocalTime) = ZonedDateTime.of(day, t, zone).toInstant()
+        val onDay = if (time != null) {
+            val start = at(d, time)
+            reminders.map { start.minusSeconds(it * 60L) }
+        }
         // Promises nudge the day before the deadline and again on the day.
-        else if (promise) listOfNotNull(taskReminderTime?.let { LocalDateTime.of(d.minusDays(1), it) }, taskReminderTime?.let { LocalDateTime.of(d, it) })
-        else listOfNotNull(taskReminderTime?.let { LocalDateTime.of(d, it) })
+        else if (promise) listOfNotNull(taskReminderTime?.let { at(d.minusDays(1), it) }, taskReminderTime?.let { at(d, it) })
+        else listOfNotNull(taskReminderTime?.let { at(d, it) })
         if (advanceDays <= 0) return onDay
-        val early = LocalDateTime.of(d.minusDays(advanceDays.toLong()), time ?: taskReminderTime ?: FLEX_REMINDER_TIME)
+        val early = at(d.minusDays(advanceDays.toLong()), time ?: taskReminderTime ?: FLEX_REMINDER_TIME)
         return (onDay + early).distinct()
     }
 
-    /** Earliest reminder strictly after [after]: (occurrence date, trigger time). */
-    fun nextReminder(after: LocalDateTime): Pair<LocalDate, LocalDateTime>? {
+    /** Earliest reminder strictly after [after]: (occurrence date, trigger time as wall clock in [zone]). */
+    fun nextReminder(after: LocalDateTime, zone: ZoneId = ZoneId.systemDefault()): Pair<LocalDate, LocalDateTime>? =
+        nextReminderAt(after.atZone(zone).toInstant(), zone)?.let { (d, t) -> d to LocalDateTime.ofInstant(t, zone) }
+
+    /** Earliest reminder strictly after the instant [after]: (occurrence date, trigger instant). */
+    fun nextReminderAt(after: Instant, zone: ZoneId = ZoneId.systemDefault()): Pair<LocalDate, Instant>? {
         if (!hasReminder) return null
         val maxLeadDays = maxOf(if (time != null) (reminders.maxOrNull() ?: 0) / 1440L + 1 else if (promise) 1L else 0L, advanceDays.toLong() + 1)
-        var d = after.toLocalDate()
+        var d = after.atZone(zone).toLocalDate()
         if (date.isAfter(d)) d = date
-        var best: Pair<LocalDate, LocalDateTime>? = null
+        var best: Pair<LocalDate, Instant>? = null
         repeat(800) {
             if ((recurrence == Recurrence.NONE && d.isAfter(date)) || ended(d)) return best
             val b = best
-            if (b != null && d.minusDays(maxLeadDays).atStartOfDay().isAfter(b.second)) return b
+            if (b != null && d.minusDays(maxLeadDays).atStartOfDay(zone).toInstant().isAfter(b.second)) return b
             if (occursOn(d) && !isDoneOn(d)) {
-                triggersOn(d).filter { it.isAfter(after) }.minOrNull()?.let { t ->
+                triggerInstantsOn(d, zone).filter { it.isAfter(after) }.minOrNull()?.let { t ->
                     if (b == null || t.isBefore(b.second)) best = d to t
                 }
             }

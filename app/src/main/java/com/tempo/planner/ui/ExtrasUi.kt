@@ -59,6 +59,8 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.tempo.planner.core.ClockRequest
+import com.tempo.planner.core.FenceState
+import com.tempo.planner.core.FenceStatus
 import com.tempo.planner.core.Lists
 import com.tempo.planner.core.Place
 import com.tempo.planner.core.Places
@@ -209,10 +211,16 @@ fun ListsScreen(vm: MainViewModel, compact: Boolean) {
                 if (places.isEmpty()) EmptyHint("No place reminders. Try “Remind me to call mum when I get home”.")
                 val home = vm.placePoint(Place.HOME)
                 val work = vm.placePoint(Place.WORK)
+                val fence by Geofences.state.collectAsState()
                 places.forEach { r ->
-                    ItemRow(r.text, Places.whenText(r, false) + if ((r.place == Place.HOME && home == null) || (r.place == Place.WORK && work == null)) " · set the place in Settings" else "") {
+                    val placeSet = (r.place == Place.HOME && home != null) || (r.place == Place.WORK && work != null)
+                    // Saved and armed are shown apart: armed only once the phone accepted the geofence.
+                    ItemRow(r.text, Places.whenText(r, false) + " · " + FenceStatus.line(FenceStatus.forReminder(r, placeSet, fence), false)) {
                         vm.removePlaceReminder(r)
                     }
+                }
+                if (places.isNotEmpty() && FenceStatus.canRetry(fence)) {
+                    TextButton(onClick = { vm.retryPlaceReminders() }, modifier = Modifier.padding(horizontal = pad)) { Text("Try again") }
                 }
                 EmptyHint("Each reminder shows once, then goes away. Set home and work in Settings → Places.", Modifier.padding(top = 12.dp))
             } else {
@@ -292,8 +300,12 @@ fun ExtrasSettings(vm: MainViewModel, compact: Boolean) {
             "For “remind me … when I get home” or “when I leave work”. Tap “I'm here” while you're at that place. " +
                 "The phone itself notices when you arrive or leave; the position stays on the phone and is only used while a place reminder is waiting.",
         )
+        val fence by Geofences.state.collectAsState()
         if (vm.placeReminders.collectAsState().value.isNotEmpty() && !Geofences.canWatch(ctx)) {
             XHint("Location must be set to “Allow all the time” for place reminders.", warn = true)
+        } else if (fence is FenceState.NotArmed && FenceStatus.canRetry(fence)) {
+            XHint("Place reminders aren't active: " + FenceStatus.reason((fence as FenceState.NotArmed).why, false) + ".", warn = true)
+            TextButton(onClick = { vm.retryPlaceReminders() }) { Text("Try again") }
         }
     }
     // Read again on every return to the app, so the row updates after the permission

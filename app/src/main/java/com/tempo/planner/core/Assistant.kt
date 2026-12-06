@@ -235,8 +235,11 @@ object Assistant {
     private fun moveAll(entries: List<Entry>, now: LocalDateTime, greek: Boolean): Reply {
         val items = Wrap.openItems(entries, now.toLocalDate())
         if (items.isEmpty()) return Reply.NotFound(if (greek) "Δεν έμεινε τίποτα ανοιχτό για σήμερα." else "Nothing is left open today.")
+        if (Wrap.movable(items).isEmpty()) return Reply.NotFound(
+            if (greek) "Έμειναν μόνο υποσχέσεις. Κρατούν την προθεσμία τους· άλλαξέ τες μία μία αν χρειάζεται."
+            else "Only promises are left open. They keep their deadlines; change them one by one if needed.")
         val (change, undo) = Wrap.moveAllToTomorrow(items, now.toLocalDate())
-        return Reply.Act(if (greek) "Για αύριο" else "Moved to tomorrow", change, undo, Wrap.movedSpeech(items.size, greek))
+        return Reply.Act(if (greek) "Για αύριο" else "Moved to tomorrow", change, undo, Wrap.movedSpeech(change.upserts.size, greek))
     }
 
     private fun birthdays(entries: List<Entry>, now: LocalDateTime, greek: Boolean): Reply {

@@ -401,8 +401,20 @@ class LayoutSnapshots(private val c: Cfg) {
                 Entry(title = "Send the signed contract to Papadopoulos", date = TODAY),
                 Entry(title = "Call the bank", date = TODAY.minusDays(2)),
                 Entry(title = "Book flights for Thessaloniki", date = TODAY),
+                // A promise: listed, but it keeps its deadline (no "Tomorrow" button).
+                Entry(title = "Quarterly numbers to Maria", date = TODAY, promise = true, promisedTo = "Maria"),
             )
             WrapDialog(vm(), open)
+        }
+        shot("overlay_sms_sending") {
+            val maria = com.tempo.planner.core.Contact("1", "Μαρία Ιωάννου-Παπαγεωργοπούλου", listOf(com.tempo.planner.core.Contact.Phone("+30 694 412 3456", mobile = true)))
+            AssistantOverlay(Dictation.State.Idle, OrbState.IDLE, Convo(heard = "ναι", reply = com.tempo.planner.core.SmsStatus.sendingSpeech(maria, true)), "el", c.cover, {}, {}, null, {}, {}, { _, _ -> })
+        }
+        shot("overlay_sms_failed") {
+            val maria = com.tempo.planner.core.Contact("1", "Μαρία Ιωάννου-Παπαγεωργοπούλου", listOf(com.tempo.planner.core.Contact.Phone("+30 694 412 3456", mobile = true)))
+            AssistantOverlay(Dictation.State.Idle, OrbState.SPEAKING,
+                Convo(heard = "ναι", reply = com.tempo.planner.core.SmsStatus.failedSpeech(maria, com.tempo.planner.core.SmsFailure.NO_SERVICE, true), failed = true),
+                "el", c.cover, {}, {}, null, {}, {}, { _, _ -> })
         }
     }
 

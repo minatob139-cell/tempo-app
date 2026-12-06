@@ -33,13 +33,27 @@ data class BackupContents(
 object BackupFile {
     /** Settings that belong to this phone, not to the schedule: never copied to another phone. */
     val DEVICE_ONLY_SETTINGS = setOf(
-        "askedNotif", SecurityKeys.APP_LOCK, SecurityKeys.LAST_BACKUP, SecurityKeys.LAST_NUDGE, SecurityKeys.FIRST_USE,
+        "askedNotif", "askedCallPhone", "askedSendSms", SecurityKeys.APP_LOCK, SecurityKeys.LAST_BACKUP, SecurityKeys.LAST_NUDGE, SecurityKeys.FIRST_USE,
         "lastCarOffer", Prefs.KEY_CALL_TOKEN,
         // Weather cache and rough position: this phone only.
         ExtrasPrefs.KEY_WEATHER_SPOT, ExtrasPrefs.KEY_WEATHER_CACHE, ExtrasPrefs.KEY_WEATHER_CACHE_AT, ExtrasPrefs.KEY_BDAY_SYNC,
         // Running timers live in this phone's Clock app.
         ExtrasPrefs.KEY_TIMERS,
     )
+
+    /** How restoring [backup] over this phone's [current] settings changes them. */
+    data class SettingsPlan(val put: Map<String, Any>, val remove: Set<String>)
+
+    /**
+     * Restore replaces the backed-up settings as a whole set: every key in the backup is written, and any
+     * other setting on this phone (notes, lists, place reminders… that the backup doesn't have) is removed.
+     * Device-only settings stay exactly as they are on this phone.
+     */
+    fun restorePlan(current: Map<String, Any>, backup: Map<String, Any>): SettingsPlan {
+        val put = backup.filterKeys { it !in DEVICE_ONLY_SETTINGS }
+        val remove = current.keys.filter { it !in DEVICE_ONLY_SETTINGS && it !in put }.toSet()
+        return SettingsPlan(put, remove)
+    }
 
     fun build(contents: BackupContents): String = JSONObject().apply {
         put("format", BackupCrypto.FORMAT_VERSION)

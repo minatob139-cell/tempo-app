@@ -39,23 +39,7 @@ class SecurityPrefs(ctx: Context) {
     /** Every setting, for the backup file (device-only ones are filtered out there). */
     fun allSettings(): Map<String, Any> = sp.all.filterValues { it != null }.mapValues { it.value!! }
 
-    /** Put restored settings back. Device-only settings are never touched. */
-    fun restoreSettings(values: Map<String, Any>) {
-        val e = sp.edit()
-        values.forEach { (k, v) ->
-            if (k in BackupFile.DEVICE_ONLY_SETTINGS) return@forEach
-            @Suppress("UNCHECKED_CAST")
-            when (v) {
-                is Boolean -> e.putBoolean(k, v)
-                is Int -> e.putInt(k, v)
-                is Long -> e.putLong(k, v)
-                is Float -> e.putFloat(k, v)
-                is String -> e.putString(k, v)
-                is Set<*> -> e.putStringSet(k, v as Set<String>)
-            }
-        }
-        e.apply()
-    }
+    // Restoring settings: see Restore (replaces the backed-up set and keeps device-only keys).
 
     private fun time(k: String): LocalDateTime? {
         val ms = sp.getLong(k, 0L)

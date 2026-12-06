@@ -9,6 +9,19 @@ import java.util.Locale
 
 /** Wording shown when "Hide details on lock screen" is on: the time, never the title, place or notes. */
 object Privacy {
+    /**
+     * What happens to your voice. The schedule stays on the phone, but turning speech into text is done
+     * by the phone's speech service (usually Google's), which may send the audio to its provider.
+     */
+    fun speechNote(greek: Boolean): String = if (greek)
+        "Το πρόγραμμά σας αποθηκεύεται μόνο σε αυτό το τηλέφωνο. Η μετατροπή της φωνής σε κείμενο γίνεται από την υπηρεσία ομιλίας του τηλεφώνου " +
+            "(συνήθως της Google), η οποία μπορεί να στέλνει τον ήχο στον πάροχό της. Με εγκατεστημένα πακέτα ομιλίας εκτός σύνδεσης, " +
+            "συνήθως μένει στο τηλέφωνο. Αν δεν θέλετε να ακούγεται τίποτα εκτός τηλεφώνου, πληκτρολογήστε αντί να μιλάτε."
+    else
+        "Your schedule is stored only on this phone. Turning your voice into text is done by the phone's speech service " +
+            "(usually Google's), which may send the audio to its provider. With offline speech packs installed it usually stays on the phone. " +
+            "If you'd rather no audio leaves the phone, type instead of talking."
+
     private val hhmm = DateTimeFormatter.ofPattern("HH:mm")
     private val day = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
 

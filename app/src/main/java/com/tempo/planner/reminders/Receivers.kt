@@ -68,8 +68,8 @@ class ReminderReceiver : BroadcastReceiver() {
                 if (!intent.getBooleanExtra(Reminders.EXTRA_SNOOZED, false)) {
                     // Chain the next occurrence (recurring entries). Never re-fire the same trigger.
                     val trig = intent.getLongExtra(Reminders.EXTRA_TRIGGER, System.currentTimeMillis())
-                    val firedAt = Reminders.fromMillis(trig)
-                    val now = LocalDateTime.now()
+                    val firedAt = java.time.Instant.ofEpochMilli(trig)
+                    val now = java.time.Instant.now()
                     Reminders.schedule(ctx, e, if (firedAt.isAfter(now)) firedAt else now)
                 }
             }
@@ -78,11 +78,21 @@ class ReminderReceiver : BroadcastReceiver() {
                 if (id != null) Notifications.cancel(ctx, id, date)
             }
             Reminders.ACTION_WRAP_MOVE -> {
-                val today = LocalDate.now()
-                val items = Wrap.openItems(Repo.entries.value, today)
-                val (change, _) = Wrap.moveAllToTomorrow(items, today)
+                // Only the items the notification listed; an old notification can't move newer tasks.
+                val ids = intent.getStringArrayExtra(Reminders.EXTRA_IDS)?.toList() ?: emptyList()
+                val (change, undo) = Wrap.moveListed(Repo.entries.value, ids, LocalDate.now())
+                if (change.upserts.isEmpty()) { androidx.core.app.NotificationManagerCompat.from(ctx).cancel(Notifications.WRAP_ID); return }
                 change.upserts.forEach { Repo.upsert(ctx, it) }
-                Notifications.showWrapDone(ctx, items.size)
+                Notifications.showWrapDone(ctx, undo.upserts.associate { it.id to it.date }, LocalDate.now().plusDays(1))
+            }
+            Reminders.ACTION_WRAP_UNDO -> {
+                val ids = intent.getStringArrayExtra(Reminders.EXTRA_IDS) ?: return
+                val dates = intent.getStringArrayExtra(Reminders.EXTRA_DATES) ?: return
+                val before = ids.zip(dates).mapNotNull { (i, d) -> runCatching { i to LocalDate.parse(d) }.getOrNull() }.toMap()
+                val movedTo = date
+                val change = Wrap.undoMove(Repo.entries.value, before, movedTo)
+                change.upserts.forEach { Repo.upsert(ctx, it) }
+                Notifications.showWrapUndone(ctx, change.upserts.size)
             }
             Reminders.ACTION_SNOOZE -> {
                 if (id != null) {

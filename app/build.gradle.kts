@@ -13,13 +13,17 @@ android {
         applicationId = "com.tempo.planner"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.6.1"
+        versionCode = 10
+        versionName = "0.6.2"
     }
 
     // Optional fixed signing key, supplied by CI from GitHub secrets (never stored in the repo).
     val ks = rootProject.file("keystore/tempo.jks")
-    val hasKey = ks.exists() && System.getenv("TEMPO_KEY_PASSWORD") != null
+    val hasKey = ks.exists() && !System.getenv("TEMPO_KEY_PASSWORD").isNullOrEmpty()
+    // The release workflow sets TEMPO_REQUIRE_RELEASE_KEY: a published APK must never fall back to the debug key.
+    if (System.getenv("TEMPO_REQUIRE_RELEASE_KEY") == "1" && !hasKey) {
+        throw GradleException("Release signing key missing (keystore/tempo.jks + TEMPO_KEY_PASSWORD). Refusing to sign with the debug key.")
+    }
     signingConfigs {
         if (hasKey) create("tempo") {
             storeFile = ks

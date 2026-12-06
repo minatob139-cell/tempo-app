@@ -1,17 +1,26 @@
 package com.tempo.planner.calls
 
 import android.Manifest
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import androidx.core.content.ContextCompat
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.telephony.SmsManager
+import android.telephony.SubscriptionManager
 import com.tempo.planner.core.Contact
 import com.tempo.planner.core.MessageApp
 import com.tempo.planner.core.Messaging
+import com.tempo.planner.core.SmsFailure
+import com.tempo.planner.core.SmsOutcome
+import com.tempo.planner.core.SmsStatus
 
 /**
  * The phone's own contacts and dialler. Contacts are read on the phone only when you ask to call
@@ -62,13 +71,73 @@ object PhoneCalls {
     // ---------------- messages ----------------
     fun canSendSms(ctx: Context) = granted(ctx, Manifest.permission.SEND_SMS)
 
-    /** Sends the SMS from the phone (it also shows up in the Messages app). False if it couldn't. */
-    fun sendSms(ctx: Context, number: String, body: String): Boolean = runCatching {
-        val sms = if (Build.VERSION.SDK_INT >= 31) ctx.getSystemService(SmsManager::class.java) else @Suppress("DEPRECATION") SmsManager.getDefault()
-        val parts = sms.divideMessage(body)
-        if (parts.size > 1) sms.sendMultipartTextMessage(number, null, parts, null, null)
-        else sms.sendTextMessage(number, null, body, null, null)
-    }.isSuccess
+    private const val ACTION_SMS_SENT = "com.tempo.planner.action.SMS_SENT"
+    private const val SMS_TIMEOUT_MS = 60_000L
+    private var smsSeq = 0
+
+    /**
+     * Sends the SMS from the phone (it also shows up in the Messages app) and reports what Android says:
+     * [onResult] runs on the main thread once every part's "sent" callback has come back (or failed),
+     * or after a minute with no answer. Nothing is reported as sent before Android confirms it.
+     */
+    fun sendSms(ctx: Context, number: String, body: String, onResult: (SmsOutcome) -> Unit) {
+        val app = ctx.applicationContext
+        val main = Handler(Looper.getMainLooper())
+        val sms = smsManager(app)
+        if (sms == null) { main.post { onResult(SmsOutcome.Failed(SmsFailure.NO_DEFAULT_SIM)) }; return }
+        val parts = runCatching { sms.divideMessage(body) }.getOrNull() ?: arrayListOf(body)
+        val token = "${System.currentTimeMillis()}-${smsSeq++}"
+        val tracker = SmsStatus.Tracker(parts.size)
+        var receiver: BroadcastReceiver? = null
+        fun finish(o: SmsOutcome?) {
+            if (o == null) return
+            receiver?.let { r -> runCatching { app.unregisterReceiver(r) } }
+            receiver = null
+            onResult(o)
+        }
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                if (i.getStringExtra("token") != token) return
+                finish(tracker.onPart(resultCode))
+            }
+        }
+        receiver = r
+        ContextCompat.registerReceiver(app, r, IntentFilter(ACTION_SMS_SENT), ContextCompat.RECEIVER_NOT_EXPORTED)
+        val sent = ArrayList((0 until parts.size).map { n ->
+            PendingIntent.getBroadcast(
+                app, (token.hashCode() * 31) + n,
+                Intent(ACTION_SMS_SENT).setPackage(app.packageName).putExtra("token", token).putExtra("part", n),
+                PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        })
+        main.postDelayed({ finish(tracker.timeout()) }, SMS_TIMEOUT_MS)
+        val started = runCatching {
+            if (parts.size > 1) sms.sendMultipartTextMessage(number, null, parts, sent, null)
+            else sms.sendTextMessage(number, null, body, sent[0], null)
+        }
+        if (started.isFailure) main.post { finish(tracker.onPart(SmsStatus.ERROR_GENERIC_FAILURE)) }
+    }
+
+    /**
+     * The SmsManager for the SIM set for texts. Null on a dual-SIM phone where no SIM is chosen for
+     * SMS ("ask every time"): Vektor can't pick one for you, so the Messages app opens instead.
+     */
+    private fun smsManager(ctx: Context): SmsManager? {
+        val sub = SubscriptionManager.getDefaultSmsSubscriptionId()
+        if (sub == SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+            val sm = ctx.getSystemService(SubscriptionManager::class.java)
+            // Without phone-state permission the SIM count isn't readable; one SIM still works with the default.
+            val count = runCatching { sm?.activeSubscriptionInfoCountMax }.getOrNull() ?: 1
+            if (count > 1) return null
+        }
+        return if (Build.VERSION.SDK_INT >= 31) {
+            val base = ctx.getSystemService(SmsManager::class.java)
+            if (sub != SubscriptionManager.INVALID_SUBSCRIPTION_ID) base.createForSubscriptionId(sub) else base
+        } else {
+            @Suppress("DEPRECATION")
+            if (sub != SubscriptionManager.INVALID_SUBSCRIPTION_ID) SmsManager.getSmsManagerForSubscriptionId(sub) else SmsManager.getDefault()
+        }
+    }
 
     /** The Messages app, with the number and the text filled in: you press send. */
     fun smsAppIntent(number: String, body: String): Intent =

@@ -61,12 +61,36 @@ object Wrap {
             .sortedWith(compareBy({ it.date }, { it.createdAt }))
             .map { Item(it, it.date) }
 
-    /** Move every open item to tomorrow, with its undo. */
+    /** Items a bulk "move all to tomorrow" may move: promises keep their deadline. */
+    fun movable(items: List<Item>): List<Item> = items.filter { !it.entry.promise }
+
+    /** Move every open item except promises to tomorrow, with its undo. */
     fun moveAllToTomorrow(items: List<Item>, today: LocalDate): Pair<Change, Change> {
         val tomorrow = today.plusDays(1)
-        val moved = items.map { it.entry.copy(date = tomorrow) }
-        return Change(upserts = moved) to Change(upserts = items.map { it.entry })
+        val take = movable(items)
+        val moved = take.map { it.entry.copy(date = tomorrow) }
+        return Change(upserts = moved) to Change(upserts = take.map { it.entry })
     }
+
+    /**
+     * "Move all to tomorrow" pressed on a notification: moves only the items that notification listed
+     * ([ids]), and only those still open and still due by [today]. Items added later, done meanwhile,
+     * already moved, or promises are left alone.
+     */
+    fun moveListed(entries: List<Entry>, ids: Collection<String>, today: LocalDate): Pair<Change, Change> {
+        val open = openItems(entries, today).filter { it.entry.id in ids.toSet() }
+        return moveAllToTomorrow(open, today)
+    }
+
+    /**
+     * Undo of a notification move: puts each entry back on its earlier date, unless it was changed
+     * again since (no longer on [movedTo], or done there).
+     */
+    fun undoMove(entries: List<Entry>, before: Map<String, LocalDate>, movedTo: LocalDate): Change =
+        Change(upserts = entries.filter { e ->
+            val back = before[e.id]
+            back != null && e.date == movedTo && !e.isTimed && e.recurrence == Recurrence.NONE && !e.isDoneOn(movedTo)
+        }.map { it.copy(date = before.getValue(it.id)) })
 
     fun title(greek: Boolean) = if (greek) "Τι έμεινε ανοιχτό;" else "What's still open?"
 
@@ -82,12 +106,28 @@ object Wrap {
         val names = items.take(5).map { it.entry.title }
         val list = if (names.size == 1) names[0] else names.dropLast(1).joinToString(", ") + (if (greek) " και " else " and ") + names.last()
         val more = if (items.size > 5) (if (greek) " και ${items.size - 5} ακόμα" else " and ${items.size - 5} more") else ""
+        val movable = movable(items).size
+        val promises = items.size - movable
         return if (greek) {
             val n = if (items.size == 1) "Ένα πράγμα έμεινε ανοιχτό" else "${items.size} πράγματα έμειναν ανοιχτά"
-            "$n: $list$more. Να τα μεταφέρω για αύριο;"
+            val keep = if (promises == 0) "" else if (promises == 1) " Η υπόσχεση κρατά την προθεσμία της." else " Οι υποσχέσεις κρατούν την προθεσμία τους."
+            val ask = when {
+                movable == 0 -> ""
+                promises == 0 -> " Να τα μεταφέρω για αύριο;"
+                movable == 1 -> " Να μεταφέρω την εργασία για αύριο;"
+                else -> " Να μεταφέρω τις $movable εργασίες για αύριο;"
+            }
+            "$n: $list$more.$keep$ask"
         } else {
             val n = if (items.size == 1) "One thing is still open" else "${items.size} things are still open"
-            "$n: $list$more. Shall I move ${if (items.size == 1) "it" else "them"} to tomorrow?"
+            val keep = if (promises == 0) "" else if (promises == 1) " The promise keeps its deadline." else " Promises keep their deadlines."
+            val ask = when {
+                movable == 0 -> ""
+                promises == 0 -> " Shall I move ${if (items.size == 1) "it" else "them"} to tomorrow?"
+                movable == 1 -> " Shall I move the task to tomorrow?"
+                else -> " Shall I move the $movable tasks to tomorrow?"
+            }
+            "$n: $list$more.$keep$ask"
         }
     }
 

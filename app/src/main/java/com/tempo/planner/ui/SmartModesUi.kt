@@ -275,16 +275,18 @@ fun WrapDialog(vm: MainViewModel, entries: List<Entry>) {
                     Column(Modifier.fillMaxWidth()) {
                         Text(item.entry.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         if (item.date != today) Text(dayLabel(item.date, today), style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
+                        if (item.entry.promise) Text(if (greek) "Υπόσχεση · κρατά την προθεσμία" else "Promise · keeps its deadline", style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             TextButton(onClick = { vm.setDone(item.entry, item.date, true) }) { Text(if (greek) "Έγινε" else "Done") }
-                            TextButton(onClick = { vm.moveTo(item.entry, today.plusDays(1)) }) { Text(if (greek) "Αύριο" else "Tomorrow") }
+                            // Promises keep their deadline: change one on purpose from its own form.
+                            if (!item.entry.promise) TextButton(onClick = { vm.moveTo(item.entry, today.plusDays(1)) }) { Text(if (greek) "Αύριο" else "Tomorrow") }
                         }
                     }
                 }
             }
         },
         confirmButton = {
-            if (items.isNotEmpty()) Button(onClick = { vm.wrapMoveAll() }) { Text(if (greek) "Όλα για αύριο" else "All to tomorrow") }
+            if (Wrap.movable(items).isNotEmpty()) Button(onClick = { vm.wrapMoveAll() }) { Text(if (greek) "Όλα για αύριο" else "All to tomorrow") }
         },
         dismissButton = { OutlinedButton(onClick = vm::closeWrap) { Text(if (greek) "Κλείσιμο" else "Close") } },
     )

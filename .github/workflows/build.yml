@@ -9,6 +9,11 @@ on:
 permissions:
   contents: write
 
+env:
+  # SHA-256 of Vektor's permanent signing certificate (public value, CN=Tempo). Every published APK
+  # must carry exactly this certificate, or phones refuse it as an update.
+  EXPECTED_CERT_SHA256: bd630a24c35c9045c952ac7ad3c8a9446aa87cc1ecc49d57aeb94fd22e574d74
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,11 +27,16 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v5
 
-      - name: Restore signing key (optional secret)
+      - name: Restore signing key (required for a published APK)
         env:
           KEY_B64: ${{ secrets.TEMPO_KEYSTORE_BASE64 }}
+          KEY_PW: ${{ secrets.TEMPO_KEY_PASSWORD }}
         run: |
-          if [ -n "$KEY_B64" ]; then mkdir -p keystore && echo "$KEY_B64" | base64 -d > keystore/tempo.jks; fi
+          if [ -z "$KEY_B64" ] || [ -z "$KEY_PW" ]; then
+            echo "::error::Signing secrets TEMPO_KEYSTORE_BASE64 / TEMPO_KEY_PASSWORD are missing. Refusing to publish a debug-signed APK."
+            exit 1
+          fi
+          mkdir -p keystore && echo "$KEY_B64" | base64 -d > keystore/tempo.jks
 
       - name: Android SDK info
         run: |
@@ -36,10 +46,26 @@ jobs:
       - name: Unit tests and APK build
         env:
           TEMPO_KEY_PASSWORD: ${{ secrets.TEMPO_KEY_PASSWORD }}
+          # Gradle fails instead of falling back to the debug key.
+          TEMPO_REQUIRE_RELEASE_KEY: '1'
         run: |
           set -o pipefail
           chmod +x gradlew
           ./gradlew --no-daemon testDebugUnitTest assembleRelease --stacktrace 2>&1 | tee build.log
+
+      - name: Verify signing certificate
+        run: |
+          set -euo pipefail
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          APK=app/build/outputs/apk/release/app-release.apk
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee signing.txt
+          SIGNERS=$(grep -cE '^Signer #[0-9]+ certificate SHA-256 digest' signing.txt || true)
+          FOUND=$(grep -m1 'Signer #1 certificate SHA-256 digest' signing.txt | awk -F': ' '{print $2}' | tr -d ' :' | tr 'A-F' 'a-f')
+          if [ "$SIGNERS" != "1" ] || [ "$FOUND" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "::error::APK certificate is '$FOUND' ($SIGNERS signer(s)), expected $EXPECTED_CERT_SHA256. Not publishing."
+            exit 1
+          fi
+          echo "Certificate OK: $FOUND"
 
       - name: Publish release
         uses: softprops/action-gh-release@v2

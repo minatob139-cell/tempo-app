@@ -198,6 +198,7 @@ fun SettingsScreen(
                 StatusRow("Battery: unrestricted", status.battery, "Fix", onFixBattery)
                 StatusRow("Microphone", status.microphone, "Allow", onFixMic)
                 StatusRow("Speech recognition", status.speech, null, null)
+                Hint("Voice: the phone's speech service (usually Google's) turns speech into text and may send the audio to its provider. Offline speech packs keep it on the phone. Your schedule itself never leaves the phone.")
                 RowDivider()
                 Label("Test a real reminder")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -209,7 +210,7 @@ fun SettingsScreen(
             if (SHOW_WIDGET_HELP) CoverScreenHelp()
 
             Text(
-                "Your schedule is stored only on this phone and never leaves it. Speech is handled by the phone's own speech services.",
+                com.tempo.planner.core.Privacy.speechNote(greek = false),
                 style = MaterialTheme.typography.labelMedium, color = Tempo.Muted,
             )
         }
