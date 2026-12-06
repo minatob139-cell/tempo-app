@@ -139,6 +139,17 @@ fun EntryForm(
                 }
             }
 
+            // ----- repeat: which ones change is asked on Save / Delete -----
+            if (state.isRecurringEdit) {
+                Surface(shape = RoundedCornerShape(14.dp), color = Tempo.CardHigh) {
+                    Text(
+                        "Repeats. On Save or Delete you choose: just this one, this and following, or all.",
+                        style = MaterialTheme.typography.labelMedium, color = Tempo.Muted,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                }
+            }
+
             // ----- title -----
             OutlinedTextField(
                 value = d.title,

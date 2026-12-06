@@ -15,8 +15,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.unit.dp
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -322,14 +320,12 @@ class LayoutSnapshots(private val c: Cfg) {
         }
         shot("repeat_scope_dialog") {
             Box(Modifier.fillMaxSize().background(Tempo.Ink), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                SeriesScopeCard(ScopeQuestion(gym.copy(title = "Team standup"), TODAY, saving = false), greek = false, onPick = {},
-                    modifier = androidx.compose.ui.Modifier.padding(24.dp))
+                SeriesScopeCard(ScopeQuestion(gym.copy(title = "Team standup"), TODAY, saving = false), greek = false, onPick = {})
             }
         }
         shot("repeat_scope_dialog_save_el") {
             Box(Modifier.fillMaxSize().background(Tempo.Ink), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                SeriesScopeCard(ScopeQuestion(gym, TODAY, saving = true), greek = true, onPick = {},
-                    modifier = androidx.compose.ui.Modifier.padding(24.dp))
+                SeriesScopeCard(ScopeQuestion(gym, TODAY, saving = true), greek = true, onPick = {})
             }
         }
         shot("lock") { LockScreen {} }
