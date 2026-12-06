@@ -57,7 +57,7 @@ Matte black, warm off-white text and one safety-orange signal colour, used only 
 - **Lists and notes:** "Add milk and eggs to the shopping list", "Read me my shopping list", "Remove milk from the shopping list", «Βάλε γάλα στη λίστα για ψώνια». Any list you name works ("add passport to my packing list"). Notes: "Note: Nikos' new number is …", «Σημείωση: …», "Read me my notes". Tap the **list button** at the top of the main screen to see, add or delete by hand.
 - **Timers and alarms:** "Timer 10 minutes", "Wake me up at 7", «Χρονόμετρο 10 λεπτά», «Ξύπνα με στις 7». They go to the phone's Clock app, so they ring even if Vektor is closed. An alarm time without am/pm is in the morning ("wake me at 7" = 07:00).
 - **Place reminders:** "Remind me to call mum when I get home", "When I leave work, remind me to buy bread", «Θύμισέ μου να πάρω τη μαμά όταν φτάσω σπίτι». Set home and work once in **Settings → Places** (tap **I'm here** while you're there). The first time, choose **Allow all the time** for location, so the phone can tell when you arrive or leave even with Vektor closed. Each reminder shows once; "call …" ones get a **Call** button.
-- **Change things:** "Cancel the call with Visa", "Move the call with Visa to 5 pm", "Mark the partner follow-up as done". Every change has **Undo**. For a repeating entry, only the next occurrence changes.
+- **Change things:** "Cancel the call with Visa", "Move the call with Visa to 5 pm", "Mark the partner follow-up as done". Every change has **Undo**. For a repeating entry Vektor asks **"Just this one, this and the following, or all of them?"** («Μόνο αυτό, αυτό και τα επόμενα, ή όλα;»). Answer by voice or tap, or say it straight away: "Cancel the gym, just this once", "Cancel the vitamins from now on", «Ακύρωσε το γυμναστήριο για πάντα».
 - **Talks back** and asks follow-up questions out loud when something is unclear ("Which Tuesday?", "Morning or evening?").
 - **Auto-save** (Settings → Assistant): a command with a clear date and time is saved at once, with Undo.
 - **Voice picker** (Settings → Voice): choose the English and the Greek voice from the phone's own free voices, with speed, pitch and preview.
@@ -70,7 +70,7 @@ Vektor opens on a grid of live tiles: **Next up** (with **Running late**, **Dire
 
 ### Your day
 - **Day / Week / Month** views. The Week view shows each day as one row with a mini day strip.
-- **Swipe:** a long swipe right = done. A short swipe left shows Done, Tomorrow and Delete (a long swipe left deletes). Undo is always offered.
+- **Swipe:** a long swipe right = done. A short swipe left shows Done, Tomorrow and Delete (a long swipe left deletes). Undo is always offered. Deleting or editing a repeat asks which ones: just this one, this and the following, or all.
 - **Quick add:** tap Add and type it like you'd say it ("Lunch with Eleni tomorrow 13:30"); tap chips to fix the day, time or reminder.
 - Busy days stay short: lists show the first few items and a **Show N more** button; today starts at the first appointment that has not finished.
 - **Repeats:** daily, chosen weekdays, monthly ("every first Monday", "on the 5th of every month").

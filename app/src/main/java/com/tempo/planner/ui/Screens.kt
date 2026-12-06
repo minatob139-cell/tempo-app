@@ -562,6 +562,7 @@ fun AssistantOverlay(
     onSend: (PendingMessage) -> Unit = {},
     onCancelMessage: () -> Unit = {},
     onOpenLists: () -> Unit = {},
+    onScope: (com.tempo.planner.core.SeriesAsk, com.tempo.planner.core.SeriesScope) -> Unit = { _, _ -> },
 ) {
     Surface(Modifier.fillMaxSize(), color = Tempo.Ink.copy(alpha = 0.97f)) {
         Column(
@@ -624,6 +625,14 @@ fun AssistantOverlay(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+                // "Just this one, or all of them?": tap an answer (or say it).
+                convo?.let { cv -> cv.scope?.let { ask -> cv.scopeGreek to ask } }?.let { (scopeGreek, ask) ->
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        com.tempo.planner.core.Series.options(ask, scopeGreek).forEachIndexed { i, (scope, label) ->
+                            ScopeButton(label, primary = i == 0, danger = false) { onScope(ask, scope) }
                         }
                     }
                 }

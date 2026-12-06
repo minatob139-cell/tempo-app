@@ -24,7 +24,7 @@ class BackupFileTest {
         Entry(id = "gym", title = "Gym", date = LocalDate.of(2026, 12, 7), time = LocalTime.of(7, 0),
             recurrence = Recurrence.WEEKLY, weekDays = setOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY),
             skippedDates = setOf(LocalDate.of(2026, 12, 10)), completedDates = setOf(LocalDate.of(2026, 12, 7)),
-            category = Category.PERSONAL, createdAt = 2L),
+            category = Category.PERSONAL, createdAt = 2L, until = LocalDate.of(2027, 3, 1)),
         Entry(id = "acc", title = "Ραντεβού με τον λογιστή", date = LocalDate.of(2026, 12, 1), time = LocalTime.of(16, 0),
             recurrence = Recurrence.MONTHLY, monthlyWeek = -1, createdAt = 3L),
         Entry(id = "task", title = "Follow up with the partner", date = LocalDate.of(2026, 12, 5),
@@ -99,5 +99,18 @@ class BackupFileTest {
         val e = EntryJson.fromJson(v1)
         assertEquals(listOf(15), e.reminders)
         assertEquals(LocalTime.of(17, 30), e.time)
+    }
+
+    @Test fun entriesSavedBeforeSeriesEndsHaveNoEnd() {
+        // Saved by v0.5 (no "until"): the repeat keeps going, as before.
+        val v2 = org.json.JSONObject("""{"v":2,"id":"g","title":"Gym","date":"2026-12-07","time":"07:00","reminders":[15],"recurrence":"WEEKLY","weekDays":["MONDAY"],"skipped":["2026-12-14"],"category":"PERSONAL","completed":[],"createdAt":5}""")
+        val e = EntryJson.fromJson(v2)
+        assertEquals(null, e.until)
+        assertTrue(e.occursOn(LocalDate.of(2030, 1, 7)))
+        assertFalse(e.occursOn(LocalDate.of(2026, 12, 14)))
+        assertFalse(EntryJson.toJson(e).has("until"))
+        // A saved end date comes back, and a broken one is ignored rather than losing the entry.
+        assertEquals(LocalDate.of(2027, 1, 31), EntryJson.fromJson(EntryJson.toJson(e.copy(until = LocalDate.of(2027, 1, 31)))).until)
+        assertEquals(null, EntryJson.fromJson(org.json.JSONObject(v2.toString()).put("until", "soon")).until)
     }
 }

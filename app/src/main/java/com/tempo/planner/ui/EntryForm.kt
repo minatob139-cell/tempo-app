@@ -91,7 +91,6 @@ fun EntryForm(
     onUpdate: ((Draft) -> Draft) -> Unit,
     onAnswer: (Int, ClarOption) -> Unit,
     onParseText: (String) -> Unit,
-    onScope: (Scope) -> Unit,
     onSave: () -> Unit,
     onCancel: () -> Unit,
     onDelete: (() -> Unit)?,
@@ -136,18 +135,6 @@ fun EntryForm(
                                 PillChip(o.label, state.answered[i] == o.label, compact) { onAnswer(i, o) }
                             }
                         }
-                    }
-                }
-            }
-
-            // ----- recurring scope -----
-            if (state.isRecurringEdit) {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(selected = state.scope == Scope.THIS, onClick = { onScope(Scope.THIS) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) {
-                        Text("Only this one")
-                    }
-                    SegmentedButton(selected = state.scope == Scope.ALL, onClick = { onScope(Scope.ALL) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) {
-                        Text("All in series")
                     }
                 }
             }
@@ -289,7 +276,7 @@ fun EntryForm(
                 )
                 if (onDelete != null) {
                     TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                        Text(if (state.isRecurringEdit && state.scope == Scope.THIS) "Delete this occurrence" else "Delete")
+                        Text("Delete")
                     }
                 }
             }

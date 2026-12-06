@@ -35,6 +35,9 @@ import com.tempo.planner.core.ParseResult
 import com.tempo.planner.core.ReadBack
 import com.tempo.planner.core.Recurrence
 import com.tempo.planner.core.Reply
+import com.tempo.planner.core.Series
+import com.tempo.planner.core.SeriesAsk
+import com.tempo.planner.core.SeriesScope
 import com.tempo.planner.core.VoiceCommands
 import com.tempo.planner.core.VoiceSettings
 import com.tempo.planner.core.Voices
@@ -69,7 +72,10 @@ import java.util.Locale
 
 enum class Screen { HOME, TODAY_LIST, SETTINGS, PROMISES, VOICE_HELP, LISTS, CALENDAR }
 enum class ViewMode { DAY, WEEK, MONTH }
-enum class Scope { THIS, ALL }
+/** A repeat waiting for "Just this one, or all of them?" after a swipe or the form's Delete / Save. */
+data class ScopeQuestion(val entry: Entry, val date: LocalDate, val saving: Boolean) {
+    val offerFollowing: Boolean get() = !Series.isFirst(entry, date)
+}
 
 /** The entry being confirmed (after voice / quick add) or edited. */
 /** Long swipes before the "Swipe right to complete" hint goes away. */
@@ -81,7 +87,6 @@ data class FormState(
     val existing: Entry? = null,
     /** For recurring entries opened from a specific day. */
     val occurrence: LocalDate? = null,
-    val scope: Scope = Scope.THIS,
     /** clarification index -> chosen option label */
     val answered: Map<Int, String> = emptyMap(),
 ) {
@@ -97,6 +102,9 @@ data class Convo(
     val reply: String = "",
     val answer: Reply.Answer? = null,
     val act: Reply.Act? = null,
+    /** "Just this one, or all of them?": tap an answer, or say it. */
+    val scope: SeriesAsk? = null,
+    val scopeGreek: Boolean = false,
     val failed: Boolean = false,
     /** Headlines shown under the briefing (tap one to open the article). */
     val news: List<Headline> = emptyList(),
@@ -158,6 +166,8 @@ private sealed interface FollowUp {
     data class ConfirmMessage(val message: PendingMessage) : FollowUp
     /** "Set an alarm" → "What time?" */
     data object AlarmTime : FollowUp
+    /** "Just this one, or all of them?" for a repeat being cancelled or moved. */
+    data class Scope(val ask: SeriesAsk) : FollowUp
 }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -352,6 +362,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 Messaging.isSendNo(text) -> { convo = null; say(if (greek) "Εντάξει, δεν το στέλνω." else "Okay, I won't send it.", greek); return }
                 else -> Unit // a new command: fall through (nothing is sent)
             }
+            is FollowUp.Scope -> {
+                val sc = Series.answer(text)
+                when {
+                    sc != null -> { retries = 0; pickScope(fu.ask, sc, heard = text, greek = greek); return }
+                    Assistant.isNo(text) -> {
+                        retries = 0
+                        convo = null
+                        say(if (greek) "Εντάξει, δεν άλλαξα τίποτα." else "Okay, I've left it as it is.", greek)
+                        return
+                    }
+                    retries < 1 && text.trim().split(Regex("\\s+")).size <= 4 -> {
+                        retries++
+                        followUp = fu
+                        say((if (greek) "Συγγνώμη, δεν κατάλαβα. " else "Sorry, I didn't catch that. ") + Series.question(fu.ask, greek), greek, listenAfter = true)
+                        return
+                    }
+                    else -> retries = 0 // a new command: fall through (nothing changed)
+                }
+            }
             is FollowUp.ConfirmCall -> when {
                 Messaging.isSendYes(text) -> { dial(fu.contact, heard = text, greek = greek); return }
                 Messaging.isSendNo(text) -> { convo = null; say(if (greek) "Εντάξει, δεν καλώ." else "Okay, I won't call.", greek); return }
@@ -377,7 +406,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         else -> { retries = 0; return } // leave the card open for tapping
                     }
                 }
-                FollowUp.ConfirmWrap, is FollowUp.PickContact, is FollowUp.ConfirmCall, FollowUp.AlarmTime,
+                FollowUp.ConfirmWrap, is FollowUp.PickContact, is FollowUp.ConfirmCall, FollowUp.AlarmTime, is FollowUp.Scope,
                 is FollowUp.MessageBody, is FollowUp.ConfirmMessage -> Unit
                 FollowUp.ConfirmSave -> {
                     when {
@@ -425,6 +454,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 message = UiMessage(reply.speech, "Undo") { apply(reply.undo) }
                 say(reply.speech, greek)
             }
+            is Reply.AskScope -> {
+                followUp = FollowUp.Scope(reply.ask)
+                convo = Convo(heard = text, reply = reply.speech, scope = reply.ask, scopeGreek = greek)
+                say(reply.speech, greek, listenAfter = true)
+            }
             is Reply.NotFound -> {
                 convo = Convo(heard = text, reply = reply.speech, failed = true)
                 say(reply.speech, greek)
@@ -457,6 +491,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onListeningFailed() { followUp = null }
 
+    /** The answer to "Just this one, or all of them?", said or tapped in the assistant overlay. */
+    fun pickScope(ask: SeriesAsk, scope: SeriesScope, heard: String = convo?.heard.orEmpty(), greek: Boolean = convo?.scopeGreek ?: greekUi) {
+        if (followUp is FollowUp.Scope) followUp = null
+        val r = Assistant.applyScope(ask, scope, LocalDateTime.now(), greek)
+        apply(r.change)
+        convo = Convo(heard = heard, reply = r.speech, act = r)
+        message = UiMessage(r.speech, "Undo") { apply(r.undo) }
+        say(r.speech, greek)
+    }
+
     fun undo(a: Reply.Act) {
         apply(a.undo)
         convo = null
@@ -466,7 +510,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun dismissConvo() {
         convo = null
         if (followUp is FollowUp.PickContact || followUp is FollowUp.ConfirmCall || followUp is FollowUp.MessageBody ||
-            followUp is FollowUp.ConfirmMessage || followUp == FollowUp.AlarmTime
+            followUp is FollowUp.ConfirmMessage || followUp == FollowUp.AlarmTime || followUp is FollowUp.Scope
         ) followUp = null
     }
 
@@ -1091,8 +1135,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         form = FormState(draft = Draft.from(e, occ), existing = e, occurrence = occ)
     }
 
-    fun setScope(s: Scope) { form = form?.copy(scope = s) }
-
     fun updateDraft(f: (Draft) -> Draft) { form = form?.let { it.copy(draft = f(it.draft)) } }
 
     fun answer(index: Int, option: ClarOption) {
@@ -1110,21 +1152,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val ctx = getApplication<Application>()
         val ex = f.existing
         val occ = f.occurrence
-        val saved: Entry
-        val undo: Change
-        if (ex != null && f.isRecurringEdit && f.scope == Scope.THIS && occ != null) {
-            // Change only this occurrence: skip it in the series, add a one-off copy.
-            val single = f.draft.copy(recurrence = Recurrence.NONE).toEntry().copy(completedDates = if (ex.isDoneOn(occ)) setOf(f.draft.date) else emptySet())
-            Repo.upsert(ctx, ex.copy(skippedDates = ex.skippedDates + occ))
-            Repo.upsert(ctx, single)
-            saved = single
-            undo = Change(upserts = listOf(ex), deletes = listOf(single.id))
-        } else {
-            val base = if (ex != null && f.isRecurringEdit && occ != null && f.draft.date == occ) f.draft.copy(date = ex.date) else f.draft
-            saved = base.toEntry(ex)
-            Repo.upsert(ctx, saved)
-            undo = if (ex != null) Change(upserts = listOf(ex)) else Change(deletes = listOf(saved.id))
+        if (ex != null && occ != null && f.isRecurringEdit) {
+            // A repeat opened from one day: nothing changed closes it; otherwise ask which ones to change.
+            if (f.draft == Draft.from(ex, occ)) { form = null; return }
+            scopeQuestion = ScopeQuestion(ex, occ, saving = true)
+            return
         }
+        val saved = f.draft.toEntry(ex)
+        Repo.upsert(ctx, saved)
+        afterSave(saved, if (ex != null) Change(upserts = listOf(ex)) else Change(deletes = listOf(saved.id)), spokenGreek)
+    }
+
+    /** Save the form's change to a repeat for the scope picked in [scopeQuestion]. */
+    private fun saveScoped(scope: SeriesScope) {
+        val f = form ?: return
+        val ex = f.existing ?: return
+        val occ = f.occurrence ?: return
+        val r = Series.change(ex, occ, scope, f.draft.toEntry(ex))
+        apply(r.change)
+        afterSave(r.updated ?: ex, r.undo, null)
+    }
+
+    private fun afterSave(saved: Entry, undo: Change, spokenGreek: Boolean?) {
         form = null
         selectedDate = saved.nextOccurrence(LocalDate.now()) ?: saved.date
         val next = saved.nextReminder(LocalDateTime.now())
@@ -1144,13 +1193,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val f = form ?: return
         val e = f.existing ?: return
         val occ = f.occurrence
-        if (e.isRecurring && f.scope == Scope.THIS && occ != null) {
-            Repo.upsert(getApplication(), e.copy(skippedDates = e.skippedDates + occ))
-        } else {
-            Repo.delete(getApplication(), e.id)
-        }
+        if (e.isRecurring && occ != null) { scopeQuestion = ScopeQuestion(e, occ, saving = false); return }
+        Repo.delete(getApplication(), e.id)
         form = null
         message = UiMessage("Deleted", "Undo") { Repo.upsert(getApplication(), e) }
+    }
+
+    /** A repeat waiting for "Just this one, or all of them?" (swipe, or the form's Delete / Save). */
+    var scopeQuestion by mutableStateOf<ScopeQuestion?>(null)
+        private set
+
+    /** The answer from the dialog; null = Cancel (nothing changes, the form stays open). */
+    fun answerScope(scope: SeriesScope?) {
+        val q = scopeQuestion ?: return
+        scopeQuestion = null
+        if (scope == null) return
+        if (q.saving) { saveScoped(scope); return }
+        val r = Series.delete(q.entry, q.date, scope)
+        apply(r.change)
+        if (form?.existing?.id == q.entry.id) form = null
+        val what = when (Series.effective(q.entry, q.date, scope)) {
+            SeriesScope.THIS -> "Removed this one"
+            SeriesScope.FOLLOWING -> "Removed this and the following"
+            SeriesScope.ALL -> "Deleted all"
+        }
+        message = UiMessage("$what · ${q.entry.title}", "Undo") { apply(r.undo) }
     }
 
     // ----- list gestures -----
@@ -1161,8 +1228,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun swipeDelete(e: Entry, date: LocalDate) {
         if (e.isRecurring) {
-            Repo.upsert(getApplication(), e.copy(skippedDates = e.skippedDates + date))
-            message = UiMessage("Removed this occurrence", "Undo") { Repo.upsert(getApplication(), e) }
+            scopeQuestion = ScopeQuestion(e, date, saving = false)
         } else {
             Repo.delete(getApplication(), e.id)
             message = UiMessage("Deleted · ${e.title}", "Undo") { Repo.upsert(getApplication(), e) }

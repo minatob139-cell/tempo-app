@@ -63,11 +63,36 @@ class AssistantTest {
         assertTrue(r.speech.startsWith("I cancelled Call with Visa"))
     }
 
-    @Test fun cancelRecurringSkipsOnlyNext() {
-        val r = ask("Cancel the standup") as Reply.Act
-        val updated = r.change.upserts.single()
-        assertEquals(setOf(LocalDate.of(2026, 12, 7)), updated.skippedDates)
-        assertTrue(r.speech.contains("series stays"))
+    @Test fun cancelRecurringAsksFirst() {
+        val r = ask("Cancel the standup") as Reply.AskScope
+        assertEquals(SeriesAction.DELETE, r.ask.action)
+        assertEquals("standup", r.ask.entry.id)
+        assertEquals(LocalDate.of(2026, 12, 7), r.ask.date)
+        // The first one of the series: "this and the following" would be all of them, so it isn't offered.
+        assertEquals("Team standup repeats. Cancel just this one or all of them?", r.speech)
+        val one = Assistant.applyScope(r.ask, SeriesScope.THIS, now, greek = false)
+        assertEquals(setOf(LocalDate.of(2026, 12, 7)), one.change.upserts.single().skippedDates)
+        assertTrue(one.speech.contains("series stays"))
+        assertEquals(listOf(standup), one.undo.upserts)
+        val everything = Assistant.applyScope(r.ask, SeriesScope.ALL, now, greek = false)
+        assertEquals(listOf("standup"), everything.change.deletes)
+        assertEquals(listOf(standup), everything.undo.upserts)
+    }
+
+    @Test fun cancelRecurringWithScopeSaid() {
+        val once = ask("Cancel the standup, just this once") as Reply.Act
+        assertEquals(setOf(LocalDate.of(2026, 12, 7)), once.change.upserts.single().skippedDates)
+        val wed = Assistant.interpret("Cancel the standup on Wednesday from now on", all, now) as Reply.Act
+        assertEquals(LocalDate.of(2026, 12, 8), wed.change.upserts.single().until)
+        val gone = Assistant.interpret("Ακύρωσε το standup για πάντα", all, now) as Reply.Act
+        assertEquals(listOf("standup"), gone.change.deletes)
+        assertTrue(gone.speech.startsWith("Διέγραψα"))
+    }
+
+    @Test fun greekCancelRecurringAsksInGreek() {
+        val r = Assistant.interpret("Ακύρωσε το standup την Τετάρτη", all, now) as Reply.AskScope
+        assertEquals(LocalDate.of(2026, 12, 9), r.ask.date)
+        assertEquals("«Team standup»: επαναλαμβάνεται. Να ακυρώσω μόνο αυτό, αυτό και τα επόμενα, ή όλα;", r.speech)
     }
 
     @Test fun moveTime() {
@@ -87,7 +112,9 @@ class AssistantTest {
     }
 
     @Test fun moveRecurringOccurrenceCreatesSingle() {
-        val r = ask("Move the dog walk to 8 pm") as Reply.Act
+        val asked = ask("Move the dog walk to 8 pm") as Reply.AskScope
+        assertEquals(SeriesAction.MOVE, asked.ask.action)
+        val r = Assistant.applyScope(asked.ask, SeriesScope.THIS, now, greek = false)
         assertEquals(2, r.change.upserts.size)
         val series = r.change.upserts.first { it.id == "dog" }
         val single = r.change.upserts.first { it.id != "dog" }
@@ -95,6 +122,18 @@ class AssistantTest {
         assertEquals(LocalTime.of(20, 0), single.time)
         assertEquals(Recurrence.NONE, single.recurrence)
         assertEquals(listOf(single.id), r.undo.deletes)
+    }
+
+    @Test fun moveRecurringAllChangesTheSeries() {
+        val asked = ask("Move the dog walk to 8 pm") as Reply.AskScope
+        val r = Assistant.applyScope(asked.ask, SeriesScope.ALL, now, greek = false)
+        val series = r.change.upserts.single()
+        assertEquals("dog", series.id)
+        assertEquals(LocalTime.of(20, 0), series.time)
+        assertEquals(dog.date, series.date)
+        assertEquals(Recurrence.DAILY, series.recurrence)
+        assertEquals(listOf(dog), r.undo.upserts)
+        assertTrue(r.speech, r.speech.startsWith("I moved every Walk the dog."))
     }
 
     @Test fun markDone() {
