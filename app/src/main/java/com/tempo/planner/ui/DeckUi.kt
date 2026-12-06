@@ -94,6 +94,8 @@ private class DeckData(
     val timed: List<Entry>,
     val left: Int,
     val total: Int,
+    /** The line under the count: "6 appointments · 4 tasks · last at 19:00". */
+    val todayLine: String,
     val shopping: List<ListItem>,
     val notes: List<ListItem>,
     val promises: List<Entry>,
@@ -107,14 +109,16 @@ private fun rememberDeckData(vm: MainViewModel, entries: List<Entry>): DeckData 
     return remember(entries, lists, now) {
         val today = now.toLocalDate()
         val a = Schedule.agenda(entries, today, today)
-        val left = a.timed.count { !it.isDoneOn(today) && it.time!!.isAfter(now.toLocalTime()) } +
-            a.tasks.count { !it.isDoneOn(today) } + a.carriedOver.size
+        val apptsLeft = a.timed.filter { !it.isDoneOn(today) && it.time!!.isAfter(now.toLocalTime()) }
+        val tasksOpen = a.tasks.count { !it.isDoneOn(today) } + a.carriedOver.size
+        val left = apptsLeft.size + tasksOpen
         DeckData(
             now = now,
             next = Schedule.nextAppointment(entries, now),
             timed = a.timed,
             left = left,
             total = a.timed.size + a.tasks.size + a.carriedOver.size,
+            todayLine = Deck.todayLine(apptsLeft.size, tasksOpen, a.timed.mapNotNull { it.time }.maxOrNull()),
             shopping = Lists.inList(lists, Lists.SHOPPING),
             notes = Lists.inList(lists, Lists.NOTES).sortedByDescending { it.createdAt },
             promises = GamePlanner.openPromises(entries).sortedBy { it.date },
@@ -144,7 +148,9 @@ fun DeckHome(vm: MainViewModel, entries: List<Entry>, orbState: OrbState, onOrb:
                 IconButton(onClick = { vm.screen = Screen.SETTINGS }) { Icon(Icons.Filled.Settings, "Settings", tint = Tempo.Muted) }
             }
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Deck.rows(vm.deckLayout.visible).forEach { row ->
+                // An empty Birthday tile is left out rather than shown as an empty box.
+                val shown = vm.deckLayout.visible.filter { !(Deck.hideWhenEmpty(it) && data.birthday == null) }
+                Deck.rows(shown).forEach { row ->
                     if (row.size == 2) {
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             row.forEach { t -> DeckTileView(t, vm, data, compact = false, Modifier.weight(1f).fillMaxHeight()) }
@@ -153,6 +159,7 @@ fun DeckHome(vm: MainViewModel, entries: List<Entry>, orbState: OrbState, onOrb:
                         DeckTileView(row[0], vm, data, compact = false, Modifier.fillMaxWidth())
                     }
                 }
+                vm.headline?.let { h -> HeadlineCard(h) }
                 if (vm.deckLayout.visible.isEmpty()) {
                     Text(
                         "All tiles are hidden. Settings → Home screen to show them again.", color = Tempo.Muted,
@@ -187,7 +194,7 @@ fun DeckHome(vm: MainViewModel, entries: List<Entry>, orbState: OrbState, onOrb:
 @Composable
 fun DeckCover(vm: MainViewModel, entries: List<Entry>, orbState: OrbState, onOrb: () -> Unit) {
     val data = rememberDeckData(vm, entries)
-    val tiles = Deck.coverTiles(vm.deckLayout)
+    val tiles = Deck.coverTiles(vm.deckLayout, empty = if (data.birthday == null) setOf(DeckTile.BIRTHDAY) else emptySet())
     BoxWithConstraints(Modifier.fillMaxSize().background(Tempo.Ink).safeDrawingPadding()) {
         val orb = (maxHeight * 0.2f).coerceIn(48.dp, 64.dp)
         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -276,8 +283,7 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
             Tile(modifier, onClick = { vm.openCalendar(today) }) {
                 TileLabel("TODAY")
                 TileBig(Deck.leftText(d.left, d.total))
-                val summary = DayLine.summary(d.timed, today, d.now)
-                if (summary.isNotEmpty()) TileSmall(summary)
+                if (d.todayLine.isNotEmpty()) TileSmall(d.todayLine)
                 if (d.timed.isNotEmpty()) MiniStrip(DayLine.line(d.timed, today, d.now), Modifier.padding(top = 6.dp))
             }
         }
@@ -298,7 +304,7 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
                 TileLabel("PROMISES" + if (d.promises.isNotEmpty()) " · ${d.promises.size}" else "")
                 if (d.promises.isEmpty()) TileSmall("None open")
                 d.promises.take(if (compact) 1 else 2).forEach { p ->
-                    Text(p.title, color = Color.White, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(p.title, color = Color.White, style = MaterialTheme.typography.bodyLarge, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis)
                     TileSmall(Commitments.due(p.date, today, false))
                 }
             }

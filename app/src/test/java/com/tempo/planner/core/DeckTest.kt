@@ -130,6 +130,20 @@ class DeckTest {
         assertEquals("Λιακάδα", Deck.weatherTile(d, 9, greek = true).second)
     }
 
+    @Test fun todayLineMatchesTheCount() {
+        assertEquals("6 appointments · 4 tasks · last at 19:00", Deck.todayLine(6, 4, java.time.LocalTime.of(19, 0)))
+        assertEquals("1 appointment · last at 09:30", Deck.todayLine(1, 0, java.time.LocalTime.of(9, 30)))
+        assertEquals("1 task", Deck.todayLine(0, 1, java.time.LocalTime.of(19, 0)))
+        assertEquals("2 tasks", Deck.todayLine(0, 2, null))
+        assertEquals("", Deck.todayLine(0, 0, null))
+    }
+
+    @Test fun emptyBirthdayTileSkippedOnCover() {
+        val l = DeckLayout.decode("NEXT,BIRTHDAY,WEATHER")
+        assertEquals(listOf(DeckTile.NEXT, DeckTile.BIRTHDAY, DeckTile.WEATHER), Deck.coverTiles(l))
+        assertEquals(listOf(DeckTile.NEXT, DeckTile.WEATHER, DeckTile.TIMER), Deck.coverTiles(l, empty = setOf(DeckTile.BIRTHDAY)))
+    }
+
     @Test fun leftText() {
         assertEquals("Nothing planned", Deck.leftText(0, 0))
         assertEquals("All done", Deck.leftText(0, 4))

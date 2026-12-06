@@ -89,8 +89,8 @@ object Deck {
     }
 
     /** The three tiles on the cover screen (the fourth quarter is the mic). */
-    fun coverTiles(layout: DeckLayout): List<DeckTile> {
-        val picks = layout.visible.filter { it.fitsCover }.take(3)
+    fun coverTiles(layout: DeckLayout, empty: Set<DeckTile> = emptySet()): List<DeckTile> {
+        val picks = layout.visible.filter { it.fitsCover && it !in empty }.take(3)
         if (picks.size == 3) return picks
         // Too many hidden: fill up with the defaults so the cover never has a hole.
         return (picks + listOf(DeckTile.NEXT, DeckTile.WEATHER, DeckTile.TIMER, DeckTile.SHOPPING).filter { it !in picks }).take(3)
@@ -161,6 +161,21 @@ object Deck {
     }
 
     // ---------- today ----------
+    /**
+     * The line under the Today count, split the same way as the count: "6 appointments · 4 tasks ·
+     * last at 19:00", "1 task", "". [lastAt] shows only while appointments are left.
+     */
+    fun todayLine(appointmentsLeft: Int, tasksOpen: Int, lastAt: java.time.LocalTime?): String {
+        val parts = mutableListOf<String>()
+        if (appointmentsLeft > 0) parts += if (appointmentsLeft == 1) "1 appointment" else "$appointmentsLeft appointments"
+        if (tasksOpen > 0) parts += if (tasksOpen == 1) "1 task" else "$tasksOpen tasks"
+        if (appointmentsLeft > 0 && lastAt != null) parts += "last at %02d:%02d".format(lastAt.hour, lastAt.minute)
+        return parts.joinToString(" · ")
+    }
+
+    /** Tiles with nothing to show that the Deck leaves out instead of showing an empty box. */
+    fun hideWhenEmpty(t: DeckTile): Boolean = t == DeckTile.BIRTHDAY
+
     /** "3 open", "All done", "Nothing planned" for the Today tile (appointments and tasks together). */
     fun leftText(left: Int, total: Int): String = when {
         total == 0 -> "Nothing planned"

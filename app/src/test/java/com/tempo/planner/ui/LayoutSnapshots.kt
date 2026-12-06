@@ -209,15 +209,25 @@ class LayoutSnapshots(private val c: Cfg) {
         return m.setState("forecast", f).setState("timers", listOf(t))
     }
 
+    /** The sample day plus a yearly birthday, so the Birthday tile shows. */
+    private fun deckSample() = sample() + Entry(
+        title = "Maria's birthday", date = TODAY.plusDays(3).minusYears(30), recurrence = Recurrence.YEARLY, category = Category.PERSONAL, advanceDays = 3,
+    )
+
     @Test
     fun deck() {
-        val e = sample()
+        val e = deckSample()
         if (c.cover) {
             shot("cover_deck") { DeckCover(deckVm(), e, OrbState.IDLE) {} }
             shot("cover_deck_empty") { DeckCover(vm(), emptyList(), OrbState.IDLE) {} }
         } else {
             shot("deck_home") { DeckHome(deckVm(), e, OrbState.IDLE) {} }
-            shot("deck_home_empty") { DeckHome(vm(), emptyList(), OrbState.IDLE) {} }
+            shot("deck_home_empty") {
+                // A fresh install: no entries, lists or timers, weather not loaded yet.
+                (com.tempo.planner.data.Extras::class.java.getDeclaredField("_lists").apply { isAccessible = true }.get(com.tempo.planner.data.Extras)
+                    as kotlinx.coroutines.flow.MutableStateFlow<List<com.tempo.planner.core.ListItem>>).value = emptyList()
+                DeckHome(vm(), emptyList(), OrbState.IDLE) {}
+            }
         }
     }
 
@@ -233,7 +243,7 @@ class LayoutSnapshots(private val c: Cfg) {
         if (c.cover) {
             shot("cover_today_all") { CoverToday(vm(), e) }
         } else {
-            shot("deck_home_all") { DeckHome(deckVm(), e, OrbState.IDLE) {} }
+            shot("deck_home_all") { DeckHome(deckVm(), deckSample(), OrbState.IDLE) {} }
             shot("home_day_all") { HomeFull(vm().withView(ViewMode.DAY), e, SnackbarHostState(), OrbState.IDLE) {} }
             shot("home_week_all") { HomeFull(vm().withView(ViewMode.WEEK), e, SnackbarHostState(), OrbState.IDLE) {} }
         }
