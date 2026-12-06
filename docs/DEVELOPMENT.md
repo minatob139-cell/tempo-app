@@ -36,6 +36,8 @@ app/src/test/ Unit tests for core and data, plus LayoutSnapshots (screens at Fli
 ```
 Rule of thumb: new behaviour goes into `core/` with tests in `app/src/test`.
 
+Repeats: cancelling or changing one occurrence goes through `core/Series.kt` (scope THIS / FOLLOWING / ALL, each with its undo). "This and the following" ends the series with `Entry.until` (stored as `"until"` in EntryJson; entries and backups without it have no end) and, for a change, starts a new series from that day. Voice asks with `Reply.AskScope` unless the scope is said in the command.
+
 New voice command? Add an example to `core/VoiceCommands.kt` (the in-app *Voice commands* list). `VoiceCommandsTest` checks that every example, in English and Greek, reaches the right intent, and fails if a command type has no example.
 
 ---

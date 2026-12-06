@@ -19,6 +19,8 @@ object VoiceCommands {
         /** "More" / «κι άλλα»: understood as more news only right after the headlines. */
         MORE_AFTER_NEWS,
         MOVE_ALL, CANCEL, MOVE, DONE, HELP,
+        /** Cancel / move one day of a repeat without saying which: asks "Just this one, or all of them?". */
+        REPEAT_SCOPE,
         /** Dials a contact (names match in Greek and English). */
         CALL,
         /** A reminder whose notification has a Call button. */
@@ -176,12 +178,17 @@ object VoiceCommands {
         ),
         Group(
             "Change something", "Αλλαγές",
-            "Name the entry and, if needed, the day. Every change has Undo. For a repeat, only that day changes.",
-            "Πείτε ποιο ραντεβού και, αν χρειάζεται, ποια μέρα. Κάθε αλλαγή έχει Αναίρεση. Σε επανάληψη αλλάζει μόνο εκείνη η μέρα.",
+            "Name the entry and, if needed, the day. Every change has Undo. For a repeat I ask: just this one, this and the following, or all of them.",
+            "Πείτε ποιο ραντεβού και, αν χρειάζεται, ποια μέρα. Κάθε αλλαγή έχει Αναίρεση. Σε επανάληψη ρωτάω: μόνο αυτό, αυτό και τα επόμενα, ή όλα.",
             listOf(
                 Example("Cancel the dentist tomorrow", "Ακύρωσε τον οδοντίατρο αύριο", Check.CANCEL),
                 Example("Move the gym to Friday at 6pm", "Μετέφερε το γυμναστήριο για την Παρασκευή στις 6 το απόγευμα", Check.MOVE),
                 Example("Mark the bank call as done", "Τελείωσα το τηλεφώνημα στην τράπεζα", Check.DONE),
+                Example("Cancel the vitamins", "Ακύρωσε τις βιταμίνες", Check.REPEAT_SCOPE,
+                    "A repeat: I ask \"Just this one, or all of them?\". Answer \"just this one\", \"this and the following\" or \"all\".",
+                    "Σε επανάληψη ρωτάω «Μόνο αυτό ή όλα;». Απαντήστε «μόνο αυτό», «αυτό και τα επόμενα» ή «όλα»."),
+                Example("Cancel the vitamins tomorrow, just this once", "Ακύρωσε τις βιταμίνες αύριο, μόνο αυτή τη φορά", Check.CANCEL),
+                Example("Cancel the vitamins from now on", "Ακύρωσε τις βιταμίνες από εδώ και πέρα", Check.CANCEL),
             ),
         ),
         Group(

@@ -25,6 +25,9 @@ sealed interface Reply {
     /** A change to existing entries (cancel / move / done), with its undo. */
     data class Act(val label: String, val change: Change, val undo: Change, override val speech: String) : Reply
 
+    /** Cancel / move one day of a repeat: asks "just this one, or all of them?" before changing anything. */
+    data class AskScope(val ask: SeriesAsk, override val speech: String) : Reply
+
     /** Understood as a question or action but nothing matched. */
     data class NotFound(
         override val speech: String,
@@ -114,7 +117,9 @@ object Assistant {
         }
         val p = VoiceParser.parse(text, now, defaultReminder, taskReminderTime, personalLeadDays, askIfUnsure = true)
         if (action != null) {
-            val r = act(action, text, entries, now, greek)
+            // "Cancel the gym, just this once" / «… για πάντα»: the scope is said already, no need to ask.
+            val said = if (action == Action.DONE) null else Series.inCommand(text)
+            val r = act(action, said?.second ?: text, entries, now, greek, said?.first)
             // "Change the oil tomorrow at 10" is a new entry, not an edit: for loose verbs, fall back to creating it.
             val loose = Regex("^(?:please )?(?:change|push|shift|bring forward|remove|αλλαξε|αφαιρεσε)$B1").containsMatchIn(n)
             val looksNew = loose && (p.draft.time != null || !p.dateImplicit) && r is Reply.NotFound && !r.ambiguous
@@ -306,7 +311,7 @@ object Assistant {
         return if (titles.size > 1) Target.Several(top.take(3)) else Target.One(sorted.first())
     }
 
-    private fun act(action: Action, text: String, entries: List<Entry>, now: LocalDateTime, greek: Boolean): Reply {
+    private fun act(action: Action, text: String, entries: List<Entry>, now: LocalDateTime, greek: Boolean, scope: SeriesScope? = null): Reply {
         val n = VoiceParser.normalize(text.trim())
         val verb = when (action) {
             Action.DELETE -> DELETE.find(n)
@@ -357,12 +362,10 @@ object Assistant {
                 Change(upserts = listOf(e)),
                 if (greek) "Έγινε. Σημείωσα ως ολοκληρωμένο: ${e.title}." else "Done. I marked ${e.title} as complete.",
             )
-            Action.DELETE -> if (e.isRecurring) Reply.Act(
-                if (greek) "Ακυρώθηκε" else "Cancelled",
-                Change(upserts = listOf(e.copy(skippedDates = e.skippedDates + d))),
-                Change(upserts = listOf(e)),
-                if (greek) "Ακύρωσα: ${e.title},$at. Οι υπόλοιπες επαναλήψεις μένουν." else "I cancelled ${e.title},$at. The rest of the series stays.",
-            ) else Reply.Act(
+            Action.DELETE -> if (e.isRecurring) {
+                val ask = SeriesAsk(SeriesAction.DELETE, e, d)
+                if (scope == null) Reply.AskScope(ask, Series.question(ask, greek)) else applyScope(ask, scope, now, greek)
+            } else Reply.Act(
                 if (greek) "Ακυρώθηκε" else "Cancelled",
                 Change(deletes = listOf(e.id)),
                 Change(upserts = listOf(e)),
@@ -374,24 +377,57 @@ object Assistant {
                 val newDate = if (dp.dateImplicit) d else dp.draft.date
                 val newTime = dp.draft.time ?: e.time
                 if (newDate == d && newTime == e.time) return Reply.NotFound(if (greek) "Για πότε να το μεταφέρω;" else "When should I move it to?")
-                val moved: Change
-                val undo: Change
                 if (e.isRecurring) {
-                    val single = e.copy(
-                        id = java.util.UUID.randomUUID().toString(), date = newDate, time = newTime,
-                        recurrence = Recurrence.NONE, weekDays = emptySet(), monthlyWeek = null,
-                        skippedDates = emptySet(), completedDates = emptySet(), createdAt = System.currentTimeMillis(),
-                    )
-                    moved = Change(upserts = listOf(e.copy(skippedDates = e.skippedDates + d), single))
-                    undo = Change(upserts = listOf(e), deletes = listOf(single.id))
-                } else {
-                    moved = Change(upserts = listOf(e.copy(date = newDate, time = newTime)))
-                    undo = Change(upserts = listOf(e))
+                    val ask = SeriesAsk(SeriesAction.MOVE, e, d, moved = e.copy(date = newDate, time = newTime))
+                    return if (scope == null) Reply.AskScope(ask, Series.question(ask, greek)) else applyScope(ask, scope, now, greek)
                 }
+                val moved = Change(upserts = listOf(e.copy(date = newDate, time = newTime)))
+                val undo = Change(upserts = listOf(e))
                 val to = when_(newDate, today, greek) + (newTime?.let { (if (greek) " στις " else " at ") + VoiceParser.fmtTime(it) } ?: "")
                 Reply.Act(
                     if (greek) "Μεταφέρθηκε" else "Moved", moved, undo,
                     if (greek) "Μετέφερα ${e.title} για $to." else "I moved ${e.title} to $to.",
+                )
+            }
+        }
+    }
+
+    /** Carry out a cancel / move of a repeat once its scope is known (by voice or a tap). */
+    fun applyScope(ask: SeriesAsk, scope: SeriesScope, now: LocalDateTime, greek: Boolean): Reply.Act {
+        val e = ask.entry
+        val d = ask.date
+        val today = now.toLocalDate()
+        fun whenAt(day: LocalDate, t: LocalTime?) = when_(day, today, greek) + (t?.let { (if (greek) " στις " else " at ") + VoiceParser.fmtTime(it) } ?: "")
+        val eff = Series.effective(e, d, scope)
+        return when (ask.action) {
+            SeriesAction.DELETE -> {
+                val r = Series.delete(e, d, eff)
+                val at = whenAt(d, e.time)
+                Reply.Act(
+                    if (greek) "Ακυρώθηκε" else "Cancelled", r.change, r.undo,
+                    when (eff) {
+                        SeriesScope.THIS -> if (greek) "Ακύρωσα: ${e.title}, $at. Οι υπόλοιπες επαναλήψεις μένουν." else "I cancelled ${e.title}, $at. The rest of the series stays."
+                        SeriesScope.FOLLOWING -> if (greek) "Ακύρωσα: ${e.title}, από $at και μετά. Τα προηγούμενα μένουν." else "I cancelled ${e.title} from $at on. Earlier ones stay."
+                        SeriesScope.ALL -> if (greek) "Διέγραψα όλες τις επαναλήψεις: ${e.title}." else "I deleted ${e.title}, all of it."
+                    },
+                )
+            }
+            SeriesAction.MOVE -> {
+                val moved = ask.moved ?: e
+                val r = Series.change(e, d, eff, moved)
+                val to = whenAt(moved.date, moved.time)
+                val next = r.updated?.nextOccurrence(today)
+                Reply.Act(
+                    if (greek) "Μεταφέρθηκε" else "Moved", r.change, r.undo,
+                    when (eff) {
+                        SeriesScope.THIS -> if (greek) "Μετέφερα ${e.title} για $to." else "I moved ${e.title} to $to."
+                        SeriesScope.FOLLOWING -> if (greek) "Μετέφερα ${e.title} για $to, και τα επόμενα μαζί." else "I moved ${e.title} to $to, and the following ones with it."
+                        SeriesScope.ALL -> {
+                            val nx = next?.let { whenAt(it, r.updated?.time) }
+                            if (greek) "Μετέφερα όλες τις επαναλήψεις: ${e.title}." + (nx?.let { " Η επόμενη: $it." } ?: "")
+                            else "I moved every ${e.title}." + (nx?.let { " Next one: $it." } ?: "")
+                        }
+                    },
                 )
             }
         }

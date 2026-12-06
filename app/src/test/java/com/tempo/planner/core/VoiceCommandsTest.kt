@@ -30,6 +30,8 @@ class VoiceCommandsTest {
         Entry(id = "gym-el", title = "Γυμναστήριο", date = LocalDate.of(2026, 12, 7), time = LocalTime.of(7, 0)),
         Entry(id = "bank", title = "Bank call", date = today),
         Entry(id = "bank-el", title = "Τηλεφώνημα στην τράπεζα", date = today),
+        Entry(id = "vitamins", title = "Vitamins", date = today.minusDays(7), time = LocalTime.of(21, 0), recurrence = Recurrence.DAILY),
+        Entry(id = "vitamins-el", title = "Βιταμίνες", date = today.minusDays(7), time = LocalTime.of(21, 0), recurrence = Recurrence.DAILY),
     )
 
     private fun route(text: String, greek: Boolean): Any = when {
@@ -91,6 +93,10 @@ class VoiceCommandsTest {
             Check.CANCEL -> act("Cancelled", "Ακυρώθηκε")
             Check.MOVE -> act("Moved", "Μεταφέρθηκε")
             Check.DONE -> act("Done", "Ολοκληρώθηκε")
+            Check.REPEAT_SCOPE -> {
+                assertTrue("$label should ask which ones, got $r", r is Reply.AskScope)
+                assertTrue(label, (r as Reply.AskScope).ask.offerFollowing)
+            }
             Check.HELP -> assertEquals(label, Check.HELP, r)
             Check.CALL -> {
                 assertEquals(label, Check.CALL, r)

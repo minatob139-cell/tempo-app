@@ -32,6 +32,8 @@ object EntryJson {
         if (e.promise) put("promise", true)
         e.promisedTo?.let { put("promisedTo", it) }
         if (e.advanceDays > 0) put("advanceDays", e.advanceDays)
+        // Added after v0.5: older files simply don't have it (no end date).
+        e.until?.let { put("until", it.toString()) }
     }
 
     fun fromJson(o: JSONObject): Entry {
@@ -71,6 +73,7 @@ object EntryJson {
             promise = o.optBoolean("promise", false),
             promisedTo = str("promisedTo"),
             advanceDays = o.optInt("advanceDays", 0),
+            until = str("until")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
         )
     }
 

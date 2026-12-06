@@ -92,7 +92,6 @@ fun EntryForm(
     onUpdate: ((Draft) -> Draft) -> Unit,
     onAnswer: (Int, ClarOption) -> Unit,
     onParseText: (String) -> Unit,
-    onScope: (Scope) -> Unit,
     onSave: () -> Unit,
     onCancel: () -> Unit,
     onDelete: (() -> Unit)?,
@@ -143,15 +142,14 @@ fun EntryForm(
                 }
             }
 
-            // ----- recurring scope -----
+            // ----- repeat: which ones change is asked on Save / Delete -----
             if (state.isRecurringEdit) {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(selected = state.scope == Scope.THIS, onClick = { onScope(Scope.THIS) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) {
-                        Text("Only this one")
-                    }
-                    SegmentedButton(selected = state.scope == Scope.ALL, onClick = { onScope(Scope.ALL) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) {
-                        Text("All in series")
-                    }
+                Surface(shape = RoundedCornerShape(14.dp), color = Tempo.CardHigh) {
+                    Text(
+                        "Repeats. On Save or Delete you choose: just this one, this and following, or all.",
+                        style = MaterialTheme.typography.labelMedium, color = Tempo.Muted,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
                 }
             }
 
@@ -295,7 +293,7 @@ fun EntryForm(
                     )
                     if (onDelete != null) {
                         TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                            Text(if (state.isRecurringEdit && state.scope == Scope.THIS) "Delete this occurrence" else "Delete")
+                            Text("Delete")
                         }
                     }
                 }

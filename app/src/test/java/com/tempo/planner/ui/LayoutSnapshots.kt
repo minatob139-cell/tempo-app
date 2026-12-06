@@ -345,7 +345,7 @@ class LayoutSnapshots(private val c: Cfg) {
             shot(name) {
                 Column(Modifier.fillMaxSize()) {
                     VoiceBar(OrbState.IDLE, "", 0f) {}
-                    EntryForm(f, c.cover, TODAY, {}, { _, _ -> }, {}, {}, {}, {}, if (f.existing != null) ({}) else null)
+                    EntryForm(f, c.cover, TODAY, {}, { _, _ -> }, {}, {}, {}, if (f.existing != null) ({}) else null)
                 }
             }
         }
@@ -403,6 +403,35 @@ class LayoutSnapshots(private val c: Cfg) {
                 Entry(title = "Book flights for Thessaloniki", date = TODAY),
             )
             WrapDialog(vm(), open)
+        }
+    }
+
+    @Test
+    fun repeatScope() {
+        // "Just this one, or all of them?" for a repeat: said by voice, and the dialog after a swipe / Delete / Save.
+        val gym = Entry(id = "gym", title = "Γυμναστήριο με τον προσωπικό γυμναστή στο κέντρο", date = TODAY.minusDays(7), time = LocalTime.of(7, 0),
+            recurrence = Recurrence.WEEKLY, weekDays = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY))
+        val ask = com.tempo.planner.core.SeriesAsk(com.tempo.planner.core.SeriesAction.DELETE, gym, TODAY)
+        shot("overlay_repeat_scope") {
+            AssistantOverlay(Dictation.State.Idle, OrbState.SPEAKING,
+                Convo(heard = "Ακύρωσε το γυμναστήριο σήμερα", reply = com.tempo.planner.core.Series.question(ask, true), scope = ask, scopeGreek = true),
+                "el", c.cover, {}, {}, null, {}, {}, { _, _ -> })
+        }
+        shot("overlay_repeat_scope_en") {
+            val en = ask.copy(entry = gym.copy(title = "Gym"))
+            AssistantOverlay(Dictation.State.Idle, OrbState.SPEAKING,
+                Convo(heard = "Cancel the gym today", reply = com.tempo.planner.core.Series.question(en, false), scope = en),
+                "en", c.cover, {}, {}, null, {}, {}, { _, _ -> })
+        }
+        shot("repeat_scope_dialog") {
+            Box(Modifier.fillMaxSize().background(Tempo.Ink), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                SeriesScopeCard(ScopeQuestion(gym.copy(title = "Team standup"), TODAY, saving = false), greek = false, onPick = {})
+            }
+        }
+        shot("repeat_scope_dialog_save_el") {
+            Box(Modifier.fillMaxSize().background(Tempo.Ink), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                SeriesScopeCard(ScopeQuestion(gym, TODAY, saving = true), greek = true, onPick = {})
+            }
         }
     }
 
