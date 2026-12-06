@@ -191,6 +191,8 @@ class LayoutSnapshots(private val c: Cfg) {
 
     /** The Deck with sample weather, a running timer and a shopping list. */
     private fun deckVm(): MainViewModel {
+        // The view-model loads the (empty) saved lists when it starts, so the sample goes in after.
+        val m = vm()
         @Suppress("UNCHECKED_CAST")
         (com.tempo.planner.data.Extras::class.java.getDeclaredField("_lists").apply { isAccessible = true }.get(com.tempo.planner.data.Extras)
             as kotlinx.coroutines.flow.MutableStateFlow<List<com.tempo.planner.core.ListItem>>).value = listOf(
@@ -204,7 +206,7 @@ class LayoutSnapshots(private val c: Cfg) {
             listOf(com.tempo.planner.core.DayForecast(TODAY, 61, 14.4, 8.0, 80, listOf(18, 19, 20))), NOW,
         )
         val t = com.tempo.planner.core.RunningTimer(System.currentTimeMillis() + 372_000L, "Pasta", 600)
-        return vm().setState("forecast", f).setState("timers", listOf(t))
+        return m.setState("forecast", f).setState("timers", listOf(t))
     }
 
     @Test

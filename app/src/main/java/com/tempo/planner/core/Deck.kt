@@ -161,10 +161,10 @@ object Deck {
     }
 
     // ---------- today ----------
-    /** "3 left", "All done", "Nothing planned" for the Today tile. */
+    /** "3 open", "All done", "Nothing planned" for the Today tile (appointments and tasks together). */
     fun leftText(left: Int, total: Int): String = when {
         total == 0 -> "Nothing planned"
         left == 0 -> "All done"
-        else -> "$left left"
+        else -> "$left open"
     }
 }

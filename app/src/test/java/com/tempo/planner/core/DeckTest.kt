@@ -133,6 +133,6 @@ class DeckTest {
     @Test fun leftText() {
         assertEquals("Nothing planned", Deck.leftText(0, 0))
         assertEquals("All done", Deck.leftText(0, 4))
-        assertEquals("3 left", Deck.leftText(3, 5))
+        assertEquals("3 open", Deck.leftText(3, 5))
     }
 }
