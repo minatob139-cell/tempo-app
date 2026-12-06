@@ -234,6 +234,8 @@ fun PrivacyBackupSettings(vm: MainViewModel) {
                     toRestore = null
                     Repo.replaceAll(ctx, b.entries)
                     sec.restoreSettings(b.settings)
+                    com.tempo.planner.data.Extras.reload(ctx)
+                    com.tempo.planner.location.Geofences.sync(ctx)
                     Reminders.rescheduleAll(ctx)
                     TempoWidget.refresh(ctx)
                     // Reopen Tempo so every screen picks up the restored settings.

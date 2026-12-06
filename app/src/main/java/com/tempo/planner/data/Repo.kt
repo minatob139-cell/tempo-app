@@ -166,4 +166,25 @@ class Prefs(ctx: Context) {
     var askedNotifications: Boolean
         get() = sp.getBoolean("askedNotif", false)
         set(v) = sp.edit().putBoolean("askedNotif", v).apply()
+
+    /** Asked once whether Vektor may start calls itself (if not, it opens the dialler). */
+    var askedCallPhone: Boolean
+        get() = sp.getBoolean("askedCallPhone", false)
+        set(v) = sp.edit().putBoolean("askedCallPhone", v).apply()
+
+    /**
+     * A random secret that only Vektor's own notifications carry. Vektor's screen can be opened by other
+     * apps, so "look up and call this person" is only obeyed when it comes with this.
+     */
+    val callToken: String
+        get() = sp.getString(KEY_CALL_TOKEN, null) ?: java.util.UUID.randomUUID().toString().also { sp.edit().putString(KEY_CALL_TOKEN, it).apply() }
+
+    /** Asked once whether Vektor may send SMS itself (if not, it opens Messages ready to send). */
+    var askedSendSms: Boolean
+        get() = sp.getBoolean("askedSendSms", false)
+        set(v) = sp.edit().putBoolean("askedSendSms", v).apply()
+
+    companion object {
+        const val KEY_CALL_TOKEN = "callToken"
+    }
 }

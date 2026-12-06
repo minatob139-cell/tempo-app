@@ -19,6 +19,19 @@ object VoiceCommands {
         /** "More" / «κι άλλα»: understood as more news only right after the headlines. */
         MORE_AFTER_NEWS,
         MOVE_ALL, CANCEL, MOVE, DONE, HELP,
+        /** Dials a contact (names match in Greek and English). */
+        CALL,
+        /** A reminder whose notification has a Call button. */
+        CALL_REMINDER,
+        /** A message: read back, sent after a yes (SMS), or opened ready in WhatsApp / Viber. */
+        MESSAGE,
+        /** Weather for a day (needs the rough location). */
+        WEATHER(true), RAIN(true),
+        LIST_ADD, LIST_READ(true), LIST_REMOVE, NOTE, NOTES_READ(true),
+        /** Handed to the phone's Clock app. */
+        TIMER, ALARM,
+        /** Fires when you arrive at / leave home or work. */
+        PLACE,
     }
 
     data class Example(val en: String, val el: String, val check: Check, val noteEn: String? = null, val noteEl: String? = null) {
@@ -66,6 +79,58 @@ object VoiceCommands {
                     "Πτήση για Λονδίνο την Παρασκευή στις 6 το απόγευμα, θύμισέ μου μία μέρα πριν και 2 ώρες πριν", Check.REMINDER),
                 Example("Doctor on Tuesday at 11am, remind me 30 minutes before", "Γιατρός την Τρίτη στις 11 το πρωί, θύμισέ μου 30 λεπτά πριν", Check.REMINDER),
                 Example("Remind me to call mum in 20 minutes", "Θύμισέ μου να πάρω τη μαμά σε 20 λεπτά", Check.CREATE_TIMED),
+            ),
+        ),
+        Group(
+            "Calls and messages", "Κλήσεις και μηνύματα",
+            "Say a name from your contacts, in Greek or English: Nikos finds Νίκος too. If two people fit, Vektor asks which one. Messages are read back and sent only after your yes; WhatsApp and Viber open with the message ready.",
+            "Πείτε ένα όνομα από τις επαφές σας, στα ελληνικά ή στα αγγλικά: το Νίκος βρίσκει και τον Nikos. Αν ταιριάζουν δύο, σας ρωτάει ποιον. Τα μηνύματα διαβάζονται πρώτα και στέλνονται μόνο με το «ναι» σας· το WhatsApp και το Viber ανοίγουν με το μήνυμα έτοιμο.",
+            listOf(
+                Example("Call Maria", "Πάρε τη Μαρία τηλέφωνο", Check.CALL),
+                Example("Call mum", "Τηλεφώνησε στη μαμά", Check.CALL),
+                Example("Remind me to call Nikos at 5pm", "Θύμισέ μου να πάρω τον Νίκο στις 5 το απόγευμα", Check.CALL_REMINDER,
+                    "The reminder has a Call button.", "Η υπενθύμιση έχει κουμπί Κλήση."),
+                Example("Text Maria that I'm running late", "Στείλε μήνυμα στη Μαρία ότι αργώ", Check.MESSAGE),
+                Example("WhatsApp Nikos that I'm on my way", "Στείλε viber στον Νίκο ότι έρχομαι", Check.MESSAGE),
+            ),
+        ),
+        Group(
+            "Weather", "Καιρός",
+            "Today, tomorrow or any day this week. With the morning briefing on, you also hear today's weather and whether to take an umbrella.",
+            "Σήμερα, αύριο ή όποια μέρα αυτής της εβδομάδας. Με την πρωινή ενημέρωση ακούτε και τον καιρό της ημέρας και αν θα χρειαστείτε ομπρέλα.",
+            listOf(
+                Example("What's the weather tomorrow?", "Τι καιρό θα κάνει αύριο;", Check.WEATHER),
+                Example("Do I need an umbrella today?", "Θα βρέξει σήμερα;", Check.RAIN),
+            ),
+        ),
+        Group(
+            "Lists and notes", "Λίστες και σημειώσεις",
+            "Shopping list or any list you name, plus quick notes. Open them with the list button at the top.",
+            "Λίστα για ψώνια ή όποια λίστα ονομάσετε, και γρήγορες σημειώσεις. Τις ανοίγετε με το κουμπί λίστας επάνω.",
+            listOf(
+                Example("Add milk and eggs to the shopping list", "Βάλε γάλα και αυγά στη λίστα για ψώνια", Check.LIST_ADD),
+                Example("Read me my shopping list", "Διάβασέ μου τη λίστα για ψώνια", Check.LIST_READ),
+                Example("Remove milk from the shopping list", "Βγάλε το γάλα από τη λίστα για ψώνια", Check.LIST_REMOVE),
+                Example("Note: Nikos' new number is 6944 123456", "Σημείωση: ο κωδικός του γκαράζ είναι 4321", Check.NOTE),
+                Example("Read me my notes", "Διάβασέ μου τις σημειώσεις", Check.NOTES_READ),
+            ),
+        ),
+        Group(
+            "Timers and alarms", "Χρονόμετρα και ξυπνητήρια",
+            "They go to the phone's Clock app, so they ring even if Vektor is closed.",
+            "Πηγαίνουν στο Ρολόι του τηλεφώνου, οπότε χτυπούν ακόμα κι αν το Vektor είναι κλειστό.",
+            listOf(
+                Example("Timer 10 minutes", "Χρονόμετρο 10 λεπτά", Check.TIMER),
+                Example("Wake me up at 7", "Ξύπνα με στις 7", Check.ALARM),
+            ),
+        ),
+        Group(
+            "Place reminders", "Υπενθυμίσεις τοποθεσίας",
+            "Set home and work once in Settings → Places. The phone notices when you arrive or leave; your location stays on the phone.",
+            "Ορίστε σπίτι και δουλειά μία φορά στις Ρυθμίσεις → Μέρη. Το τηλέφωνο καταλαβαίνει πότε φτάνετε ή φεύγετε· η τοποθεσία σας μένει στο τηλέφωνο.",
+            listOf(
+                Example("Remind me to call mum when I get home", "Θύμισέ μου να πάρω τη μαμά όταν φτάσω σπίτι", Check.PLACE),
+                Example("When I leave work, remind me to buy bread", "Όταν φύγω από τη δουλειά θύμισέ μου να πάρω ψωμί", Check.PLACE),
             ),
         ),
         Group(
@@ -123,8 +188,8 @@ object VoiceCommands {
         ),
         Group(
             "Birthdays", "Γενέθλια",
-            "Birthdays and anniversaries repeat every year, with an early reminder.",
-            "Γενέθλια και επέτειοι επαναλαμβάνονται κάθε χρόνο, με υπενθύμιση νωρίτερα.",
+            "Birthdays and anniversaries repeat every year, with an early reminder. Birthdays saved in your contacts are added by themselves.",
+            "Γενέθλια και επέτειοι επαναλαμβάνονται κάθε χρόνο, με υπενθύμιση νωρίτερα. Τα γενέθλια από τις επαφές σας προστίθενται μόνα τους.",
             listOf(
                 Example("Maria's birthday on 12 March every year", "Γενέθλια Μαρίας 12 Μαρτίου κάθε χρόνο", Check.BIRTHDAY),
                 Example("Whose birthday is coming up?", "Ποιος έχει γενέθλια;", Check.BIRTHDAY_QUERY),

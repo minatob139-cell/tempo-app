@@ -182,6 +182,55 @@ class LayoutSnapshots(private val c: Cfg) {
         }
     }
 
+    /** Puts sample values into a view-model state the renderer can't load (weather, timers). */
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> MainViewModel.setState(name: String, value: T) = apply {
+        (MainViewModel::class.java.getDeclaredField("$name\$delegate").apply { isAccessible = true }.get(this)
+            as androidx.compose.runtime.MutableState<T>).value = value
+    }
+
+    /** The Deck with sample weather, a running timer and a shopping list. */
+    private fun deckVm(): MainViewModel {
+        // The view-model loads the (empty) saved lists when it starts, so the sample goes in after.
+        val m = vm()
+        @Suppress("UNCHECKED_CAST")
+        (com.tempo.planner.data.Extras::class.java.getDeclaredField("_lists").apply { isAccessible = true }.get(com.tempo.planner.data.Extras)
+            as kotlinx.coroutines.flow.MutableStateFlow<List<com.tempo.planner.core.ListItem>>).value = listOf(
+            com.tempo.planner.core.ListItem(list = "shopping", text = "Milk"),
+            com.tempo.planner.core.ListItem(list = "shopping", text = "Eggs (12)"),
+            com.tempo.planner.core.ListItem(list = "shopping", text = "Bread"),
+            com.tempo.planner.core.ListItem(list = "shopping", text = "Coffee beans"),
+            com.tempo.planner.core.ListItem(list = "notes", text = "Nikos' new number is 694 000 0000"),
+        )
+        val f = com.tempo.planner.core.Forecast(
+            listOf(com.tempo.planner.core.DayForecast(TODAY, 61, 14.4, 8.0, 80, listOf(18, 19, 20))), NOW,
+        )
+        val t = com.tempo.planner.core.RunningTimer(System.currentTimeMillis() + 372_000L, "Pasta", 600)
+        return m.setState("forecast", f).setState("timers", listOf(t))
+    }
+
+    /** The sample day plus a yearly birthday, so the Birthday tile shows. */
+    private fun deckSample() = sample() + Entry(
+        title = "Maria's birthday", date = TODAY.plusDays(3).minusYears(30), recurrence = Recurrence.YEARLY, category = Category.PERSONAL, advanceDays = 3,
+    )
+
+    @Test
+    fun deck() {
+        val e = deckSample()
+        if (c.cover) {
+            shot("cover_deck") { DeckCover(deckVm(), e, OrbState.IDLE) {} }
+            shot("cover_deck_empty") { DeckCover(vm(), emptyList(), OrbState.IDLE) {} }
+        } else {
+            shot("deck_home") { DeckHome(deckVm(), e, OrbState.IDLE) {} }
+            shot("deck_home_empty") {
+                // A fresh install: no entries, lists or timers, weather not loaded yet.
+                (com.tempo.planner.data.Extras::class.java.getDeclaredField("_lists").apply { isAccessible = true }.get(com.tempo.planner.data.Extras)
+                    as kotlinx.coroutines.flow.MutableStateFlow<List<com.tempo.planner.core.ListItem>>).value = emptyList()
+                DeckHome(vm(), emptyList(), OrbState.IDLE) {}
+            }
+        }
+    }
+
     /** The whole scrolling page, on an extra-tall screen of the same width. */
     @Test
     fun fullPages() {
@@ -194,6 +243,7 @@ class LayoutSnapshots(private val c: Cfg) {
         if (c.cover) {
             shot("cover_today_all") { CoverToday(vm(), e) }
         } else {
+            shot("deck_home_all") { DeckHome(deckVm(), deckSample(), OrbState.IDLE) {} }
             shot("home_day_all") { HomeFull(vm().withView(ViewMode.DAY), e, SnackbarHostState(), OrbState.IDLE) {} }
             shot("home_week_all") { HomeFull(vm().withView(ViewMode.WEEK), e, SnackbarHostState(), OrbState.IDLE) {} }
         }
@@ -240,6 +290,18 @@ class LayoutSnapshots(private val c: Cfg) {
         }
         shot("overlay_failed") {
             AssistantOverlay(Dictation.State.Failed("Didn't catch that. Check your connection or try again.", true), OrbState.IDLE, null, "en", c.cover, {}, {}, null, {}, {}, { _, _ -> })
+        }
+        shot("overlay_which_contact") {
+            val people = listOf(
+                com.tempo.planner.core.Contact("1", "Μαρία Ιωάννου-Παπαγεωργοπούλου", listOf(com.tempo.planner.core.Contact.Phone("+30 694 412 3456", mobile = true))),
+                com.tempo.planner.core.Contact("2", "Maria Papadopoulou", listOf(com.tempo.planner.core.Contact.Phone("+30 210 123 4567"))),
+            )
+            AssistantOverlay(Dictation.State.Idle, OrbState.SPEAKING, Convo(heard = "Πάρε τη Μαρία τηλέφωνο", reply = "Ποιον από τους 2; Μαρία Ιωάννου-Παπαγεωργοπούλου ή Maria Papadopoulou;", contacts = people), "el", c.cover, {}, {}, null, {}, {}, { _, _ -> })
+        }
+        shot("overlay_message") {
+            val maria = com.tempo.planner.core.Contact("1", "Μαρία Ιωάννου-Παπαγεωργοπούλου", listOf(com.tempo.planner.core.Contact.Phone("+30 694 412 3456", mobile = true)))
+            val m = PendingMessage(maria, "+30 694 412 3456", "Θα αργήσω 10 λεπτά, ξεκινήστε χωρίς εμένα και τα λέμε στη σύσκεψη", com.tempo.planner.core.MessageApp.SMS)
+            AssistantOverlay(Dictation.State.Idle, OrbState.SPEAKING, Convo(heard = "Στείλε μήνυμα στη Μαρία ότι θα αργήσω 10 λεπτά", reply = "Μήνυμα προς Μαρία Ιωάννου-Παπαγεωργοπούλου: «Θα αργήσω 10 λεπτά». Να το στείλω;", message = m), "el", c.cover, {}, {}, null, {}, {}, { _, _ -> })
         }
         shot("lock") { LockScreen {} }
         shot("wrap_dialog") {

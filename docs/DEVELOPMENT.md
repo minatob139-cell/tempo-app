@@ -19,12 +19,18 @@ The workflow restores it to `keystore/tempo.jks` during the build only. Without 
 app/src/main/java/com/tempo/planner/
   core/       Pure Kotlin, unit-tested: Model (entries, repeats, Schedule), VoiceParser (EN/EL),
               Assistant, ReadBack, GamePlan, Commitments (promises), DayModes (wrap, quiet, countdown, birthdays), Fold,
-              Dial, DayLine, QuickAdd, Voices, News/NewsFetcher, BackupCrypto, Privacy
-  data/       Repo (JSON storage + settings), EntryJson, BackupFile, SecurityPrefs, NewsStore
+              Dial, DayLine, QuickAdd, Voices, News/NewsFetcher, BackupCrypto, Privacy,
+              Calling ("call Maria", Greek ⇄ English name matching),
+              Weather (Open-Meteo forecast + speech), Lists (lists and notes), Clock (timers, alarms),
+              Places (place reminders + contact birthdays sync)
+  data/       Repo (JSON storage + settings), EntryJson, BackupFile, SecurityPrefs, NewsStore,
+              Extras (lists, place reminders, WeatherStore, ContactBirthdaySync)
+  calls/      PhoneCalls (reads contacts only when asked, dials or opens the dialler)
+  location/   Geofences (place reminders: the phone's own geofencing, Play Services)
   reminders/  Reminders (alarms), Receivers, Notifications
   speech/     Dictation (in-app speech recognition), Speaker (text-to-speech)
   ui/         MainActivity, MainViewModel, Screens (main, cover, assistant), SettingsScreen,
-              EntryForm, Components, DayTimeline, DayExtras, QuickAddSheet, SwipeRow, NewsCard, PromisesScreen, SmartModesUi, BackupUi, AppLock, Theme
+              EntryForm, Components, ExtrasUi (Lists screen, weather/places/birthdays settings, permissions, Clock app), DayTimeline, DayExtras, QuickAddSheet, SwipeRow, NewsCard, PromisesScreen, SmartModesUi, BackupUi, AppLock, Theme
   widget/     TempoWidget (next appointment + mic)
 app/src/test/ Unit tests for core and data, plus LayoutSnapshots (screens at Flip6 sizes)
 ```
@@ -58,6 +64,28 @@ How it stays safe:
 - Switch it off and Vektor never goes online.
 
 Check that the feeds still work: `TEMPO_LIVE_FEEDS=1 ./gradlew testDebugUnitTest --tests '*LiveFeedsTest*'`.
+
+---
+
+## Calls
+
+- `core/Calling.kt` turns a name into a sound key (`key()`), so «Νίκος», Nikos and Nickos meet; Greek case endings are dropped for comparison (Νίκο, Νίκου, της Μαρίας). A small nickname table adds George = Γιώργος, Mum = Μαμά and similar. Every word said must fit a word of the contact; a first name beats a surname that sounds the same; near misses ("Marina" for "Maria") are only offered with "Shall I call…?".
+- A time or a day in the request makes it a reminder, not a call ("call the bank on Friday"). «Πάρε τη Μαρία» is "loose" (it can also mean take/buy): if no contact fits, it's understood as a normal request.
+- READ_CONTACTS is asked the first time you ask to call someone, CALL_PHONE the first time a call is placed (once). Without CALL_PHONE the dialler opens with the number filled in.
+- Reminder notifications whose title is a call get a **Call** button (`Notifications.callAction`).
+- Messages: `core/Messaging.kt` parses "text Maria …" / «στείλε μήνυμα στη Μαρία ότι …». Without a split word ("that", «ότι»), the name is the longest start (up to 3 words) that is a contact. Every message is read back and waits for a yes or Send. SMS via SmsManager (SEND_SMS asked once; otherwise Messages opens prefilled). WhatsApp: `wa.me/<number>?text=` (Greek numbers without a country code get +30). Viber: `viber://forward?text=` (Viber can't be pointed at a person).
+
+---
+
+## Weather, lists, timers, places, birthdays
+
+Voice routing order (MainViewModel.onUtterance, mirrored in VoiceCommandsTest): help → news → weather → timers/alarms → place reminders → messages → lists/notes → calls → the assistant. Each parser only takes whole requests ("Weather station call at 3" stays an appointment); `ExtrasTest.appointmentsStillReachTheAssistant` guards that.
+
+- **Weather** (`core/Weather.kt`, `data/Extras.kt` WeatherStore): Open-Meteo, no key. Only `api.open-meteo.com` over HTTPS, no redirects, 256 KB cap, short timeouts. The position is rounded to 0.1° (about 10 km) before it's saved or sent. It comes from the phone's last known location when the app opens (ACCESS_COARSE_LOCATION, asked on the first weather question), so the morning notification can use it with the app closed; home is the fallback. Forecast cached for an hour. Briefing: spoken line after "Good morning", short line on the briefing notification.
+- **Lists and notes** (`core/Lists.kt`): stored as JSON in the settings file (`lists`), so encrypted backups include them. Shopping list aliases: groceries, supermarket, «ψώνια», «σούπερ μάρκετ». "I bought milk" ticks it off only if it's on the list. Screen: list button at the top of the main screen.
+- **Timers and alarms** (`core/Clock.kt`): handed to the phone's Clock app with `AlarmClock.ACTION_SET_TIMER` / `ACTION_SET_ALARM` and `EXTRA_SKIP_UI` (permission SET_ALARM, normal). Alarms without am/pm are morning times.
+- **Place reminders** (`core/Places.kt`, `location/Geofences.kt`): home/work set in Settings → Places ("I'm here"). One geofence per place and direction with waiting reminders (150 m), none otherwise; re-registered after restart. Needs fine + background location ("Allow all the time"), asked on first use. Each reminder fires once, with a Call button for "call …".
+- **Contact birthdays** (`ContactBirthdays` in `core/Places.kt`, `ContactBirthdaySync`): on by default, works once contacts are allowed (also used for calls). Entries get the id `contact-bday-<contactId>`, are updated when a date changes and removed when it disappears from contacts or the setting is turned off. Your own birthday entries are never touched, and duplicates (same day, same first name) are skipped. Synced when the app opens, at most every 6 hours.
 
 ---
 

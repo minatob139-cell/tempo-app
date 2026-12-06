@@ -43,6 +43,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
@@ -156,11 +157,15 @@ fun HomeFull(vm: MainViewModel, entries: List<Entry>, snackbar: SnackbarHostStat
         Column(
             Modifier.fillMaxSize().ambientGlow().verticalScroll(rememberScrollState()).padding(pad),
         ) {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = if (vm.screen == Screen.CALENDAR) 4.dp else 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (vm.screen == Screen.CALENDAR) {
+                    IconButton(onClick = { vm.back() }) { Icon(Icons.Filled.ArrowBack, "Back to home", tint = Tempo.Paper) }
+                }
                 Column(Modifier.weight(1f)) {
                     Text(greeting(vm.now.hour), style = MaterialTheme.typography.labelLarge, color = Tempo.Cyan)
                     Text(today.format(LONG_DATE), style = MaterialTheme.typography.headlineMedium, color = Color.White)
                 }
+                IconButton(onClick = { vm.openLists() }) { Icon(Icons.Filled.List, "Lists and notes", tint = Tempo.Muted) }
                 IconButton(onClick = { vm.screen = Screen.SETTINGS }) { Icon(Icons.Filled.Settings, "Settings", tint = Tempo.Muted) }
             }
             // Promises sits beside Day / Week / Month (with how many are open), so the greeting
@@ -553,6 +558,10 @@ fun AssistantOverlay(
     onType: () -> Unit,
     onSystemDialog: () -> Unit,
     onOpenEntry: (String, LocalDate) -> Unit,
+    onCall: (com.tempo.planner.core.Contact) -> Unit = {},
+    onSend: (PendingMessage) -> Unit = {},
+    onCancelMessage: () -> Unit = {},
+    onOpenLists: () -> Unit = {},
 ) {
     Surface(Modifier.fillMaxSize(), color = Tempo.Ink.copy(alpha = 0.97f)) {
         Column(
@@ -594,6 +603,64 @@ fun AssistantOverlay(
                                         modifier = Modifier.widthIn(min = if (compact) 70.dp else 84.dp).padding(end = 6.dp),
                                     )
                                     Text(l.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+                // "Which Maria?": tap one to call.
+                convo?.contacts?.takeIf { it.isNotEmpty() }?.let { people ->
+                    PremiumCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(vertical = 6.dp)) {
+                            people.forEach { c ->
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { onCall(c) }.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Filled.Call, contentDescription = null, tint = Tempo.Cyan, modifier = Modifier.padding(end = 12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        c.bestNumber?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = Tempo.Muted, maxLines = 1) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                // A list or notes read out: tap to open the Lists screen.
+                convo?.takeIf { it.items.isNotEmpty() && dictation !is Dictation.State.Listening }?.let { c ->
+                    PremiumCard(onClick = onOpenLists, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text((c.itemsTitle ?: "List").uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted)
+                            c.items.take(15).forEach { Text("•  $it", style = MaterialTheme.typography.bodyLarge, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                            if (c.items.size > 15) Text("+${c.items.size - 15} more", style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
+                        }
+                    }
+                }
+                // A message waiting for your yes: who, which app, the text, Send / Cancel.
+                convo?.message?.let { m ->
+                    PremiumCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            val via = when (m.app) {
+                                com.tempo.planner.core.MessageApp.SMS -> "SMS"
+                                com.tempo.planner.core.MessageApp.WHATSAPP -> "WhatsApp"
+                                com.tempo.planner.core.MessageApp.VIBER -> "Viber"
+                            }
+                            Text(
+                                (if (language == "el") "ΠΡΟΣ " else "TO ") + m.contact.name.uppercase() + " · " + via,
+                                style = MaterialTheme.typography.labelSmall, color = Tempo.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(m.body, style = MaterialTheme.typography.bodyLarge)
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Button(onClick = { onSend(m) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                    Text(
+                                        if (m.app == com.tempo.planner.core.MessageApp.SMS) (if (language == "el") "Αποστολή" else "Send")
+                                        else (if (language == "el") "Άνοιγμα $via" else "Open $via"),
+                                        maxLines = 1,
+                                    )
+                                }
+                                OutlinedButton(onClick = onCancelMessage, modifier = Modifier.heightIn(min = 48.dp)) {
+                                    Text(if (language == "el") "Άκυρο" else "Cancel", maxLines = 1)
                                 }
                             }
                         }

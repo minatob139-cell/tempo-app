@@ -13,8 +13,8 @@ android {
         applicationId = "com.tempo.planner"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.4.0"
+        versionCode = 7
+        versionName = "0.5.0"
     }
 
     // Optional fixed signing key, supplied by CI from GitHub secrets (never stored in the repo).
@@ -60,6 +60,8 @@ dependencies {
     // Fingerprint / face / screen-lock prompt (app lock)
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.fragment:fragment-ktx:1.8.5")
+    // Place reminders: the phone's own geofencing (on-device, free, no account)
+    implementation("com.google.android.gms:play-services-location:21.3.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
     // Real JSON library for unit tests (Android's own is only available on the phone)

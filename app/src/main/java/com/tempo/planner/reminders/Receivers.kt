@@ -3,7 +3,12 @@ package com.tempo.planner.reminders
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.tempo.planner.core.WeatherSpeech
+import com.tempo.planner.data.ExtrasPrefs
 import com.tempo.planner.data.NewsStore
+import com.tempo.planner.data.WeatherStore
+import com.tempo.planner.location.Geofences
+import com.tempo.planner.data.Extras
 import com.tempo.planner.data.Prefs
 import com.tempo.planner.data.Repo
 import com.tempo.planner.core.Wrap
@@ -31,7 +36,9 @@ class ReminderReceiver : BroadcastReceiver() {
                 if (intent.getBooleanExtra(Reminders.EXTRA_BRIEFING, false)) {
                     Reminders.scheduleBriefing(ctx)
                     TempoWidget.refresh(ctx)
-                    if (!Prefs(ctx).newsEnabled) {
+                    val newsOn = Prefs(ctx).newsEnabled
+                    val weatherOn = ExtrasPrefs(ctx).weatherInBriefing && WeatherStore.spot(ctx) != null
+                    if (!newsOn && !weatherOn) {
                         Notifications.showBriefing(ctx)
                         return
                     }
@@ -41,6 +48,12 @@ class ReminderReceiver : BroadcastReceiver() {
                     val pending = goAsync()
                     Thread {
                         try {
+                            if (weatherOn) {
+                                // Same notification again, now with today's weather on top.
+                                val today = runCatching { WeatherStore.forecast(ctx)?.on(LocalDate.now()) }.getOrNull()
+                                if (today != null) runCatching { Notifications.showBriefing(ctx, WeatherSpeech.short(today, false)) }
+                            }
+                            if (!newsOn) return@Thread
                             val news = runCatching { NewsStore.briefing(ctx) }.getOrDefault(emptyList())
                             runCatching { Notifications.showHeadlines(ctx, news) }
                         } finally {
@@ -87,5 +100,7 @@ class BootReceiver : BroadcastReceiver() {
         Notifications.ensureChannel(ctx)
         Reminders.rescheduleAll(ctx)
         TempoWidget.refresh(ctx)
+        // The phone forgets geofences on restart: set the place reminders up again.
+        runCatching { Extras.reload(ctx); Geofences.sync(ctx) }
     }
 }

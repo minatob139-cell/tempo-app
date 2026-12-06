@@ -53,6 +53,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.tempo.planner.calls.PhoneCalls
 import com.tempo.planner.data.Prefs
 import com.tempo.planner.reminders.Notifications
 import com.tempo.planner.reminders.Reminders
@@ -68,6 +69,8 @@ object LaunchSignals {
     var backupNudge by mutableStateOf(false)
     var news by mutableStateOf(false)
     var wrap by mutableStateOf(false)
+    /** Call button on a reminder: who to look up and call. */
+    var call by mutableStateOf<String?>(null)
 }
 
 // FragmentActivity (a ComponentActivity) is needed for the fingerprint prompt.
@@ -93,6 +96,10 @@ class MainActivity : FragmentActivity() {
             ACTION_BRIEFING -> LaunchSignals.briefing = true
             ACTION_NEWS -> LaunchSignals.news = true
             ACTION_WRAP -> LaunchSignals.wrap = true
+            // Only from Vektor's own reminder: another app must not be able to make Vektor place a call.
+            ACTION_CALL_CONTACT -> if (i.getStringExtra(EXTRA_CALL_TOKEN) == Prefs(this).callToken) {
+                LaunchSignals.call = i.getStringExtra(EXTRA_CALL_NAME)
+            }
         }
     }
 
@@ -119,6 +126,9 @@ class MainActivity : FragmentActivity() {
         const val ACTION_BRIEFING = "com.tempo.planner.BRIEFING"
         const val ACTION_NEWS = "com.tempo.planner.NEWS"
         const val ACTION_WRAP = "com.tempo.planner.WRAP"
+        const val ACTION_CALL_CONTACT = "com.tempo.planner.CALL_CONTACT"
+        const val EXTRA_CALL_NAME = "call_name"
+        const val EXTRA_CALL_TOKEN = "call_token"
     }
 }
 
@@ -159,7 +169,7 @@ fun App(vm: MainViewModel = viewModel()) {
     DisposableEffect(Unit) { onDispose { dictation.release(); speaker.shutdown() } }
     LaunchedEffect(Unit) { while (true) { vm.tick(); delay(20_000) } }
     // Re-read voices on return, e.g. after downloading one in the phone's speech settings.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { statusTick++; vm.tick(); speaker.refreshVoices(); vm.refreshHeadline() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { statusTick++; vm.tick(); speaker.refreshVoices(); vm.refreshHeadline(); vm.onResumeExtras() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { speaker.stop() }
 
     LaunchedEffect(vm.message) {
@@ -199,6 +209,80 @@ fun App(vm: MainViewModel = viewModel()) {
         vm.effect = null
         speaker.speak(e.text, e.greek) { if (e.listenAfter) startVoice() }
     }
+    // ---------- calls ----------
+    var pendingContacts by remember { mutableStateOf<CallEffect.NeedContacts?>(null) }
+    var pendingNumber by remember { mutableStateOf<String?>(null) }
+    val contactsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        pendingContacts?.let { vm.onContactsPermission(ok, it) }
+        pendingContacts = null
+    }
+    // Whatever the answer, the call goes ahead: by itself if allowed, otherwise through the phone's dialler.
+    val callLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        pendingNumber?.let { PhoneCalls.call(ctx, it) }
+        pendingNumber = null
+    }
+    var pendingSms by remember { mutableStateOf<CallEffect.Send?>(null) }
+    val sendSms: (CallEffect.Send) -> Unit = { e ->
+        val m = e.message
+        if (PhoneCalls.canSendSms(ctx)) vm.messageDone(m, sent = PhoneCalls.sendSms(ctx, m.number, m.body), opened = false, greek = e.greek)
+        else {
+            // No permission: the Messages app opens with everything filled in, you press send.
+            val opened = runCatching { ctx.startActivity(PhoneCalls.smsAppIntent(m.number, m.body)) }.isSuccess
+            vm.messageDone(m, sent = false, opened = opened, greek = e.greek)
+        }
+    }
+    val smsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        pendingSms?.let(sendSms)
+        pendingSms = null
+    }
+    LaunchedEffect(vm.callEffect) {
+        val e = vm.callEffect ?: return@LaunchedEffect
+        vm.callEffect = null
+        dictation.cancel()
+        when (e) {
+            is CallEffect.NeedContacts -> {
+                pendingContacts = e
+                contactsLauncher.launch(Manifest.permission.READ_CONTACTS)
+            }
+            is CallEffect.Send -> {
+                speaker.stop()
+                val m = e.message
+                if (m.app == com.tempo.planner.core.MessageApp.SMS) {
+                    val prefs = Prefs(ctx)
+                    if (!PhoneCalls.canSendSms(ctx) && !prefs.askedSendSms) {
+                        prefs.askedSendSms = true
+                        pendingSms = e
+                        smsLauncher.launch(Manifest.permission.SEND_SMS)
+                    } else sendSms(e)
+                } else {
+                    val opened = PhoneCalls.openChat(ctx, m.app, m.number, m.body)
+                    if (opened) vm.messageDone(m, sent = false, opened = true, greek = e.greek)
+                    else {
+                        // WhatsApp / Viber not installed: the Messages app instead.
+                        vm.message = UiMessage("${if (m.app == com.tempo.planner.core.MessageApp.WHATSAPP) "WhatsApp" else "Viber"} isn't installed. Opening Messages.")
+                        val sms = runCatching { ctx.startActivity(PhoneCalls.smsAppIntent(m.number, m.body)) }.isSuccess
+                        vm.messageDone(m, sent = false, opened = sms, greek = e.greek)
+                    }
+                }
+            }
+            is CallEffect.Dial -> {
+                speaker.stop()
+                val prefs = Prefs(ctx)
+                if (!PhoneCalls.canCall(ctx) && !prefs.askedCallPhone) {
+                    // Asked once; if you say no, Vektor opens the dialler with the number ready instead.
+                    prefs.askedCallPhone = true
+                    pendingNumber = e.number
+                    callLauncher.launch(Manifest.permission.CALL_PHONE)
+                } else if (!PhoneCalls.call(ctx, e.number)) {
+                    vm.message = UiMessage("No app on this phone can make calls")
+                }
+            }
+        }
+    }
+
+    // ---------- weather, places, birthdays, timers and alarms ----------
+    ExtrasEffects(vm)
+
     LaunchedEffect(dictation.state) {
         if (dictation.state is Dictation.State.Failed) vm.onListeningFailed()
     }
@@ -219,6 +303,12 @@ fun App(vm: MainViewModel = viewModel()) {
     }
     LaunchedEffect(LaunchSignals.wrap) {
         if (LaunchSignals.wrap) { LaunchSignals.wrap = false; delay(300); vm.wrapPrompt() }
+    }
+    LaunchedEffect(LaunchSignals.call) {
+        val name = LaunchSignals.call ?: return@LaunchedEffect
+        LaunchSignals.call = null
+        delay(300)
+        vm.callByName(name)
     }
     LaunchedEffect(LaunchSignals.news) {
         if (LaunchSignals.news) { LaunchSignals.news = false; delay(300); vm.news() }
@@ -279,7 +369,15 @@ fun App(vm: MainViewModel = viewModel()) {
             Screen.TODAY_LIST -> if (compact) CoverToday(vm, entries) else HomeFull(vm, entries, snackbar, orbState, onOrb)
             Screen.PROMISES -> PromisesScreen(vm, entries, compact)
             Screen.VOICE_HELP -> VoiceCommandsScreen(vm, compact)
-            Screen.HOME -> if (compact) HomeCover(vm, entries, orbState, onOrb) else HomeFull(vm, entries, snackbar, orbState, onOrb)
+            Screen.LISTS -> ListsScreen(vm, compact)
+            Screen.HOME -> when {
+                vm.deckHome && compact -> DeckCover(vm, entries, orbState, onOrb)
+                vm.deckHome -> DeckHome(vm, entries, orbState, onOrb)
+                compact -> HomeCover(vm, entries, orbState, onOrb)
+                else -> HomeFull(vm, entries, snackbar, orbState, onOrb)
+            }
+            // Day / Week / Month, opened from the Deck. Folded, it's the cover's Today list.
+            Screen.CALENDAR -> if (compact) CoverToday(vm, entries) else HomeFull(vm, entries, snackbar, orbState, onOrb)
         }
 
         // ---------- confirm / edit ----------
@@ -350,12 +448,19 @@ fun App(vm: MainViewModel = viewModel()) {
                         .onFailure { vm.message = UiMessage("No system voice input available") }
                 },
                 onOpenEntry = { id, date -> vm.entries.value.find { it.id == id }?.let { vm.edit(it, date) } },
+                onCall = { c -> vm.pickForMessage(c) },
+                onSend = { m -> vm.sendMessage(m) },
+                onCancelMessage = { speaker.stop(); dictation.cancel(); vm.cancelMessage() },
+                onOpenLists = { dictation.cancel(); speaker.stop(); vm.openLists() },
             )
         }
 
         if (vm.wrapOpen && form == null) WrapDialog(vm, entries)
 
-        if (compact || vm.screen != Screen.HOME || showOverlay) {
+        // HomeFull has its own snackbar above the bottom bar; everywhere else it floats here.
+        val ownSnackbar = !compact && !showOverlay &&
+            ((vm.screen == Screen.HOME && !vm.deckHome) || vm.screen == Screen.CALENDAR)
+        if (!ownSnackbar) {
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(8.dp))
         }
     }

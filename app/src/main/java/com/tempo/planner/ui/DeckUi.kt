@@ -1,0 +1,497 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
+package com.tempo.planner.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.coerceIn
+import androidx.compose.ui.unit.sp
+import com.tempo.planner.core.Commitments
+import com.tempo.planner.core.DayLine
+import com.tempo.planner.core.Deck
+import com.tempo.planner.core.DeckTile
+import com.tempo.planner.core.Entry
+import com.tempo.planner.core.GamePlanner
+import com.tempo.planner.core.ListItem
+import com.tempo.planner.core.Lists
+import com.tempo.planner.core.PersonalDates
+import com.tempo.planner.core.Schedule
+import kotlinx.coroutines.delay
+import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val HotBg = Color(0xFF22170F)
+private val HotLine = Color(0xFF4A2A18)
+private val CheckLine = Color(0xFF4A4741)
+private val DECK_DATE = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
+private val COVER_DATE = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+
+/** Everything the tiles show, worked out once per change. */
+private class DeckData(
+    val now: LocalDateTime,
+    val next: Pair<Entry, LocalDateTime>?,
+    val timed: List<Entry>,
+    val left: Int,
+    val total: Int,
+    /** The line under the count: "6 appointments · 4 tasks · last at 19:00". */
+    val todayLine: String,
+    val shopping: List<ListItem>,
+    val notes: List<ListItem>,
+    val promises: List<Entry>,
+    val birthday: Pair<Entry, LocalDate>?,
+)
+
+@Composable
+private fun rememberDeckData(vm: MainViewModel, entries: List<Entry>): DeckData {
+    val lists by vm.lists.collectAsState()
+    val now = vm.now
+    return remember(entries, lists, now) {
+        val today = now.toLocalDate()
+        val a = Schedule.agenda(entries, today, today)
+        val apptsLeft = a.timed.filter { !it.isDoneOn(today) && it.time!!.isAfter(now.toLocalTime()) }
+        val tasksOpen = a.tasks.count { !it.isDoneOn(today) } + a.carriedOver.size
+        val left = apptsLeft.size + tasksOpen
+        DeckData(
+            now = now,
+            next = Schedule.nextAppointment(entries, now),
+            timed = a.timed,
+            left = left,
+            total = a.timed.size + a.tasks.size + a.carriedOver.size,
+            todayLine = Deck.todayLine(apptsLeft.size, tasksOpen, a.timed.mapNotNull { it.time }.maxOrNull()),
+            shopping = Lists.inList(lists, Lists.SHOPPING),
+            notes = Lists.inList(lists, Lists.NOTES).sortedByDescending { it.createdAt },
+            promises = GamePlanner.openPromises(entries).sortedBy { it.date },
+            birthday = PersonalDates.upcoming(entries, today, 30).firstOrNull(),
+        )
+    }
+}
+
+// =====================================================================
+// Main (unfolded) screen
+// =====================================================================
+@Composable
+fun DeckHome(vm: MainViewModel, entries: List<Entry>, orbState: OrbState, onOrb: () -> Unit) {
+    val data = rememberDeckData(vm, entries)
+    Box(Modifier.fillMaxSize().background(Tempo.Ink)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 6.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        data.now.format(HHMM), color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 30.sp, lineHeight = 34.sp,
+                        maxLines = 1,
+                    )
+                    TileLabel(data.now.format(DECK_DATE).uppercase())
+                }
+                LangToggle(vm.language, vm::changeLanguage)
+                IconButton(onClick = { vm.openCalendar() }) { Icon(Icons.Filled.DateRange, "Calendar: day, week, month", tint = Tempo.Muted) }
+                IconButton(onClick = { vm.screen = Screen.SETTINGS }) { Icon(Icons.Filled.Settings, "Settings", tint = Tempo.Muted) }
+            }
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // An empty Birthday tile is left out rather than shown as an empty box.
+                val shown = vm.deckLayout.visible.filter { !(Deck.hideWhenEmpty(it) && data.birthday == null) }
+                Deck.rows(shown).forEach { row ->
+                    if (row.size == 2) {
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            row.forEach { t -> DeckTileView(t, vm, data, compact = false, Modifier.weight(1f).fillMaxHeight()) }
+                        }
+                    } else {
+                        DeckTileView(row[0], vm, data, compact = false, Modifier.fillMaxWidth())
+                    }
+                }
+                vm.headline?.let { h -> HeadlineCard(h) }
+                if (vm.deckLayout.visible.isEmpty()) {
+                    Text(
+                        "All tiles are hidden. Settings → Home screen to show them again.", color = Tempo.Muted,
+                        style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(8.dp),
+                    )
+                }
+            }
+            // Room so the last tile scrolls clear of the dock.
+            Spacer(Modifier.height(120.dp))
+        }
+        // Dock: type anything, or talk.
+        Row(
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)
+                .fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(36.dp)).background(Tempo.Card)
+                .border(1.dp, Tempo.Line, RoundedCornerShape(36.dp)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.weight(1f).heightIn(min = 72.dp).clickable { vm.openQuickAdd() }.padding(start = 22.dp, end = 8.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text("Ask or tell Vektor…", color = Tempo.Muted, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            AssistantOrb(size = 60.dp, state = orbState, level = 0f, onClick = onOrb, modifier = Modifier.padding(end = 6.dp))
+        }
+    }
+}
+
+// =====================================================================
+// Cover (folded) screen: three tiles and the mic
+// =====================================================================
+@Composable
+fun DeckCover(vm: MainViewModel, entries: List<Entry>, orbState: OrbState, onOrb: () -> Unit) {
+    val data = rememberDeckData(vm, entries)
+    val tiles = Deck.coverTiles(vm.deckLayout, empty = if (data.birthday == null) setOf(DeckTile.BIRTHDAY) else emptySet())
+    BoxWithConstraints(Modifier.fillMaxSize().background(Tempo.Ink).safeDrawingPadding()) {
+        val orb = (maxHeight * 0.2f).coerceIn(48.dp, 64.dp)
+        Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    data.now.format(HHMM) + "  ·  " + data.now.format(COVER_DATE), color = Tempo.Paper, fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 6.dp),
+                )
+                IconButton(onClick = vm::newManual, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.Add, "Type an entry", tint = Tempo.Muted) }
+                IconButton(onClick = { vm.screen = Screen.TODAY_LIST }, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.List, "Today's list", tint = Tempo.Muted) }
+                IconButton(onClick = { vm.screen = Screen.SETTINGS }, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.Settings, "Settings", tint = Tempo.Muted) }
+            }
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DeckTileView(tiles[0], vm, data, compact = true, Modifier.weight(1f).fillMaxHeight())
+                DeckTileView(tiles[1], vm, data, compact = true, Modifier.weight(1f).fillMaxHeight())
+            }
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DeckTileView(tiles[2], vm, data, compact = true, Modifier.weight(1f).fillMaxHeight())
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(22.dp)).background(Tempo.Card)
+                        .border(1.dp, Tempo.Line, RoundedCornerShape(22.dp)).clickable(onClick = onOrb)
+                        .semantics { contentDescription = "Talk to Vektor" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AssistantOrb(size = orb, state = orbState, level = 0f, onClick = onOrb)
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+        }
+    }
+}
+
+// =====================================================================
+// Tiles
+// =====================================================================
+@Composable
+private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: Boolean, modifier: Modifier) {
+    val today = d.now.toLocalDate()
+    when (t) {
+        DeckTile.NEXT -> {
+            val next = d.next
+            Tile(modifier, hot = true, onClick = next?.let { { vm.edit(it.first, it.second.toLocalDate()) } }) {
+                if (next == null) {
+                    TileLabel("NEXT UP", Tempo.Orange)
+                    TileBig("All clear")
+                    if (!compact) TileSmall("Tap the mic and tell me what's coming up")
+                    return@Tile
+                }
+                val (e, at) = next
+                TileLabel("NEXT · " + relative(d.now, at).uppercase(), Tempo.Orange)
+                Text(
+                    e.title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
+                )
+                val day = if (at.toLocalDate() == today) "" else dayLabel(at.toLocalDate(), today) + " · "
+                TileSmall(day + at.format(HHMM) + (e.location?.let { " · $it" } ?: ""))
+                if (!compact) {
+                    val soon = Duration.between(d.now, at).toMinutes() <= 180
+                    val person = Deck.personOf(e.title)
+                    if (soon || e.location != null || person != null) {
+                        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (soon) TileButton("Running late", primary = true) { vm.runningLate(e) }
+                            if (e.location != null) TileButton("Directions") { vm.directions(e) }
+                            if (person != null) TileButton("Call") { vm.callAbout(e) }
+                        }
+                    }
+                }
+            }
+        }
+        DeckTile.WEATHER -> {
+            val f = vm.forecast?.on(today)
+            Tile(modifier, onClick = vm::weatherToday) {
+                TileLabel("WEATHER")
+                when {
+                    !vm.weatherInBriefing -> { TileBig("Off"); TileSmall("Tap to turn on") }
+                    f == null -> TileSmall("Tap to hear today's weather", maxLines = 3)
+                    else -> {
+                        val (big, small) = Deck.weatherTile(f, d.now.hour)
+                        TileBig(big); TileSmall(small)
+                    }
+                }
+            }
+        }
+        DeckTile.TIMER -> TimerTile(vm, compact, modifier)
+        DeckTile.TODAY -> {
+            Tile(modifier, onClick = { vm.openCalendar(today) }) {
+                TileLabel("TODAY")
+                TileBig(Deck.leftText(d.left, d.total))
+                if (d.todayLine.isNotEmpty()) TileSmall(d.todayLine)
+                if (d.timed.isNotEmpty()) MiniStrip(DayLine.line(d.timed, today, d.now), Modifier.padding(top = 6.dp))
+            }
+        }
+        DeckTile.SHOPPING -> {
+            Tile(modifier, onClick = { vm.openLists(Lists.SHOPPING) }) {
+                TileLabel("SHOPPING" + if (d.shopping.isNotEmpty()) " · ${d.shopping.size}" else "")
+                if (d.shopping.isEmpty()) {
+                    TileSmall(if (compact) "Empty" else "Empty. Say “add milk to the shopping list”.", maxLines = 3)
+                } else {
+                    val show = if (compact) 2 else 3
+                    d.shopping.take(show).forEach { item -> TickRow(item.text) { vm.removeListItem(item) } }
+                    if (d.shopping.size > show) TileSmall("+${d.shopping.size - show} more")
+                }
+            }
+        }
+        DeckTile.PROMISES -> {
+            Tile(modifier, onClick = { vm.screen = Screen.PROMISES }) {
+                TileLabel("PROMISES" + if (d.promises.isNotEmpty()) " · ${d.promises.size}" else "")
+                if (d.promises.isEmpty()) TileSmall("None open")
+                d.promises.take(if (compact) 1 else 2).forEach { p ->
+                    Text(p.title, color = Color.White, style = MaterialTheme.typography.bodyLarge, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis)
+                    TileSmall(Commitments.due(p.date, today, false))
+                }
+            }
+        }
+        DeckTile.BIRTHDAY -> {
+            val b = d.birthday
+            Tile(modifier, onClick = b?.let { { vm.edit(it.first, it.second) } }) {
+                TileLabel("BIRTHDAY")
+                if (b == null) {
+                    TileSmall("None in the next 30 days", maxLines = 2)
+                } else {
+                    Text(b.first.title, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    TileSmall(PersonalDates.earlyText(b.second, today))
+                }
+            }
+        }
+        DeckTile.NOTES -> {
+            Tile(modifier, onClick = { vm.openLists(Lists.NOTES) }) {
+                TileLabel("NOTES" + if (d.notes.isNotEmpty()) " · ${d.notes.size}" else "")
+                Text(
+                    d.notes.firstOrNull()?.text ?: "No notes yet. Say “note: …”", color = if (d.notes.isEmpty()) Tempo.Muted else Tempo.Paper,
+                    style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimerTile(vm: MainViewModel, compact: Boolean, modifier: Modifier) {
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    // Ticks every second while a timer runs, then stops.
+    LaunchedEffect(vm.timers) {
+        nowMs = System.currentTimeMillis()
+        while (Deck.active(vm.timers, nowMs).isNotEmpty()) {
+            delay(1000L - nowMs % 1000L)
+            nowMs = System.currentTimeMillis()
+        }
+    }
+    val active = Deck.active(vm.timers, nowMs)
+    val first = active.firstOrNull()
+    Tile(modifier, onClick = if (first != null) vm::showTimers else null) {
+        TileLabel("TIMER", if (first != null) Tempo.Orange else Tempo.Muted)
+        if (first != null) {
+            Text(
+                Deck.countdown(first.endsAt, nowMs), color = Tempo.Orange, fontFamily = FontFamily.Monospace,
+                fontSize = 24.sp, lineHeight = 28.sp, maxLines = 1,
+            )
+            val name = first.label ?: (if (first.seconds >= 60) "${first.seconds / 60} min timer" else "Timer")
+            TileSmall(name + if (active.size > 1) " · +${active.size - 1}" else "")
+        } else {
+            TileSmall(if (compact) "Start:" else "Start one:")
+            // Three equal buttons on one row, so none drops out of sight on a narrow tile.
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                listOf(5, 10, 15).forEach { m ->
+                    TileButton("$m", small = true, description = "$m minute timer", modifier = Modifier.weight(1f)) { vm.startTimer(m) }
+                }
+            }
+        }
+    }
+}
+
+// ---------- building blocks ----------
+@Composable
+private fun Tile(modifier: Modifier, hot: Boolean = false, onClick: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    val body: @Composable () -> Unit = {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(3.dp), content = content)
+    }
+    val bg = if (hot) HotBg else Tempo.Card
+    val line = BorderStroke(1.dp, if (hot) HotLine else Tempo.Line)
+    if (onClick != null) Surface(onClick = onClick, shape = shape, color = bg, border = line, modifier = modifier) { body() }
+    else Surface(shape = shape, color = bg, border = line, modifier = modifier) { body() }
+}
+
+@Composable
+private fun TileLabel(text: String, color: Color = Tempo.Muted) =
+    Text(text, color = color, fontFamily = FontFamily.Monospace, fontSize = 11.sp, letterSpacing = 0.8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+@Composable
+private fun TileBig(text: String, color: Color = Color.White) =
+    Text(text, color = color, fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+@Composable
+private fun TileSmall(text: String, maxLines: Int = 1) =
+    Text(text, color = Tempo.Muted, style = MaterialTheme.typography.bodyMedium, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+
+@Composable
+private fun TileButton(
+    text: String, primary: Boolean = false, small: Boolean = false, description: String? = null,
+    modifier: Modifier = Modifier, onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick, shape = RoundedCornerShape(50),
+        color = if (primary) Tempo.Orange else Color.Transparent,
+        border = if (primary) null else BorderStroke(1.dp, HotLine),
+        modifier = modifier.heightIn(min = if (small) 40.dp else 44.dp)
+            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
+    ) {
+        Box(
+            Modifier.padding(horizontal = if (small) 4.dp else 14.dp).heightIn(min = if (small) 40.dp else 44.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text, color = if (primary) Tempo.OnAccent else Tempo.Paper, maxLines = 1,
+                style = MaterialTheme.typography.labelLarge, fontWeight = if (primary) FontWeight.Bold else FontWeight.Medium,
+            )
+        }
+    }
+}
+
+/** A list item with a box: tap the box to tick it off (with Undo). */
+@Composable
+private fun TickRow(text: String, onTick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 32.dp).clickable(onClick = onTick).semantics { contentDescription = "Tick off $text" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(18.dp).clip(RoundedCornerShape(5.dp)).border(1.5.dp, CheckLine, RoundedCornerShape(5.dp)))
+        Spacer(Modifier.width(8.dp))
+        Text(text, color = Tempo.Paper, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+// =====================================================================
+// Settings → Home screen
+// =====================================================================
+@Composable
+fun DeckSettings(vm: MainViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("HOME SCREEN", style = MaterialTheme.typography.labelSmall, color = Tempo.Orange, modifier = Modifier.padding(start = 4.dp))
+        PremiumCard(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().clickable { vm.changeDeckHome(!vm.deckHome) }.padding(vertical = 6.dp),
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text("Live tiles (Deck)", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Open on a grid of tiles: next up, weather, timer, today, lists, promises, birthdays, notes. Off = open on Day / Week / Month.",
+                            style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted,
+                        )
+                    }
+                    Switch(
+                        checked = vm.deckHome, onCheckedChange = vm::changeDeckHome,
+                        colors = SwitchDefaults.colors(checkedTrackColor = Tempo.Orange, checkedThumbColor = Tempo.OnAccent),
+                    )
+                }
+                if (vm.deckHome) {
+                    HorizontalDivider(color = Tempo.Line, modifier = Modifier.padding(vertical = 4.dp))
+                    Text("Tiles: tick to show, arrows to reorder. The first three that fit go on the cover screen.", style = MaterialTheme.typography.bodySmall, color = Tempo.Muted)
+                    val layout = vm.deckLayout
+                    layout.order.forEachIndexed { i, t ->
+                        val on = t !in layout.hidden
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Row(
+                                Modifier.weight(1f).heightIn(min = 48.dp).clickable { vm.changeDeckLayout(layout.toggle(t)) }
+                                    .semantics { contentDescription = t.title + if (on) ", shown" else ", hidden" },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                CheckBox(on)
+                                Spacer(Modifier.width(12.dp))
+                                Text(t.title, style = MaterialTheme.typography.bodyLarge, color = if (on) Tempo.Paper else Tempo.Muted)
+                            }
+                            IconButton(onClick = { vm.changeDeckLayout(layout.move(t, -1)) }, enabled = i > 0) {
+                                Icon(Icons.Filled.KeyboardArrowUp, "Move ${t.title} up", tint = if (i > 0) Tempo.Muted else Tempo.Line)
+                            }
+                            IconButton(onClick = { vm.changeDeckLayout(layout.move(t, 1)) }, enabled = i < layout.order.lastIndex) {
+                                Icon(Icons.Filled.KeyboardArrowDown, "Move ${t.title} down", tint = if (i < layout.order.lastIndex) Tempo.Muted else Tempo.Line)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CheckBox(on: Boolean, size: Dp = 22.dp) {
+    Box(
+        Modifier.size(size).clip(RoundedCornerShape(7.dp))
+            .background(if (on) Tempo.Orange else Color.Transparent)
+            .border(1.5.dp, if (on) Tempo.Orange else CheckLine, RoundedCornerShape(7.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (on) Text("✓", color = Tempo.OnAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    }
+}
