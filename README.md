@@ -1,6 +1,6 @@
 # Vektor: personal voice scheduler for the Galaxy Z Flip6
 
-Version 0.6.0 · Kotlin + Jetpack Compose · Android 8.0+ (made for Android 14–16 / One UI 6.1–8)
+Version 0.6.1 · Kotlin + Jetpack Compose · Android 8.0+ (made for Android 14–16 / One UI 6.1–8)
 
 Vektor (called Tempo until v0.2) is a private, voice-first planner. You talk to it in English or Greek, it writes the appointment or task, reminds you on time and reads your day back to you. It keeps its **own schedule on the phone** (no Google, Outlook or Samsung Calendar sync, no account) and is built for one person's daily use, not for sale.
 
@@ -23,6 +23,9 @@ Every change that reaches the `main` branch is built automatically by GitHub Act
 3. To update later, do the same with the newer release. It installs over the current app; your schedule and settings stay.
 
 Updates install over each other only because every release is signed with the same permanent key. Never uninstall to "fix" an update: uninstalling deletes the schedule. Make a backup first (Settings → Backup & privacy).
+
+### New in 0.6.1
+- **Deck:** every tile now has its own small animation, also on a quiet day. The newest note types itself in once, then stays still, and the Notes tile shows your two newest notes.
 
 ### New in 0.6.0
 - **Repeating entries:** cancelling, moving, editing or deleting one asks *just this one, this and the following, or all of them*, by voice, swipe or in the form.
@@ -72,7 +75,7 @@ Matte black, warm off-white text and one safety-orange signal colour, used only 
 - **Voice picker** (Settings → Voice): choose the English and the Greek voice from the phone's own free voices, with speed, pitch and preview.
 
 ### Home screen: the Deck
-Vektor opens on a grid of live tiles: **Next up** (with **Running late**, **Directions** and **Call**), **Weather** (the temperature now and today's range, refreshed every 2 hours while the app is open), a running **Timer** (or 5 / 10 / 15 min to start one), **Today** with its day strip, your **Shopping list** (tick things off in the shop), **Promises**, the next **Birthday** and your latest **Note**. Each tile has a quiet motion (the sky on Weather, a draining ring on Timer, a cake before a birthday); turn it off in Settings → Home screen → *Animated tiles*. Tap a tile to open it; the calendar button at the top opens Day / Week / Month. At the bottom, tap "Ask or tell Vektor…" to type, or the mic to talk.
+Vektor opens on a grid of live tiles: **Next up** (with **Running late**, **Directions** and **Call**), **Weather** (the temperature now and today's range, refreshed every 2 hours while the app is open), a running **Timer** (or 5 / 10 / 15 min to start one), **Today** with its day strip, your **Shopping list** (tick things off in the shop), **Promises**, the next **Birthday** and your two newest **Notes**. Each tile has a quiet motion, even on a quiet day (the sky on Weather, a stopwatch or draining ring on Timer, a gift or cake before a birthday, your newest note typing in); turn it off in Settings → Home screen → *Animated tiles*. Tap a tile to open it; the calendar button at the top opens Day / Week / Month. At the bottom, tap "Ask or tell Vektor…" to type, or the mic to talk.
 - **Running late** writes to the person in the appointment ("Lunch with Eleni", «Συνάντηση με τον Παπαδόπουλο»), read back first as always; with nobody named, Messages opens with the text ready and you pick who.
 - **Choose your tiles:** Settings → Home screen: tick to show or hide, arrows to reorder. Turn the Deck off there to open on Day / Week / Month as before.
 - **Cover screen:** folded, the first three tiles that fit plus a big mic.
