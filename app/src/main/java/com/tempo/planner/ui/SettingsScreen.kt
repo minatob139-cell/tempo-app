@@ -128,6 +128,11 @@ fun SettingsScreen(
                     vm.notifyAtStart, vm::changeNotifyAtStart,
                 )
                 RowDivider()
+                SwitchRow(
+                    "Never late", "Reminders are set like alarm-clock alarms, so Android never holds them back while the phone sleeps. The phone shows an alarm icon while one is waiting.",
+                    vm.alarmClockTiming, vm::changeAlarmClockTiming,
+                )
+                RowDivider()
                 Label("Default reminder before appointments")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf(-1 to "None", 0 to "At start", 5 to "5 min", 10 to "10 min", 15 to "15 min", 30 to "30 min", 60 to "1 h").forEach { (m, l) ->
@@ -190,6 +195,17 @@ fun SettingsScreen(
                     }
                 }
                 Hint("Automatic uses the compact layout when folded and the full one when unfolded.")
+            }
+
+            Section("Messages") {
+                Hint("Messages go out as SMS. WhatsApp and Viber are off unless you turn them on here.")
+                RowDivider()
+                SwitchRow(
+                    "WhatsApp", "“WhatsApp Maria …” opens WhatsApp itself (never a browser) with the text ready; you press send there.",
+                    vm.whatsappEnabled, vm::changeWhatsapp,
+                )
+                RowDivider()
+                SwitchRow("Viber", "“Viber Maria …” opens Viber with the text ready; you pick the person and press send.", vm.viberEnabled, vm::changeViber)
             }
 
             Section("Phone setup") {

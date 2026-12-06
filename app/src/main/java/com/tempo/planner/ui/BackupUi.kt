@@ -179,7 +179,7 @@ fun PrivacyBackupSettings(vm: MainViewModel) {
         }
         SecSwitch(
             "Hide details on lock screen",
-            "Locked phone, cover screen and widget show “Appointment at 15:00” instead of the title. Full details after you unlock.",
+            "Notifications, the cover screen and the widget show only “Appointment at 15:00”, never the title, place or notes. Open Vektor to see the details.",
             hide,
         ) {
             hide = it; sec.hideOnLockScreen = it

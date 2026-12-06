@@ -205,6 +205,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var notifyAtStart by mutableStateOf(prefs.notifyAtStart)
         private set
+    var whatsappEnabled by mutableStateOf(prefs.whatsappEnabled)
+        private set
+    var viberEnabled by mutableStateOf(prefs.viberEnabled)
+        private set
+    var alarmClockTiming by mutableStateOf(prefs.alarmClockTiming)
+        private set
     var briefingEnabled by mutableStateOf(prefs.briefingEnabled)
         private set
     var briefingTime by mutableStateOf(prefs.briefingTime)
@@ -263,6 +269,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun changeTaskReminderTime(t: LocalTime) { taskReminderTime = t; prefs.taskReminderTime = t }
     fun changeAutoSave(b: Boolean) { autoSave = b; prefs.autoSave = b }
     fun changeReadBack(b: Boolean) { readBack = b; prefs.readBack = b }
+    fun changeWhatsapp(b: Boolean) { whatsappEnabled = b; prefs.whatsappEnabled = b }
+    fun changeViber(b: Boolean) { viberEnabled = b; prefs.viberEnabled = b }
+    fun changeAlarmClockTiming(b: Boolean) {
+        alarmClockTiming = b; prefs.alarmClockTiming = b
+        Reminders.rescheduleAll(getApplication())
+    }
     fun changeNotifyAtStart(b: Boolean) {
         notifyAtStart = b; prefs.notifyAtStart = b
         Reminders.rescheduleAll(getApplication())
@@ -946,6 +958,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** "Text Maria I'm running late": find Maria, then read it back and wait for a yes. */
     private fun startMessage(req: MessageRequest, heard: String, greek: Boolean) {
         val ctx = getApplication<Application>()
+        // WhatsApp and Viber stay off until turned on in Settings → Messages.
+        if (!Messaging.isAllowed(req.app, prefs.whatsappEnabled, prefs.viberEnabled)) {
+            val t = Messaging.appOffSpeech(req.app, greek)
+            convo = Convo(heard = heard, reply = t, failed = true)
+            say(t, greek)
+            return
+        }
         if (!PhoneCalls.canReadContacts(ctx)) {
             convo = Convo(heard = heard, reply = Calling.needContactsSpeech(greek))
             callEffect = CallEffect.NeedContacts(CallRequest(req.name ?: req.rest, greek = greek), heard, req)

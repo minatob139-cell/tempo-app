@@ -146,13 +146,12 @@ object PhoneCalls {
     /**
      * WhatsApp opens straight in that person's chat with the text typed in. Viber can't be pointed at a
      * person from outside, so it opens with the text ready and you pick who to send it to.
+     * Both intents are tied to the app's package: if the app isn't installed nothing opens (Vektor then
+     * offers Messages), so the number and text can never end up in a browser or on a website.
      */
     fun chatAppIntent(app: MessageApp, number: String, body: String): Intent = when (app) {
-        MessageApp.WHATSAPP -> Intent(
-            Intent.ACTION_VIEW,
-            Uri.parse("https://wa.me/${Messaging.international(number)}?text=${Uri.encode(body)}"),
-        )
-        MessageApp.VIBER -> Intent(Intent.ACTION_VIEW, Uri.parse("viber://forward?text=${Uri.encode(body)}"))
+        MessageApp.WHATSAPP -> Intent(Intent.ACTION_VIEW, Uri.parse(Messaging.whatsappUri(number, body))).setPackage(Messaging.WHATSAPP_PACKAGE)
+        MessageApp.VIBER -> Intent(Intent.ACTION_VIEW, Uri.parse(Messaging.viberUri(body))).setPackage(Messaging.VIBER_PACKAGE)
         MessageApp.SMS -> smsAppIntent(number, body)
     }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 

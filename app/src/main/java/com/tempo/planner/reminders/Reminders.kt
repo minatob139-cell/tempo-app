@@ -17,7 +17,8 @@ import java.time.ZoneId
 
 /**
  * Schedules exactly one pending Android alarm per entry: its next reminder.
- * When that alarm fires, the receiver shows the notification and schedules the following one.
+ * When that alarm fires, the receiver shows the notification, catches up on anything that fell due while
+ * the alarm was held back ([com.tempo.planner.core.ReminderCatchUp]), and schedules the following one.
  */
 object Reminders {
     const val ACTION_FIRE = "com.tempo.planner.action.REMINDER"
@@ -49,8 +50,7 @@ object Reminders {
     /** (Re)schedule the next reminder of [e] after [after]. Cancels any previous alarm for it. */
     fun schedule(ctx: Context, e: Entry, after: Instant = Instant.now()) {
         cancel(ctx, e.id, includeSnooze = false)
-        // "Starting now" alert for every appointment (Settings → Reminders), without changing the stored entry.
-        val eff = if (e.time != null && 0 !in e.reminders && Prefs(ctx).notifyAtStart) e.copy(reminders = e.reminders + 0) else e
+        val eff = effective(ctx, e)
         // Worked out on the real timeline (instants), so daylight-saving changes don't move alerts.
         val (date, at) = eff.nextReminderAt(after, ZoneId.systemDefault()) ?: return
         val millis = at.toEpochMilli()
@@ -58,7 +58,34 @@ object Reminders {
             .putExtra(EXTRA_ID, e.id)
             .putExtra(EXTRA_DATE, date.toString())
             .putExtra(EXTRA_TRIGGER, millis)
-        setAlarm(ctx, millis, i)
+        setAlarm(ctx, millis, i, alarmClock = true)
+    }
+
+    /** "Starting now" alert for every appointment (Settings → Reminders), without changing the stored entry. */
+    fun effective(ctx: Context, e: Entry): Entry =
+        if (e.time != null && 0 !in e.reminders && Prefs(ctx).notifyAtStart) e.copy(reminders = e.reminders + 0) else e
+
+    /** Everything due up to [millis] has fired or is set: move the watermark forward (never back). */
+    fun markAlive(ctx: Context, millis: Long) {
+        val p = Prefs(ctx)
+        if (millis > p.alarmWatermark) p.alarmWatermark = millis
+    }
+
+    /**
+     * After the phone was switched off (or restarted), Android forgets every alarm. Reminders that fell
+     * due while it was off are shown now (up to 12 hours old) instead of being lost.
+     */
+    fun catchUpAfterRestart(ctx: Context) {
+        val since = Prefs(ctx).alarmWatermark
+        if (since <= 0L) return
+        Repo.init(ctx)
+        val now = Instant.now()
+        val zone = ZoneId.systemDefault()
+        Repo.entries.value.forEach { e ->
+            com.tempo.planner.core.ReminderCatchUp.missedDates(effective(ctx, e), Instant.ofEpochMilli(since), now, zone)
+                .filter { !e.isDoneOn(it) }
+                .forEach { runCatching { Notifications.showReminder(ctx, e, it) } }
+        }
     }
 
     fun snooze(ctx: Context, id: String, date: LocalDate, minutes: Int) {
@@ -67,7 +94,7 @@ object Reminders {
             .putExtra(EXTRA_ID, id)
             .putExtra(EXTRA_DATE, date.toString())
             .putExtra(EXTRA_SNOOZED, true)
-        setAlarm(ctx, millis, i)
+        setAlarm(ctx, millis, i, alarmClock = true)
     }
 
     /** A real alarm through the same path as normal reminders, for testing on the phone. */
@@ -88,6 +115,7 @@ object Reminders {
     fun rescheduleAll(ctx: Context) {
         Repo.init(ctx)
         Repo.entries.value.forEach { schedule(ctx, it) }
+        markAlive(ctx, System.currentTimeMillis())
         scheduleBriefing(ctx)
         scheduleWrap(ctx)
     }
@@ -122,11 +150,19 @@ object Reminders {
         setAlarm(ctx, toMillis(at), i)
     }
 
-    private fun setAlarm(ctx: Context, millis: Long, i: Intent) {
+    private fun setAlarm(ctx: Context, millis: Long, i: Intent, alarmClock: Boolean = false) {
         val pi = PendingIntent.getBroadcast(ctx, 0, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val am = am(ctx)
         try {
-            if (canScheduleExact(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
+            // "Never late" (Settings → Reminders): an alarm-clock alarm, which Android doesn't hold back
+            // in deep sleep. Tapping the alarm icon's entry opens Vektor.
+            if (alarmClock && Prefs(ctx).alarmClockTiming && canScheduleExact(ctx)) {
+                val show = PendingIntent.getActivity(
+                    ctx, 0, Intent(ctx, com.tempo.planner.ui.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                am.setAlarmClock(AlarmManager.AlarmClockInfo(millis, show), pi)
+            } else if (canScheduleExact(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
             else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
         } catch (_: SecurityException) {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)

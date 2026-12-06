@@ -184,7 +184,34 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("askedSendSms", false)
         set(v) = sp.edit().putBoolean("askedSendSms", v).apply()
 
+    /** "WhatsApp Maria …": off by default, so out of the box messages go out as SMS only. */
+    var whatsappEnabled: Boolean
+        get() = sp.getBoolean("whatsappEnabled", false)
+        set(v) = sp.edit().putBoolean("whatsappEnabled", v).apply()
+
+    /** "Viber Maria …": off by default. */
+    var viberEnabled: Boolean
+        get() = sp.getBoolean("viberEnabled", false)
+        set(v) = sp.edit().putBoolean("viberEnabled", v).apply()
+
+    /**
+     * Reminders as alarm-clock alarms: Android never delays them, even in deep sleep (Doze), but the
+     * phone shows an alarm icon while one is set.
+     */
+    var alarmClockTiming: Boolean
+        get() = sp.getBoolean("alarmClockTiming", false)
+        set(v) = sp.edit().putBoolean("alarmClockTiming", v).apply()
+
+    /**
+     * The latest moment up to which every reminder alarm is known to have fired or been set
+     * (epoch millis, 0 = unknown). After a restart, anything due between this and now never fired.
+     */
+    var alarmWatermark: Long
+        get() = sp.getLong(KEY_ALARM_WATERMARK, 0L)
+        set(v) = sp.edit().putLong(KEY_ALARM_WATERMARK, v).apply()
+
     companion object {
+        const val KEY_ALARM_WATERMARK = "alarmWatermark"
         const val KEY_CALL_TOKEN = "callToken"
     }
 }

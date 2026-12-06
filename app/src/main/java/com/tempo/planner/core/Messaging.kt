@@ -6,8 +6,9 @@ import java.time.LocalDateTime
  * Voice messages: "text Maria I'm running late", «στείλε μήνυμα στη Μαρία ότι αργώ».
  *
  * Vektor always reads the message back and sends only after a yes (or a tap on Send).
- * SMS goes out directly; WhatsApp and Viber can't be sent by another app, so they open
- * with the message ready and you press send there. Names match as in [Calling].
+ * SMS goes out directly. WhatsApp and Viber are off unless turned on in Settings → Messages;
+ * when on, they open (only inside their own app, never a browser) with the message ready and you
+ * press send there. Names match as in [Calling].
  */
 enum class MessageApp { SMS, WHATSAPP, VIBER }
 
@@ -161,6 +162,37 @@ object Messaging {
         // With nothing left but the day or time, the parser falls back to its placeholder title.
         val body = VoiceParser.parse(split.body, now)
         return body.draft.title in setOf("Reminder", "Υπενθύμιση") && VoiceParser.normalize(split.body).let { "reminder" !in it && "υπενθυμιση" !in it }
+    }
+
+    /** WhatsApp's package: the draft is handed to this app only, never to a browser. */
+    const val WHATSAPP_PACKAGE = "com.whatsapp"
+    const val VIBER_PACKAGE = "com.viber.voip"
+
+    /**
+     * WhatsApp's own app link (whatsapp://), not a wa.me web address: no browser can open it, and
+     * the intent is also tied to [WHATSAPP_PACKAGE], so the number and text stay on the phone.
+     */
+    fun whatsappUri(number: String, body: String): String =
+        "whatsapp://send?phone=${international(number)}&text=${encode(body)}"
+
+    fun viberUri(body: String): String = "viber://forward?text=${encode(body)}"
+
+    /** Percent-encoding for a URI query value (UTF-8, spaces as %20). */
+    fun encode(s: String): String =
+        java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+
+    /** Whether the chosen app may be used, from Settings → Messages. SMS always may. */
+    fun isAllowed(app: MessageApp, whatsappOn: Boolean, viberOn: Boolean) = when (app) {
+        MessageApp.SMS -> true
+        MessageApp.WHATSAPP -> whatsappOn
+        MessageApp.VIBER -> viberOn
+    }
+
+    /** "WhatsApp is off": said when you ask for an app that is turned off in Settings. */
+    fun appOffSpeech(app: MessageApp, greek: Boolean): String {
+        val name = appName(app, greek)
+        return if (greek) "Το $name είναι απενεργοποιημένο. Ενεργοποιήστε το στις Ρυθμίσεις → Μηνύματα, ή πείτε «στείλε μήνυμα» για SMS."
+        else "$name is turned off. Turn it on in Settings → Messages, or say \"text\" to send an SMS."
     }
 
     /** Greek mobile numbers saved without a country code get +30, for WhatsApp links. */
