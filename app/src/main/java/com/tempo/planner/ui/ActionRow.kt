@@ -23,7 +23,7 @@ import kotlin.math.max
 @Composable
 fun ActionRow(
     modifier: Modifier = Modifier,
-    minTextWidth: Dp = 150.dp,
+    minTextWidth: Dp = 100.dp,
     gap: Dp = 8.dp,
     text: @Composable () -> Unit,
     actions: @Composable RowScope.() -> Unit,
