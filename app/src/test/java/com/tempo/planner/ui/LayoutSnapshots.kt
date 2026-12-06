@@ -303,6 +303,19 @@ class LayoutSnapshots(private val c: Cfg) {
             val m = PendingMessage(maria, "+30 694 412 3456", "Θα αργήσω 10 λεπτά, ξεκινήστε χωρίς εμένα και τα λέμε στη σύσκεψη", com.tempo.planner.core.MessageApp.SMS)
             AssistantOverlay(Dictation.State.Idle, OrbState.SPEAKING, Convo(heard = "Στείλε μήνυμα στη Μαρία ότι θα αργήσω 10 λεπτά", reply = "Μήνυμα προς Μαρία Ιωάννου-Παπαγεωργοπούλου: «Θα αργήσω 10 λεπτά». Να το στείλω;", message = m), "el", c.cover, {}, {}, null, {}, {}, { _, _ -> })
         }
+        shot("lock") { LockScreen {} }
+        shot("wrap_dialog") {
+            val open = listOf(
+                Entry(title = "Send the signed contract to Papadopoulos", date = TODAY),
+                Entry(title = "Call the bank", date = TODAY.minusDays(2)),
+                Entry(title = "Book flights for Thessaloniki", date = TODAY),
+            )
+            WrapDialog(vm(), open)
+        }
+    }
+
+    @Test
+    fun repeatScope() {
         // "Just this one, or all of them?" for a repeat: said by voice, and the dialog after a swipe / Delete / Save.
         val gym = Entry(id = "gym", title = "Γυμναστήριο με τον προσωπικό γυμναστή στο κέντρο", date = TODAY.minusDays(7), time = LocalTime.of(7, 0),
             recurrence = Recurrence.WEEKLY, weekDays = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY))
@@ -327,15 +340,6 @@ class LayoutSnapshots(private val c: Cfg) {
             Box(Modifier.fillMaxSize().background(Tempo.Ink), contentAlignment = androidx.compose.ui.Alignment.Center) {
                 SeriesScopeCard(ScopeQuestion(gym, TODAY, saving = true), greek = true, onPick = {})
             }
-        }
-        shot("lock") { LockScreen {} }
-        shot("wrap_dialog") {
-            val open = listOf(
-                Entry(title = "Send the signed contract to Papadopoulos", date = TODAY),
-                Entry(title = "Call the bank", date = TODAY.minusDays(2)),
-                Entry(title = "Book flights for Thessaloniki", date = TODAY),
-            )
-            WrapDialog(vm(), open)
         }
     }
 
