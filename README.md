@@ -7,9 +7,13 @@ Vektor (called Tempo until v0.2) is a private, voice-first planner. You talk to 
 The app's internal id stays `com.tempo.planner`, so every new version installs over the old one and keeps your data.
 
 <p>
-  <img src="docs/screenshots/day.png" alt="Day view with the day strip" width="240">
-  <img src="docs/screenshots/week.png" alt="Week view" width="240">
-  <img src="docs/screenshots/cover.png" alt="Cover screen: next move, Type, mic and Today" width="300">
+  <img src="docs/screenshots/deck.png" alt="Home screen: the Deck with live tiles" width="240">
+  <img src="docs/screenshots/cover.png" alt="Cover screen: next move, weather, timer and mic" width="300">
+</p>
+<p>
+  <img src="docs/screenshots/repeat.png" alt="Changing a repeating entry: just this one, this and following, or all of them" width="200">
+  <img src="docs/screenshots/promise.png" alt="New promise form" width="200">
+  <img src="docs/screenshots/alert-sounds.png" alt="Settings: a sound for each kind of alert" width="200">
 </p>
 
 ---
