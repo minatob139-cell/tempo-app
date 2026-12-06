@@ -4,7 +4,8 @@ Technical notes for working on Vektor. The user-facing guide is the [README](../
 
 ## Build and release
 - **Pull requests into `main`** run `.github/workflows/check.yml`: unit tests, a debug build and the layout screenshots. No release.
-- **Every push to `main`** runs `.github/workflows/build.yml`: unit tests, a signed release APK and a new GitHub Release *Vektor (build N)*. So only merge to `main` when you want a new version on the phone.
+- **Every push to `main`** runs `.github/workflows/build.yml`: unit tests, a signed release APK and a new GitHub Release *Vektor (build N)*. So only merge to `main` when you want a new version on the phone. Pushes that change only Markdown files or `docs/` (README, screenshots) don't make a release.
+- **Every release** updates `README.md` (new user-facing features) and the README screenshots in `docs/screenshots/` (`deck.png`, `cover.png`, `repeat.png`, `promise.png`, `alert-sounds.png`). They come from the layout screenshots (`main_default` / `cover_default` runs of `deck_home`, `cover_deck`, `overlay_repeat_scope_en`, `form_promise_filled`, `settings_alert_sounds`); run `layout-shots.yml` by hand on the release branch to get them.
 - Local build: `./gradlew testDebugUnitTest assembleDebug` (needs the Android SDK). Layout screenshots: add `-PlayoutShots`; the images land in `app/build/reports/paparazzi/`.
 
 ## Signing key (never commit it)
@@ -111,7 +112,7 @@ Voice routing order (MainViewModel.onUtterance, mirrored in VoiceCommandsTest): 
 ## Notes
 - The app's internal id stays `com.tempo.planner` (the old name Tempo) so updates install over the existing app and keep its data. Code packages and the `.tempo` backup extension also keep the old name.
 - Releases are tagged `build-N`; Android checks `versionCode` in `app/build.gradle.kts`, so raise it with every release.
-- The cloud sandbox used for development cannot download from Google Maven, so Android builds run only in GitHub Actions. Actions artifacts can't be downloaded there either; layout screenshots for the branch `claude/project-thread-wsglk5` are pushed to the `layout-shots` branch by `.github/workflows/layout-shots.yml`.
+- The cloud sandbox used for development cannot download from Google Maven, so Android builds run only in GitHub Actions. Actions artifacts can't be downloaded there either; layout screenshots for the branch `claude/project-thread-wsglk5` are pushed to the `layout-shots` branch by `.github/workflows/layout-shots.yml` (it can also be started by hand for any branch).
 
 ## Tile motion
 
