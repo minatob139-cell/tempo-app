@@ -303,7 +303,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Called with every recognised utterance. */
     fun onUtterance(text: String) {
         val greek = Assistant.isGreek(text) || greekUi
-        val fu = followUp
+        // A message card still on screen waits for its yes, even if the question's own listening was lost
+        // (for example the mic was tapped again to answer).
+        val fu = followUp ?: convo?.message?.let { FollowUp.ConfirmMessage(it) }
         followUp = null
         if (fu == FollowUp.ConfirmWrap) {
             when {
@@ -456,7 +458,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun onListeningFailed() { followUp = null }
+    /** Listening failed: drop the question, except a message or call still waiting for its yes on screen. */
+    fun onListeningFailed() {
+        if (followUp !is FollowUp.ConfirmMessage && followUp !is FollowUp.ConfirmCall) followUp = null
+    }
 
     fun undo(a: Reply.Act) {
         apply(a.undo)
