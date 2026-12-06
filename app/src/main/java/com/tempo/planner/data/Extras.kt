@@ -80,6 +80,21 @@ class ExtrasPrefs(ctx: Context) {
         get() = sp.getLong(KEY_BDAY_SYNC, 0L)
         set(v) = sp.edit().putLong(KEY_BDAY_SYNC, v).apply()
 
+    /** Home screen as live tiles (the Deck). On by default; off = the Day / Week / Month screen as before. */
+    var deckHome: Boolean
+        get() = sp.getBoolean("deckHome", true)
+        set(v) = sp.edit().putBoolean("deckHome", v).apply()
+
+    /** Which Deck tiles show and in which order (see core/DeckLayout). */
+    var deckLayout: String?
+        get() = sp.getString("deckLayout", null)
+        set(v) = sp.edit().putString("deckLayout", v).apply()
+
+    /** Timers handed to the Clock app, so the Deck can count them down. */
+    var timersJson: String?
+        get() = sp.getString("deckTimers", null)
+        set(v) = sp.edit().putString("deckTimers", v).apply()
+
     companion object {
         const val KEY_WEATHER_SPOT = "weatherSpot"
         const val KEY_WEATHER_CACHE = "weatherCache"

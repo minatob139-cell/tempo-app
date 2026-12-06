@@ -6,6 +6,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.AlarmClock
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -116,7 +117,20 @@ fun ExtrasEffects(vm: MainViewModel) {
                 }
             }
             is ExtraEffect.NeedContacts -> contactsLauncher.launch(Manifest.permission.READ_CONTACTS)
-            is ExtraEffect.SetClock -> if (!setClock(ctx, e.request)) vm.onClockFailed(e.request.greek)
+            is ExtraEffect.SetClock -> when {
+                !setClock(ctx, e.request) -> vm.onClockFailed(e.request.greek)
+                e.request is ClockRequest.Timer -> vm.timerStarted(e.request)
+                else -> {}
+            }
+            is ExtraEffect.OpenSms -> runCatching {
+                ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")).putExtra("sms_body", e.body).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onFailure { vm.message = UiMessage("No messages app found") }
+            is ExtraEffect.OpenMap -> runCatching {
+                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(e.place))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onFailure { vm.message = UiMessage("No maps app found") }
+            is ExtraEffect.ShowTimers -> runCatching {
+                ctx.startActivity(Intent(AlarmClock.ACTION_SHOW_TIMERS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onFailure { vm.message = UiMessage("Open the Clock app to see your timers") }
         }
     }
 

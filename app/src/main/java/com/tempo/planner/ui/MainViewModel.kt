@@ -22,7 +22,11 @@ import com.tempo.planner.core.Messaging
 import com.tempo.planner.core.Change
 import com.tempo.planner.core.ClarOption
 import com.tempo.planner.core.Draft
+import com.tempo.planner.core.Deck
+import com.tempo.planner.core.DeckLayout
 import com.tempo.planner.core.Entry
+import com.tempo.planner.core.Forecast
+import com.tempo.planner.core.RunningTimer
 import com.tempo.planner.core.Headline
 import com.tempo.planner.core.QuickAdd
 import com.tempo.planner.core.NewsSpeech
@@ -63,7 +67,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-enum class Screen { HOME, TODAY_LIST, SETTINGS, PROMISES, VOICE_HELP, LISTS }
+enum class Screen { HOME, TODAY_LIST, SETTINGS, PROMISES, VOICE_HELP, LISTS, CALENDAR }
 enum class ViewMode { DAY, WEEK, MONTH }
 enum class Scope { THIS, ALL }
 
@@ -120,6 +124,12 @@ sealed interface ExtraEffect {
     data class NeedContacts(val id: Long = System.nanoTime()) : ExtraEffect
     /** Hand a timer or an alarm to the phone's Clock app. */
     data class SetClock(val request: ClockRequest, val id: Long = System.nanoTime()) : ExtraEffect
+    /** Messages app with [body] typed in; you pick who it goes to. */
+    data class OpenSms(val body: String, val id: Long = System.nanoTime()) : ExtraEffect
+    /** Maps with directions to [place]. */
+    data class OpenMap(val place: String, val id: Long = System.nanoTime()) : ExtraEffect
+    /** The Clock app's running timers. */
+    data class ShowTimers(val id: Long = System.nanoTime()) : ExtraEffect
 }
 
 data class UiMessage(val text: String, val action: String? = null, val onAction: (() -> Unit)? = null)
@@ -215,6 +225,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     /** The list open on the Lists screen. */
     var openList by mutableStateOf(Lists.SHOPPING)
+
+    // ----- Deck (home screen as live tiles) -----
+    var deckHome by mutableStateOf(extras.deckHome)
+        private set
+    var deckLayout by mutableStateOf(DeckLayout.decode(extras.deckLayout))
+        private set
+    /** Timers Vektor handed to the Clock app (finished ones are dropped when the next starts). */
+    var timers by mutableStateOf(Deck.decodeTimers(extras.timersJson))
+        private set
+    /** Today's forecast for the weather tile; null while Weather is off or not loaded yet. */
+    var forecast by mutableStateOf<Forecast?>(null)
+        private set
 
     init {
         Extras.reload(app)
@@ -459,6 +481,64 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Back from any secondary screen. */
     fun back() { screen = if (screen == Screen.VOICE_HELP) helpReturn else Screen.HOME }
 
+    // =====================================================================
+    // Deck home
+    // =====================================================================
+    fun changeDeckHome(b: Boolean) { deckHome = b; extras.deckHome = b }
+
+    fun changeDeckLayout(l: DeckLayout) { deckLayout = l; extras.deckLayout = l.encode() }
+
+    /** Day / Week / Month, from the Deck. */
+    fun openCalendar(day: LocalDate? = null) {
+        if (day != null) { selectedDate = day; changeView(ViewMode.DAY) }
+        convo = null
+        screen = Screen.CALENDAR
+    }
+
+    /** The Clock app took the timer: remember when it rings, for the timer tile. */
+    fun timerStarted(r: ClockRequest.Timer) {
+        val now = System.currentTimeMillis()
+        timers = Deck.active(timers, now) + RunningTimer(now + r.seconds * 1000L, r.label, r.seconds)
+        extras.timersJson = Deck.encodeTimers(timers)
+    }
+
+    /** Timer chip on the tile: same as saying "timer 10 minutes". */
+    fun startTimer(minutes: Int) = clock(ClockRequest.Timer(minutes * 60, null, greekUi), heard = "")
+
+    fun showTimers() { extraEffect = ExtraEffect.ShowTimers() }
+
+    /** Loads today's forecast for the weather tile (cached for a while; online only while Weather is on). */
+    fun refreshForecast() {
+        val ctx = getApplication<Application>()
+        if (!weatherInBriefing || WeatherStore.spot(ctx) == null) { forecast = null; return }
+        viewModelScope.launch {
+            forecast = withContext(Dispatchers.IO) { runCatching { WeatherStore.forecast(ctx) }.getOrNull() }
+        }
+    }
+
+    /** Tap on the weather tile: today's weather out loud. */
+    fun weatherToday() {
+        if (!weatherInBriefing) { changeWeatherInBriefing(true); refreshForecast(); return }
+        weather(WeatherAsk(LocalDate.now(), aboutRain = false, greek = greekUi, dateSaid = false), heard = "")
+    }
+
+    /**
+     * "Running late" on the Next up tile. With a person in the title ("Lunch with Eleni") it writes to
+     * them, read back first as always; otherwise Messages opens with the text and you pick who.
+     */
+    fun runningLate(e: Entry) {
+        val greek = greekUi || Assistant.isGreek(e.title)
+        val body = Deck.lateText(greek)
+        val who = Deck.personOf(e.title)
+        if (who != null) startMessage(MessageRequest("$who $body", name = who, body = body, greek = greek), heard = "", greek = greek)
+        else extraEffect = ExtraEffect.OpenSms(body)
+    }
+
+    fun directions(e: Entry) { e.location?.let { extraEffect = ExtraEffect.OpenMap(it) } }
+
+    /** "Call" on the Next up tile. */
+    fun callAbout(e: Entry) { Deck.personOf(e.title)?.let { callByName(it) } }
+
     /** Read an example aloud, so you hear how to say it (always, even with Talk back off). */
     fun speakExample(text: String, greek: Boolean) { effect = SpeakEffect(text, greek, listenAfter = false) }
 
@@ -514,6 +594,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         WeatherStore.refreshSpot(ctx)
         Geofences.sync(ctx)
+        // The rough position arrives a moment later: then fill the weather tile.
+        viewModelScope.launch {
+            var tries = 0
+            while (WeatherStore.spot(ctx) == null && tries++ < 10) delay(300)
+            refreshForecast()
+        }
         e.setPlace?.let { setPlaceHere(it); return }
         e.retry?.let { convo = null; onUtterance(it) }
     }
@@ -523,6 +609,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         extras.weatherInBriefing = b
         val ctx = getApplication<Application>()
         if (b && !WeatherStore.hasLocationPermission(ctx)) extraEffect = ExtraEffect.NeedLocation(places = false)
+        refreshForecast()
     }
 
     // =====================================================================
@@ -677,6 +764,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val ctx = getApplication<Application>()
         WeatherStore.refreshSpot(ctx)
         syncBirthdays()
+        refreshForecast()
     }
 
     // =====================================================================

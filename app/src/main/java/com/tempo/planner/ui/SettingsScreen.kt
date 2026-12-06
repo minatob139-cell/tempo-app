@@ -104,6 +104,8 @@ fun SettingsScreen(
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = pad).padding(top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            DeckSettings(vm)
+
             Section("Assistant") {
                 NavRow("Voice commands", "Everything you can say, in English and Greek. Or just say “help”.") { vm.openVoiceHelp(Screen.SETTINGS) }
                 RowDivider()

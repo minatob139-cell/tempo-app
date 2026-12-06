@@ -182,6 +182,43 @@ class LayoutSnapshots(private val c: Cfg) {
         }
     }
 
+    /** Puts sample values into a view-model state the renderer can't load (weather, timers). */
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> MainViewModel.setState(name: String, value: T) = apply {
+        (MainViewModel::class.java.getDeclaredField("$name\$delegate").apply { isAccessible = true }.get(this)
+            as androidx.compose.runtime.MutableState<T>).value = value
+    }
+
+    /** The Deck with sample weather, a running timer and a shopping list. */
+    private fun deckVm(): MainViewModel {
+        @Suppress("UNCHECKED_CAST")
+        (com.tempo.planner.data.Extras::class.java.getDeclaredField("_lists").apply { isAccessible = true }.get(com.tempo.planner.data.Extras)
+            as kotlinx.coroutines.flow.MutableStateFlow<List<com.tempo.planner.core.ListItem>>).value = listOf(
+            com.tempo.planner.core.ListItem(list = "shopping", text = "Milk"),
+            com.tempo.planner.core.ListItem(list = "shopping", text = "Eggs (12)"),
+            com.tempo.planner.core.ListItem(list = "shopping", text = "Bread"),
+            com.tempo.planner.core.ListItem(list = "shopping", text = "Coffee beans"),
+            com.tempo.planner.core.ListItem(list = "notes", text = "Nikos' new number is 694 000 0000"),
+        )
+        val f = com.tempo.planner.core.Forecast(
+            listOf(com.tempo.planner.core.DayForecast(TODAY, 61, 14.4, 8.0, 80, listOf(18, 19, 20))), NOW,
+        )
+        val t = com.tempo.planner.core.RunningTimer(System.currentTimeMillis() + 372_000L, "Pasta", 600)
+        return vm().setState("forecast", f).setState("timers", listOf(t))
+    }
+
+    @Test
+    fun deck() {
+        val e = sample()
+        if (c.cover) {
+            shot("cover_deck") { DeckCover(deckVm(), e, OrbState.IDLE) {} }
+            shot("cover_deck_empty") { DeckCover(vm(), emptyList(), OrbState.IDLE) {} }
+        } else {
+            shot("deck_home") { DeckHome(deckVm(), e, OrbState.IDLE) {} }
+            shot("deck_home_empty") { DeckHome(vm(), emptyList(), OrbState.IDLE) {} }
+        }
+    }
+
     /** The whole scrolling page, on an extra-tall screen of the same width. */
     @Test
     fun fullPages() {
@@ -194,6 +231,7 @@ class LayoutSnapshots(private val c: Cfg) {
         if (c.cover) {
             shot("cover_today_all") { CoverToday(vm(), e) }
         } else {
+            shot("deck_home_all") { DeckHome(deckVm(), e, OrbState.IDLE) {} }
             shot("home_day_all") { HomeFull(vm().withView(ViewMode.DAY), e, SnackbarHostState(), OrbState.IDLE) {} }
             shot("home_week_all") { HomeFull(vm().withView(ViewMode.WEEK), e, SnackbarHostState(), OrbState.IDLE) {} }
         }

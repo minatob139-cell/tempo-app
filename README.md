@@ -62,6 +62,12 @@ Matte black, warm off-white text and one safety-orange signal colour, used only 
 - **Auto-save** (Settings → Assistant): a command with a clear date and time is saved at once, with Undo.
 - **Voice picker** (Settings → Voice): choose the English and the Greek voice from the phone's own free voices, with speed, pitch and preview.
 
+### Home screen: the Deck
+Vektor opens on a grid of live tiles: **Next up** (with **Running late**, **Directions** and **Call**), **Weather**, a running **Timer** (or 5 / 10 / 15 min to start one), **Today** with its day strip, your **Shopping list** (tick things off in the shop), **Promises**, the next **Birthday** and your latest **Note**. Tap a tile to open it; the calendar button at the top opens Day / Week / Month. At the bottom, tap "Ask or tell Vektor…" to type, or the mic to talk.
+- **Running late** writes to the person in the appointment ("Lunch with Eleni", «Συνάντηση με τον Παπαδόπουλο»), read back first as always; with nobody named, Messages opens with the text ready and you pick who.
+- **Choose your tiles:** Settings → Home screen: tick to show or hide, arrows to reorder. Turn the Deck off there to open on Day / Week / Month as before.
+- **Cover screen:** folded, the first three tiles that fit plus a big mic.
+
 ### Your day
 - **Day / Week / Month** views. The Week view shows each day as one row with a mini day strip.
 - **Swipe:** a long swipe right = done. A short swipe left shows Done, Tomorrow and Delete (a long swipe left deletes). Undo is always offered.

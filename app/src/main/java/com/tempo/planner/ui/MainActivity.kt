@@ -366,7 +366,14 @@ fun App(vm: MainViewModel = viewModel()) {
             Screen.PROMISES -> PromisesScreen(vm, entries, compact)
             Screen.VOICE_HELP -> VoiceCommandsScreen(vm, compact)
             Screen.LISTS -> ListsScreen(vm, compact)
-            Screen.HOME -> if (compact) HomeCover(vm, entries, orbState, onOrb) else HomeFull(vm, entries, snackbar, orbState, onOrb)
+            Screen.HOME -> when {
+                vm.deckHome && compact -> DeckCover(vm, entries, orbState, onOrb)
+                vm.deckHome -> DeckHome(vm, entries, orbState, onOrb)
+                compact -> HomeCover(vm, entries, orbState, onOrb)
+                else -> HomeFull(vm, entries, snackbar, orbState, onOrb)
+            }
+            // Day / Week / Month, opened from the Deck. Folded, it's the cover's Today list.
+            Screen.CALENDAR -> if (compact) CoverToday(vm, entries) else HomeFull(vm, entries, snackbar, orbState, onOrb)
         }
 
         // ---------- confirm / edit ----------
@@ -446,7 +453,10 @@ fun App(vm: MainViewModel = viewModel()) {
 
         if (vm.wrapOpen && form == null) WrapDialog(vm, entries)
 
-        if (compact || vm.screen != Screen.HOME || showOverlay) {
+        // HomeFull has its own snackbar above the bottom bar; everywhere else it floats here.
+        val ownSnackbar = !compact && !showOverlay &&
+            ((vm.screen == Screen.HOME && !vm.deckHome) || vm.screen == Screen.CALENDAR)
+        if (!ownSnackbar) {
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(8.dp))
         }
     }

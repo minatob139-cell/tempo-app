@@ -157,7 +157,10 @@ fun HomeFull(vm: MainViewModel, entries: List<Entry>, snackbar: SnackbarHostStat
         Column(
             Modifier.fillMaxSize().ambientGlow().verticalScroll(rememberScrollState()).padding(pad),
         ) {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = if (vm.screen == Screen.CALENDAR) 4.dp else 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (vm.screen == Screen.CALENDAR) {
+                    IconButton(onClick = { vm.back() }) { Icon(Icons.Filled.ArrowBack, "Back to home", tint = Tempo.Paper) }
+                }
                 Column(Modifier.weight(1f)) {
                     Text(greeting(vm.now.hour), style = MaterialTheme.typography.labelLarge, color = Tempo.Cyan)
                     Text(today.format(LONG_DATE), style = MaterialTheme.typography.headlineMedium, color = Color.White)

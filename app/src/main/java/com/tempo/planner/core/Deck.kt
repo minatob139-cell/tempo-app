@@ -1,0 +1,170 @@
+package com.tempo.planner.core
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+// =====================================================================
+// Deck: the home screen as a grid of live tiles
+// =====================================================================
+
+/** One tile on the Deck. [wide] tiles take a whole row; the others sit two to a row. */
+enum class DeckTile(val wide: Boolean, val title: String) {
+    NEXT(true, "Next up"),
+    WEATHER(false, "Weather"),
+    TIMER(false, "Timer"),
+    TODAY(true, "Today"),
+    SHOPPING(false, "Shopping list"),
+    PROMISES(false, "Promises"),
+    BIRTHDAY(false, "Birthdays"),
+    NOTES(false, "Notes"),
+    ;
+
+    /** Small enough for a quarter of the cover screen. */
+    val fitsCover: Boolean get() = this != TODAY && this != NOTES
+}
+
+/** Which tiles show, in which order. Saved as "NEXT,WEATHER,-NOTES" (a minus = hidden). */
+data class DeckLayout(val order: List<DeckTile> = DeckTile.values().toList(), val hidden: Set<DeckTile> = emptySet()) {
+    val visible: List<DeckTile> get() = order.filter { it !in hidden }
+
+    fun encode(): String = order.joinToString(",") { (if (it in hidden) "-" else "") + it.name }
+
+    fun toggle(t: DeckTile): DeckLayout = copy(hidden = if (t in hidden) hidden - t else hidden + t)
+
+    /** Move [t] one place up (-1) or down (+1). Does nothing at either end. */
+    fun move(t: DeckTile, by: Int): DeckLayout {
+        val i = order.indexOf(t)
+        val j = i + by
+        if (i < 0 || j !in order.indices) return this
+        val m = order.toMutableList()
+        m[i] = m[j].also { m[j] = m[i] }
+        return copy(order = m)
+    }
+
+    companion object {
+        val DEFAULT = DeckLayout()
+
+        /** Unknown names are skipped; tiles added in a later version join at the end. */
+        fun decode(s: String?): DeckLayout {
+            if (s.isNullOrBlank()) return DEFAULT
+            val order = mutableListOf<DeckTile>()
+            val hidden = mutableSetOf<DeckTile>()
+            s.split(',').map { it.trim() }.forEach { raw ->
+                val off = raw.startsWith("-")
+                val t = DeckTile.values().firstOrNull { it.name == raw.removePrefix("-") } ?: return@forEach
+                if (t in order) return@forEach
+                order += t
+                if (off) hidden += t
+            }
+            DeckTile.values().forEach { if (it !in order) order += it }
+            return DeckLayout(order, hidden)
+        }
+    }
+}
+
+/** A timer Vektor handed to the phone's Clock app, kept so the Deck can count it down. */
+data class RunningTimer(val endsAt: Long, val label: String? = null, val seconds: Int = 0)
+
+object Deck {
+    /**
+     * Rows for the grid: a wide tile alone; narrow tiles two by two in order. A narrow tile left
+     * without a partner (a wide one comes next, or it is the last) gets a row of its own.
+     */
+    fun rows(tiles: List<DeckTile>): List<List<DeckTile>> {
+        val out = mutableListOf<List<DeckTile>>()
+        var pending: DeckTile? = null
+        tiles.forEach { t ->
+            if (t.wide) {
+                pending?.let { out += listOf(it); pending = null }
+                out += listOf(t)
+            } else if (pending == null) {
+                pending = t
+            } else {
+                out += listOf(pending!!, t)
+                pending = null
+            }
+        }
+        pending?.let { out += listOf(it) }
+        return out
+    }
+
+    /** The three tiles on the cover screen (the fourth quarter is the mic). */
+    fun coverTiles(layout: DeckLayout): List<DeckTile> {
+        val picks = layout.visible.filter { it.fitsCover }.take(3)
+        if (picks.size == 3) return picks
+        // Too many hidden: fill up with the defaults so the cover never has a hole.
+        return (picks + listOf(DeckTile.NEXT, DeckTile.WEATHER, DeckTile.TIMER, DeckTile.SHOPPING).filter { it !in picks }).take(3)
+    }
+
+    // ---------- timers ----------
+    /** The timers still running, soonest first. */
+    fun active(timers: List<RunningTimer>, nowMillis: Long): List<RunningTimer> =
+        timers.filter { it.endsAt > nowMillis }.sortedBy { it.endsAt }
+
+    /** "6:12", "1:02:05"; "0:00" once it has rung. Rounded up so it never shows less than is left. */
+    fun countdown(endsAt: Long, nowMillis: Long): String {
+        val s = ((endsAt - nowMillis + 999) / 1000).coerceAtLeast(0)
+        return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, (s % 3600) / 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+    }
+
+    fun encodeTimers(list: List<RunningTimer>): String = JSONArray().apply {
+        list.forEach { t -> put(JSONObject().put("end", t.endsAt).put("label", t.label ?: "").put("secs", t.seconds)) }
+    }.toString()
+
+    fun decodeTimers(s: String?): List<RunningTimer> = runCatching {
+        val a = JSONArray(s ?: return emptyList())
+        (0 until a.length()).map { i ->
+            val o = a.getJSONObject(i)
+            RunningTimer(o.getLong("end"), o.optString("label").takeIf { it.isNotBlank() }, o.optInt("secs"))
+        }
+    }.getOrDefault(emptyList())
+
+    // ---------- next up ----------
+    private val WITH = Regex("(?:^|\\s)(?:with|w/|με τον|με την|με τη|με το|με τους|με τις|με)\\s+(.+)$", RegexOption.IGNORE_CASE)
+    private val STOP = setOf(
+        "the team", "team", "the client", "client", "clients", "partners", "the partners", "everyone", "the board", "board",
+        "την ομαδα", "ομαδα", "τον πελατη", "πελατη", "πελατεσ", "συνεργατεσ", "ολουσ",
+    )
+
+    /**
+     * Who an appointment is with, to tell them you're late: "Lunch with Eleni" → "Eleni",
+     * «Συνάντηση με τον Παπαδόπουλο» → "Παπαδόπουλο", "Call Nikos" → "Nikos". Null for "Gym", "Ops review with the team".
+     */
+    fun personOf(title: String): String? {
+        Calling.targetOfTitle(title)?.let { r -> if (!r.loose) r.name?.let { return it } }
+        val m = WITH.find(title.trim().trimEnd('.', '!', '?')) ?: return null
+        var who = m.groupValues[1].trim()
+        // "Eleni at Kifisias 44", "Eleni about the deal", «Μαρία για το deal», «Νίκο στο γραφείο»
+        who = who.split(Regex("\\s+(?:at|about|re|for|in|on|to|για|στο|στη|στην|στον|σχετικα)\\s+", RegexOption.IGNORE_CASE)).first().trim()
+        who = who.trimEnd(',', ';')
+        if (who.isBlank() || who.length > 40) return null
+        if (VoiceParser.normalize(who) in STOP) return null
+        if (who.split(' ').size > 3) return null
+        return who
+    }
+
+    /** The text for "Running late". */
+    fun lateText(greek: Boolean, minutes: Int = 10): String =
+        if (greek) "Καθυστερώ λίγο, θα είμαι εκεί σε περίπου $minutes λεπτά." else "Running a little late, I'll be there in about $minutes minutes."
+
+    // ---------- weather ----------
+    /** Big and small line for the weather tile: ("14°", "Rain from 18:00") or ("21°", "Sunny"). */
+    fun weatherTile(d: DayForecast, nowHour: Int, greek: Boolean = false): Pair<String, String> {
+        val big = "${Math.round(d.max)}°"
+        val rain = WeatherSpeech.rainFrom(d, nowHour)
+        val small = when {
+            rain != null && rain <= nowHour -> if (greek) "Βρέχει τώρα" else "Rain now"
+            rain != null -> (if (greek) "Βροχή από " else "Rain from ") + "%02d:00".format(rain)
+            else -> WeatherSpeech.describe(d.code, greek).replaceFirstChar { it.titlecase() }
+        }
+        return big to small
+    }
+
+    // ---------- today ----------
+    /** "3 left", "All done", "Nothing planned" for the Today tile. */
+    fun leftText(left: Int, total: Int): String = when {
+        total == 0 -> "Nothing planned"
+        left == 0 -> "All done"
+        else -> "$left left"
+    }
+}
