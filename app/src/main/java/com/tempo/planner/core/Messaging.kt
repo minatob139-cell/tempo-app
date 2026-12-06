@@ -125,6 +125,11 @@ object Messaging {
 
     // ---------------- the yes that sends ----------------
     private val SEND_WORDS = Regex("^(?:send(?: it)?|στειλ\\p{L}*(?: το)?)$B1")
+    /** Yes words that only make sense as an answer to "Send it?" (the general ones are in [Assistant.isYes]). */
+    private val SEND_YES = Regex(
+        "^(?:(?:yes|yeah|yep|ok|okay)[, ]+)*(?:please|absolutely|definitely|of course|sure thing|yes please|go for it|" +
+            "nai|αμε|μαλιστα|σιγουρα|ασφαλωσ|βεβαιωσ|παρακαλω|ναι παρακαλω|προχωρα|σωστα|ετσι)$B1",
+    )
     private val NEGATION = Regex("$B0(?:no|not|nope|don'?t|dont|do not|wait|hold on|cancel|stop|never ?mind|οχι|μην|μη|περιμενε|ακυρο|ακυρωσε|σταματα)$B1")
 
     /**
@@ -134,7 +139,9 @@ object Messaging {
     fun isSendYes(text: String): Boolean {
         val n = VoiceParser.normalize(text.trim())
         if (NEGATION.containsMatchIn(n)) return false
-        return Assistant.isYes(text) || SEND_WORDS.containsMatchIn(n)
+        // Speech services often add punctuation: «Ναι.», "Yes!".
+        val t = n.trim().trimStart(',', '.', '!', '¡', '"', '«', ' ')
+        return Assistant.isYes(t) || SEND_WORDS.containsMatchIn(t) || SEND_YES.containsMatchIn(t)
     }
 
     /** "No", "wait", "okay, don't send it": don't send. */

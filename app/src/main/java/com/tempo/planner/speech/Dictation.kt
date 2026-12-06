@@ -9,6 +9,7 @@ import android.speech.SpeechRecognizer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.tempo.planner.core.Heard
 
 /**
  * In-app speech recognition (no system pop-up), so it works on the small cover screen.
@@ -38,6 +39,8 @@ class Dictation(private val ctx: Context) {
         }
         val r = SpeechRecognizer.createSpeechRecognizer(ctx)
         recognizer = r
+        // The last live text: some phones show "yes" live, then end with "no match" and no final text.
+        var lastPartial = ""
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) { state = State.Listening() }
             override fun onBeginningOfSpeech() {}
@@ -50,11 +53,12 @@ class Dictation(private val ctx: Context) {
             override fun onPartialResults(partialResults: Bundle?) {
                 val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                 val s = state
+                if (text.isNotBlank()) lastPartial = text
                 if (text.isNotBlank()) state = if (s is State.Listening) s.copy(partial = text) else State.Listening(text)
             }
             override fun onEvent(eventType: Int, params: Bundle?) {}
             override fun onResults(results: Bundle?) {
-                val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                val text = Heard.final(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull(), lastPartial)
                 release()
                 if (text.isNullOrBlank()) {
                     state = State.Failed("I didn't catch that. Tap the mic and try again.", true)
@@ -66,6 +70,8 @@ class Dictation(private val ctx: Context) {
             override fun onError(error: Int) {
                 if (state == State.Idle) return
                 release()
+                val heard = Heard.afterError(error, lastPartial)
+                if (heard != null) { state = State.Idle; onResult(heard); return }
                 state = State.Failed(message(error), error != 9)
             }
         })
