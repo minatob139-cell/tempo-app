@@ -47,9 +47,6 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
-        <!-- Opening WhatsApp / Viber with a message ready -->
-        <package android:name="com.whatsapp" />
-        <package android:name="com.viber.voip" />
     </queries>
 
     <application

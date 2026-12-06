@@ -1,7 +1,6 @@
 package com.tempo.planner.core
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -13,38 +12,6 @@ import java.time.ZonedDateTime
 class ThirdReviewTest {
     private val athens = ZoneId.of("Europe/Athens")
     private fun at(d: LocalDate, h: Int, m: Int) = ZonedDateTime.of(d, LocalTime.of(h, m), athens).toInstant()
-
-    // ---------------- WhatsApp / Viber: off by default, never through a browser ----------------
-    @Test fun whatsappDraftNeverUsesAWebAddress() {
-        val uri = Messaging.whatsappUri("694 412 3456", "Running late & sorry")
-        assertTrue(uri, uri.startsWith("whatsapp://send?"))
-        assertFalse(uri, uri.contains("http") || uri.contains("wa.me"))
-        assertEquals("whatsapp://send?phone=306944123456&text=Running%20late%20%26%20sorry", uri)
-        assertEquals("com.whatsapp", Messaging.WHATSAPP_PACKAGE)
-    }
-
-    @Test fun viberDraftUsesTheViberApp() {
-        assertEquals("viber://forward?text=%CE%91%CF%81%CE%B3%CF%8E", Messaging.viberUri("Αργώ"))
-        assertEquals("com.viber.voip", Messaging.VIBER_PACKAGE)
-    }
-
-    @Test fun onlySmsUnlessTurnedOn() {
-        assertTrue(Messaging.isAllowed(MessageApp.SMS, whatsappOn = false, viberOn = false))
-        assertFalse(Messaging.isAllowed(MessageApp.WHATSAPP, whatsappOn = false, viberOn = false))
-        assertFalse(Messaging.isAllowed(MessageApp.VIBER, whatsappOn = false, viberOn = false))
-        assertTrue(Messaging.isAllowed(MessageApp.WHATSAPP, whatsappOn = true, viberOn = false))
-        assertFalse(Messaging.isAllowed(MessageApp.VIBER, whatsappOn = true, viberOn = false))
-        assertTrue(Messaging.isAllowed(MessageApp.VIBER, whatsappOn = false, viberOn = true))
-    }
-
-    @Test fun switchedOffAppIsExplained() {
-        val en = Messaging.appOffSpeech(MessageApp.WHATSAPP, greek = false)
-        assertTrue(en, en.startsWith("WhatsApp is turned off") && en.contains("Settings → Messages"))
-        val el = Messaging.appOffSpeech(MessageApp.VIBER, greek = true)
-        assertTrue(el, el.contains("Viber") && el.contains("Ρυθμίσεις → Μηνύματα"))
-        // Asking for WhatsApp is still recognised as a message (so it can be answered), just not opened.
-        assertEquals(MessageApp.WHATSAPP, Messaging.parse("WhatsApp Maria I'm late")!!.app)
-    }
 
     // ---------------- late alarms catch up instead of skipping ----------------
     @Test fun lateAlarmCatchesUpOnTheNextDay() {

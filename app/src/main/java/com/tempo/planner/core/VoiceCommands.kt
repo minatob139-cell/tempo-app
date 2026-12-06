@@ -25,7 +25,7 @@ object VoiceCommands {
         CALL,
         /** A reminder whose notification has a Call button. */
         CALL_REMINDER,
-        /** A message: read back, sent as SMS after a yes (WhatsApp / Viber only when turned on in Settings). */
+        /** A text message (SMS): read back, sent only after a yes. */
         MESSAGE,
         /** Weather for a day (needs the rough location). */
         WEATHER(true), RAIN(true),
@@ -87,16 +87,15 @@ object VoiceCommands {
         ),
         Group(
             "Calls and messages", "Κλήσεις και μηνύματα",
-            "Say a name from your contacts, in Greek or English: Nikos finds Νίκος too. If two people fit, Vektor asks which one. Messages go out as SMS, read back first and sent only after your yes. WhatsApp and Viber are off unless you turn them on in Settings → Messages.",
-            "Πείτε ένα όνομα από τις επαφές σας, στα ελληνικά ή στα αγγλικά: το Νίκος βρίσκει και τον Nikos. Αν ταιριάζουν δύο, σας ρωτάει ποιον. Τα μηνύματα στέλνονται ως SMS: διαβάζονται πρώτα και φεύγουν μόνο με το «ναι» σας. Το WhatsApp και το Viber είναι κλειστά, εκτός αν τα ενεργοποιήσετε στις Ρυθμίσεις → Μηνύματα.",
+            "Say a name from your contacts, in Greek or English: Nikos finds Νίκος too. If two people fit, Vektor asks which one. Messages go out as SMS, read back first and sent only after your yes.",
+            "Πείτε ένα όνομα από τις επαφές σας, στα ελληνικά ή στα αγγλικά: το Νίκος βρίσκει και τον Nikos. Αν ταιριάζουν δύο, σας ρωτάει ποιον. Τα μηνύματα στέλνονται ως SMS: διαβάζονται πρώτα και φεύγουν μόνο με το «ναι» σας.",
             listOf(
                 Example("Call Maria", "Πάρε τη Μαρία τηλέφωνο", Check.CALL),
                 Example("Call mum", "Τηλεφώνησε στη μαμά", Check.CALL),
                 Example("Remind me to call Nikos at 5pm", "Θύμισέ μου να πάρω τον Νίκο στις 5 το απόγευμα", Check.CALL_REMINDER,
                     "The reminder has a Call button.", "Η υπενθύμιση έχει κουμπί Κλήση."),
                 Example("Text Maria that I'm running late", "Στείλε μήνυμα στη Μαρία ότι αργώ", Check.MESSAGE),
-                Example("WhatsApp Nikos that I'm on my way", "Στείλε viber στον Νίκο ότι έρχομαι", Check.MESSAGE,
-                    "Only after turning WhatsApp / Viber on in Settings → Messages.", "Μόνο αφού ενεργοποιήσετε το WhatsApp / Viber στις Ρυθμίσεις → Μηνύματα."),
+                Example("Send Nikos a text saying I'm on my way", "Στείλε sms στον Νίκο ότι έρχομαι", Check.MESSAGE),
             ),
         ),
         Group(

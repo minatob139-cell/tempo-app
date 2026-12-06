@@ -184,16 +184,6 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("askedSendSms", false)
         set(v) = sp.edit().putBoolean("askedSendSms", v).apply()
 
-    /** "WhatsApp Maria …": off by default, so out of the box messages go out as SMS only. */
-    var whatsappEnabled: Boolean
-        get() = sp.getBoolean("whatsappEnabled", false)
-        set(v) = sp.edit().putBoolean("whatsappEnabled", v).apply()
-
-    /** "Viber Maria …": off by default. */
-    var viberEnabled: Boolean
-        get() = sp.getBoolean("viberEnabled", false)
-        set(v) = sp.edit().putBoolean("viberEnabled", v).apply()
-
     /**
      * Reminders as alarm-clock alarms: Android never delays them, even in deep sleep (Doze), but the
      * phone shows an alarm icon while one is set.

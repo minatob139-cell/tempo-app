@@ -6,11 +6,9 @@ import java.time.LocalDateTime
  * Voice messages: "text Maria I'm running late", «στείλε μήνυμα στη Μαρία ότι αργώ».
  *
  * Vektor always reads the message back and sends only after a yes (or a tap on Send).
- * SMS goes out directly. WhatsApp and Viber are off unless turned on in Settings → Messages;
- * when on, they open (only inside their own app, never a browser) with the message ready and you
- * press send there. Names match as in [Calling].
+ * Messages go out as SMS only: Vektor never hands them to another chat app or a web link.
+ * Names match as in [Calling].
  */
-enum class MessageApp { SMS, WHATSAPP, VIBER }
 
 data class MessageRequest(
     /** Everything after the verb: who and, usually, what ("Maria I'm running late"). */
@@ -18,7 +16,6 @@ data class MessageRequest(
     /** Set when the words said where the name ends ("Maria that I'm late", «στη Μαρία ότι αργώ»). */
     val name: String? = null,
     val body: String? = null,
-    val app: MessageApp = MessageApp.SMS,
     val greek: Boolean = false,
 )
 
@@ -29,18 +26,17 @@ object Messaging {
     private const val B0 = "(?<![\\p{L}\\p{N}])"
     private const val B1 = "(?![\\p{L}\\p{N}])"
     private const val LEAD = "^(?:(?:hey|ok|okay|please|vektor|tempo)[, ]+)*(?:can you |could you |would you |will you |i want to |i need to |i'd like to |παρακαλω |μπορεισ να |θελω να |θα ηθελα να )?"
-    private const val APP = "(?:sms|text|message|whatsapp|viber|μηνυμα|μυνημα|sms)"
 
     private val EN = listOf(
-        // "send a WhatsApp to Maria …", "send a message to Maria …", "send Maria a text …"
-        Regex("${LEAD}send (?:an? )?(?:text message|text|message|sms|whatsapp(?: message)?|viber(?: message)?) to (.+)$"),
-        Regex("${LEAD}send (.+?) an? (?:text message|text|message|sms|whatsapp(?: message)?|viber(?: message)?)(?:\\s+(.*))?$"),
-        // "text Maria …", "message Maria …", "WhatsApp Maria …"
-        Regex("${LEAD}(?:text|message|sms|whatsapp|viber)$B1\\s+(.+)$"),
+        // "send a message to Maria …", "send Maria a text …"
+        Regex("${LEAD}send (?:an? )?(?:text message|text|message|sms) to (.+)$"),
+        Regex("${LEAD}send (.+?) an? (?:text message|text|message|sms)(?:\\s+(.*))?$"),
+        // "text Maria …", "message Maria …"
+        Regex("${LEAD}(?:text|message|sms)$B1\\s+(.+)$"),
     )
     private val EL = listOf(
-        // «στείλε μήνυμα στη Μαρία …», «στείλε sms στον Νίκο …», «στείλε ένα viber στη Μαρία …»
-        Regex("${LEAD}(?:στειλε|στειλτε|στειλω)\\s+(?:ενα\\s+)?(?:μηνυμα|μυνημα|sms|whatsapp|viber|γραπτο)(?:\\s+(?:στο|μεσω|με)\\s+(?:whatsapp|viber|sms))?\\s+(.+)$"),
+        // «στείλε μήνυμα στη Μαρία …», «στείλε sms στον Νίκο …»
+        Regex("${LEAD}(?:στειλε|στειλτε|στειλω)\\s+(?:ενα\\s+)?(?:μηνυμα|μυνημα|sms|γραπτο)(?:\\s+(?:στο|μεσω|με)\\s+sms)?\\s+(.+)$"),
         // «στείλε στη Μαρία μήνυμα …»
         Regex("${LEAD}(?:στειλε|στειλτε|στειλω)\\s+((?:στον|στην|στη|στο|σε)\\s+.+)$"),
         // «γράψε στη Μαρία …»
@@ -49,7 +45,7 @@ object Messaging {
 
     /** Where the body starts when it is said: "that", "saying", «ότι», «πως», a colon. */
     private val SEPARATOR = Regex("\\s*(?::|,|\\s(?:that|saying|and say|and tell (?:him|her|them)|to say|οτι|πωσ|και πεσ (?:του|τησ|τουσ)|να (?:του|τησ|τουσ) πεισ))\\s+")
-    private val APP_WORD = Regex("(?:^|\\s)(?:on|via|through|by|in|στο|μεσω|με|σε)\\s+(?:whatsapp|viber|sms|text)(?=\\s|$)|(?:^|\\s)(?:μηνυμα|μυνημα|sms|whatsapp|viber)(?=\\s|$)")
+    private val APP_WORD = Regex("(?:^|\\s)(?:on|via|through|by|in|στο|μεσω|με|σε)\\s+(?:sms|text)(?=\\s|$)|(?:^|\\s)(?:μηνυμα|μυνημα|sms)(?=\\s|$)")
     private val LEADING = setOf("to", "στον", "στην", "στη", "στο", "σε", "τον", "την", "τη", "του", "τησ", "my", "the")
 
     /** "Text Maria I'm running late" → MessageRequest. Null when it isn't a message request. */
@@ -58,13 +54,8 @@ object Messaging {
         val n = VoiceParser.normalize(raw)
         val greek = Assistant.isGreek(raw)
         val m = EN.firstNotNullOfOrNull { it.find(n) } ?: EL.firstNotNullOfOrNull { it.find(n) } ?: return null
-        val app = when {
-            Regex("whatsapp|γουατσαπ").containsMatchIn(n) -> MessageApp.WHATSAPP
-            Regex("viber|βαιμπερ").containsMatchIn(n) -> MessageApp.VIBER
-            else -> MessageApp.SMS
-        }
         // «Στείλε στον Νίκο το αρχείο» is not a message: without an app word, only «γράψε» counts.
-        if (m.value.let { v -> EL[1].matches(v) && !Regex("μηνυμα|μυνημα|sms|whatsapp|viber|γραπτο").containsMatchIn(v) }) return null
+        if (m.value.let { v -> EL[1].matches(v) && !Regex("μηνυμα|μυνημα|sms|γραπτο").containsMatchIn(v) }) return null
         // "send Maria a text saying hi": the name is group 1, the body group 2.
         val g1 = m.groups[1] ?: return null
         val g2 = if (m.groups.size > 2) m.groups[2] else null
@@ -72,21 +63,21 @@ object Messaging {
         if (g2 != null) {
             val name = stripLeading(stripAppWords(first))
             val body = cleanBody(raw.substring(g2.range.first, g2.range.last + 1).replace(Regex("^(?i)(?:saying|that|to say)\\s+"), ""))
-            return MessageRequest("$name ${body.orEmpty()}".trim(), name, body, app, greek)
+            return MessageRequest("$name ${body.orEmpty()}".trim(), name, body, greek)
         }
         val sep = SEPARATOR.find(VoiceParser.normalize(first))
         if (sep != null && sep.range.first > 0) {
             val name = stripLeading(stripAppWords(first.substring(0, sep.range.first)))
             if (name.isBlank()) return null
             val body = cleanBody(first.substring(sep.range.last + 1))
-            return MessageRequest("$name ${body.orEmpty()}".trim(), name, body, app, greek)
+            return MessageRequest("$name ${body.orEmpty()}".trim(), name, body, greek)
         }
         // No split word: app words can only sit around the name, in the first few words.
         val words = first.trim().split(Regex("\\s+"))
         val rest = (stripAppWords(words.take(4).joinToString(" ")) + " " + words.drop(4).joinToString(" ")).trim()
         val clean = stripLeading(rest)
         if (clean.isBlank() || VoiceParser.normalize(clean) in setOf("me", "μου", "it")) return null
-        return MessageRequest(clean, app = app, greek = greek)
+        return MessageRequest(clean, greek = greek)
     }
 
     private fun stripAppWords(s: String): String {
@@ -164,69 +155,17 @@ object Messaging {
         return body.draft.title in setOf("Reminder", "Υπενθύμιση") && VoiceParser.normalize(split.body).let { "reminder" !in it && "υπενθυμιση" !in it }
     }
 
-    /** WhatsApp's package: the draft is handed to this app only, never to a browser. */
-    const val WHATSAPP_PACKAGE = "com.whatsapp"
-    const val VIBER_PACKAGE = "com.viber.voip"
-
-    /**
-     * WhatsApp's own app link (whatsapp://), not a wa.me web address: no browser can open it, and
-     * the intent is also tied to [WHATSAPP_PACKAGE], so the number and text stay on the phone.
-     */
-    fun whatsappUri(number: String, body: String): String =
-        "whatsapp://send?phone=${international(number)}&text=${encode(body)}"
-
-    fun viberUri(body: String): String = "viber://forward?text=${encode(body)}"
-
-    /** Percent-encoding for a URI query value (UTF-8, spaces as %20). */
-    fun encode(s: String): String =
-        java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
-
-    /** Whether the chosen app may be used, from Settings → Messages. SMS always may. */
-    fun isAllowed(app: MessageApp, whatsappOn: Boolean, viberOn: Boolean) = when (app) {
-        MessageApp.SMS -> true
-        MessageApp.WHATSAPP -> whatsappOn
-        MessageApp.VIBER -> viberOn
-    }
-
-    /** "WhatsApp is off": said when you ask for an app that is turned off in Settings. */
-    fun appOffSpeech(app: MessageApp, greek: Boolean): String {
-        val name = appName(app, greek)
-        return if (greek) "Το $name είναι απενεργοποιημένο. Ενεργοποιήστε το στις Ρυθμίσεις → Μηνύματα, ή πείτε «στείλε μήνυμα» για SMS."
-        else "$name is turned off. Turn it on in Settings → Messages, or say \"text\" to send an SMS."
-    }
-
-    /** Greek mobile numbers saved without a country code get +30, for WhatsApp links. */
-    fun international(number: String, defaultCountry: String = "30"): String {
-        val d = number.filter { it.isDigit() || it == '+' }
-        return when {
-            d.startsWith("+") -> d.drop(1)
-            d.startsWith("00") -> d.drop(2)
-            d.length == 10 && (d.startsWith("69") || d.startsWith("2")) -> defaultCountry + d
-            else -> d
-        }
-    }
-
     // ---------------- what Vektor says ----------------
-    fun appName(app: MessageApp, greek: Boolean) = when (app) {
-        MessageApp.SMS -> if (greek) "μήνυμα" else "text"
-        MessageApp.WHATSAPP -> "WhatsApp"
-        MessageApp.VIBER -> "Viber"
-    }
-
-    fun confirmSpeech(c: Contact, body: String, app: MessageApp, greek: Boolean) = when (app) {
-        MessageApp.SMS -> if (greek) "Μήνυμα προς ${c.name}: «$body». Να το στείλω;" else "Text to ${c.name}: \"$body\". Shall I send it?"
-        else -> if (greek) "${appName(app, true)} προς ${c.name}: «$body». Να ανοίξω το ${appName(app, true)} για να το στείλετε;"
-        else "${appName(app, false)} to ${c.name}: \"$body\". Shall I open ${appName(app, false)} so you can send it?"
-    }
+    fun confirmSpeech(c: Contact, body: String, greek: Boolean) =
+        if (greek) "Μήνυμα προς ${c.name}: «$body». Να το στείλω;" else "Text to ${c.name}: \"$body\". Shall I send it?"
 
     fun askBodySpeech(c: Contact, greek: Boolean) = if (greek) "Τι να γράψω στον/στην ${c.name};" else "What should I say to ${c.name}?"
 
     fun sentSpeech(c: Contact, greek: Boolean) = if (greek) "Στάλθηκε στον/στην ${c.name}." else "Sent to ${c.name}."
 
-    fun openedSpeech(c: Contact, app: MessageApp, greek: Boolean) = when (app) {
-        MessageApp.VIBER -> if (greek) "Άνοιξα το Viber με το μήνυμα έτοιμο. Διαλέξτε ${c.name} και πατήστε αποστολή." else "Viber is open with the message ready. Pick ${c.name} and press send."
-        else -> if (greek) "Άνοιξα τη συνομιλία με το μήνυμα έτοιμο. Πατήστε αποστολή." else "The chat is open with the message ready. Press send."
-    }
+    /** SMS permission refused: the Messages app opened with the text typed in. */
+    fun openedSpeech(greek: Boolean) =
+        if (greek) "Άνοιξα τα Μηνύματα με το κείμενο έτοιμο. Πατήστε αποστολή." else "Messages is open with the text ready. Press send."
 
     fun notFoundSpeech(rest: String, greek: Boolean) =
         if (greek) "Δεν βρήκα σε ποιον να το στείλω. Πείτε π.χ. «στείλε μήνυμα στη Μαρία ότι αργώ»."

@@ -197,17 +197,6 @@ fun SettingsScreen(
                 Hint("Automatic uses the compact layout when folded and the full one when unfolded.")
             }
 
-            Section("Messages") {
-                Hint("Messages go out as SMS. WhatsApp and Viber are off unless you turn them on here.")
-                RowDivider()
-                SwitchRow(
-                    "WhatsApp", "“WhatsApp Maria …” opens WhatsApp itself (never a browser) with the text ready; you press send there.",
-                    vm.whatsappEnabled, vm::changeWhatsapp,
-                )
-                RowDivider()
-                SwitchRow("Viber", "“Viber Maria …” opens Viber with the text ready; you pick the person and press send.", vm.viberEnabled, vm::changeViber)
-            }
-
             Section("Phone setup") {
                 StatusRow("Notifications allowed", status.notifications, "Allow", onFixNotifications)
                 StatusRow("Exact alarm timing", status.exactAlarms, "Allow", onFixExact)
