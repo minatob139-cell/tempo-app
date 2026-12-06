@@ -138,12 +138,13 @@ fun SmartModesSettings(compact: Boolean) {
         if (btDenied) SmartHint("Vektor needs the “Nearby devices” permission to notice your car. You can allow it in the phone's app settings.", warn = true)
         if (car) {
             SmartDivider()
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { pickCar = true }.padding(vertical = 6.dp)) {
-                Column(Modifier.weight(1f)) {
+            ActionRow(Modifier.fillMaxWidth().clickable { pickCar = true }.padding(vertical = 6.dp), text = {
+                Column {
                     Text("Your car", style = MaterialTheme.typography.bodyLarge)
                     Text(carName ?: "Not chosen yet", style = MaterialTheme.typography.bodyMedium, color = if (carName == null) Tempo.Amber else Tempo.Muted)
                 }
-                TextButton(onClick = { pickCar = true }) { Text(if (carName == null) "Choose" else "Change") }
+            }) {
+                TextButton(onClick = { pickCar = true }) { Text(if (carName == null) "Choose" else "Change", maxLines = 1, softWrap = false) }
             }
         }
     }
