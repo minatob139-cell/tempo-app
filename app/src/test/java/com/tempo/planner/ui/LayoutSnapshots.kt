@@ -383,7 +383,7 @@ class LayoutSnapshots(private val c: Cfg) {
         }
         shot("overlay_message") {
             val maria = com.tempo.planner.core.Contact("1", "Μαρία Ιωάννου-Παπαγεωργοπούλου", listOf(com.tempo.planner.core.Contact.Phone("+30 694 412 3456", mobile = true)))
-            val m = PendingMessage(maria, "+30 694 412 3456", "Θα αργήσω 10 λεπτά, ξεκινήστε χωρίς εμένα και τα λέμε στη σύσκεψη", com.tempo.planner.core.MessageApp.SMS)
+            val m = PendingMessage(maria, "+30 694 412 3456", "Θα αργήσω 10 λεπτά, ξεκινήστε χωρίς εμένα και τα λέμε στη σύσκεψη")
             AssistantOverlay(Dictation.State.Idle, OrbState.SPEAKING, Convo(heard = "Στείλε μήνυμα στη Μαρία ότι θα αργήσω 10 λεπτά", reply = "Μήνυμα προς Μαρία Ιωάννου-Παπαγεωργοπούλου: «Θα αργήσω 10 λεπτά». Να το στείλω;", message = m), "el", c.cover, {}, {}, null, {}, {}, { _, _ -> })
         }
         shot("alert_sound_picker") {

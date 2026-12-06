@@ -84,7 +84,7 @@ Check that the feeds still work: `TEMPO_LIVE_FEEDS=1 ./gradlew testDebugUnitTest
 - A time or a day in the request makes it a reminder, not a call ("call the bank on Friday"). «Πάρε τη Μαρία» is "loose" (it can also mean take/buy): if no contact fits, it's understood as a normal request.
 - READ_CONTACTS is asked the first time you ask to call someone, CALL_PHONE the first time a call is placed (once). Without CALL_PHONE the dialler opens with the number filled in.
 - Reminder notifications whose title is a call get a **Call** button (`Notifications.callAction`).
-- Messages: `core/Messaging.kt` parses "text Maria …" / «στείλε μήνυμα στη Μαρία ότι …». Without a split word ("that", «ότι»), the name is the longest start (up to 3 words) that is a contact. Every message is read back and waits for a yes or Send. SMS via SmsManager (SEND_SMS asked once; otherwise Messages opens prefilled). WhatsApp: `wa.me/<number>?text=` (Greek numbers without a country code get +30). Viber: `viber://forward?text=` (Viber can't be pointed at a person).
+- Messages: `core/Messaging.kt` parses "text Maria …" / «στείλε μήνυμα στη Μαρία ότι …». Without a split word ("that", «ότι»), the name is the longest start (up to 3 words) that is a contact. Every message is read back and waits for a yes or Send. SMS via SmsManager (SEND_SMS asked once; otherwise Messages opens prefilled). SMS only: WhatsApp/Viber support was removed in 0.6.4 (old `whatsappEnabled`/`viberEnabled` preference keys, if present, are simply unused).
 
 ---
 
@@ -103,6 +103,9 @@ Voice routing order (MainViewModel.onUtterance, mirrored in VoiceCommandsTest): 
 ## How reminders work
 
 - One exact alarm per entry for its **next** reminder; when it fires, the notification is posted and the following occurrence is armed.
+- Late alarms (Doze) catch up: `core/ReminderCatchUp.missedDates` lists dates whose alerts fell due between the fired trigger and now (max 12 h old, max 3 days); each is posted once. `Prefs.alarmWatermark` (device-only) records the latest fired trigger / reschedule; on BOOT_COMPLETED `Reminders.catchUpAfterRestart` posts what fell due while the phone was off.
+- `Prefs.alarmClockTiming` (Settings → Reminders → Never late, off): entry and snooze alarms use `setAlarmClock` (never deferred in Doze; shows the alarm icon). Otherwise `setExactAndAllowWhileIdle` (USE_EXACT_ALARM).
+- "Hide details on lock screen": the notification itself carries only the `Privacy.*Text` wording (not just the publicVersion), because Android shows the publicVersion only when the phone's own setting hides sensitive content.
 - High-importance "Reminders" channel: sound + vibration, shown on the lock and cover screens, with **Done** and **Snooze 10 min**. Your sound, vibration and Do-Not-Disturb settings still apply.
 - Restored after a restart, app update, time or time-zone change, and whenever you open the app.
 

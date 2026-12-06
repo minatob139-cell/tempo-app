@@ -16,7 +16,6 @@ import com.tempo.planner.core.CallRequest
 import com.tempo.planner.core.Calling
 import com.tempo.planner.core.Contact
 import com.tempo.planner.core.ContactMatch
-import com.tempo.planner.core.MessageApp
 import com.tempo.planner.core.MessageRequest
 import com.tempo.planner.core.Messaging
 import com.tempo.planner.core.SmsOutcome
@@ -123,7 +122,7 @@ data class Convo(
 )
 
 /** A message read back to you, sent only after a yes or a tap on Send. */
-data class PendingMessage(val contact: Contact, val number: String, val body: String, val app: MessageApp)
+data class PendingMessage(val contact: Contact, val number: String, val body: String)
 
 /** One-shot request to the activity for weather, places, birthdays and the Clock app. */
 sealed interface ExtraEffect {
@@ -150,7 +149,7 @@ data class UiMessage(val text: String, val action: String? = null, val onAction:
 sealed interface CallEffect {
     /** Ask for the contacts permission, then carry on with [request]. */
     data class NeedContacts(val request: CallRequest, val heard: String, val message: MessageRequest? = null) : CallEffect
-    /** Send the SMS, or open WhatsApp / Viber with it ready. */
+    /** Send the SMS (or open Messages with it ready if SMS permission was refused). */
     data class Send(val message: PendingMessage, val greek: Boolean, val id: Long = System.nanoTime()) : CallEffect
     /** Place the call (or open the dialler). */
     data class Dial(val number: String, val id: Long = System.nanoTime()) : CallEffect
@@ -164,9 +163,15 @@ private sealed interface FollowUp {
     data object ConfirmSave : FollowUp
     data object ConfirmWrap : FollowUp
     /** "Which Maria?" — then call her, or (with [body]) write to her. */
-    data class PickContact(val said: String, val choices: List<Contact>, val body: String? = null, val app: MessageApp? = null) : FollowUp
+    data class PickContact(
+        val said: String,
+        val choices: List<Contact>,
+        val body: String? = null,
+        /** True while writing a message (otherwise the pick is for a call). */
+        val forMessage: Boolean = false,
+    ) : FollowUp
     data class ConfirmCall(val contact: Contact) : FollowUp
-    data class MessageBody(val contact: Contact, val app: MessageApp) : FollowUp
+    data class MessageBody(val contact: Contact) : FollowUp
     data class ConfirmMessage(val message: PendingMessage) : FollowUp
     /** "Set an alarm" → "What time?" */
     data object AlarmTime : FollowUp
@@ -204,6 +209,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var readBack by mutableStateOf(prefs.readBack)
         private set
     var notifyAtStart by mutableStateOf(prefs.notifyAtStart)
+        private set
+    var alarmClockTiming by mutableStateOf(prefs.alarmClockTiming)
         private set
     var briefingEnabled by mutableStateOf(prefs.briefingEnabled)
         private set
@@ -263,6 +270,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun changeTaskReminderTime(t: LocalTime) { taskReminderTime = t; prefs.taskReminderTime = t }
     fun changeAutoSave(b: Boolean) { autoSave = b; prefs.autoSave = b }
     fun changeReadBack(b: Boolean) { readBack = b; prefs.readBack = b }
+    fun changeAlarmClockTiming(b: Boolean) {
+        alarmClockTiming = b; prefs.alarmClockTiming = b
+        Reminders.rescheduleAll(getApplication())
+    }
     fun changeNotifyAtStart(b: Boolean) {
         notifyAtStart = b; prefs.notifyAtStart = b
         Reminders.rescheduleAll(getApplication())
@@ -350,7 +361,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 when {
                     c != null -> {
                         retries = 0
-                        if (fu.app != null) writeTo(c, fu.body.orEmpty(), fu.app, heard = text, greek = greek) else dial(c, heard = text, greek = greek)
+                        if (fu.forMessage) writeTo(c, fu.body.orEmpty(), heard = text, greek = greek) else dial(c, heard = text, greek = greek)
                         return
                     }
                     Assistant.isNo(text) -> { retries = 0; convo = null; say(if (greek) "Εντάξει." else "Okay.", greek); return }
@@ -365,7 +376,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             is FollowUp.MessageBody -> when {
                 Assistant.isNo(text) && text.trim().split(Regex("\\s+")).size <= 2 -> { convo = null; say(if (greek) "Εντάξει." else "Okay.", greek); return }
-                else -> { writeTo(fu.contact, text.trim().replaceFirstChar { it.uppercaseChar() }, fu.app, heard = text, greek = greek); return }
+                else -> { writeTo(fu.contact, text.trim().replaceFirstChar { it.uppercaseChar() }, heard = text, greek = greek); return }
             }
             is FollowUp.ConfirmMessage -> when {
                 // Only a clear yes sends: "okay, don't send it" must never send.
@@ -962,9 +973,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         when (val m = Calling.find(split.name, contacts)) {
-            is ContactMatch.One -> writeTo(m.contact, split.body, req.app, heard, greek)
+            is ContactMatch.One -> writeTo(m.contact, split.body, heard, greek)
             is ContactMatch.Several -> {
-                followUp = FollowUp.PickContact(split.name, m.contacts, split.body, req.app)
+                followUp = FollowUp.PickContact(split.name, m.contacts, split.body, forMessage = true)
                 val q = Calling.whichSpeech(split.name, m.contacts, greek)
                 convo = Convo(heard = heard, reply = q, contacts = m.contacts)
                 say(q, greek, listenAfter = true)
@@ -978,7 +989,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Who is settled: ask what to say if nothing was said yet, otherwise read it back. */
-    private fun writeTo(c: Contact, body: String, app: MessageApp, heard: String, greek: Boolean) {
+    private fun writeTo(c: Contact, body: String, heard: String, greek: Boolean) {
         val number = c.bestNumber
         if (number == null) {
             followUp = null
@@ -986,15 +997,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         if (body.isBlank()) {
-            followUp = FollowUp.MessageBody(c, app)
+            followUp = FollowUp.MessageBody(c)
             val q = Messaging.askBodySpeech(c, greek)
             convo = Convo(heard = heard, reply = q)
             say(q, greek, listenAfter = true)
             return
         }
-        val pm = PendingMessage(c, number, body, app)
+        val pm = PendingMessage(c, number, body)
         followUp = FollowUp.ConfirmMessage(pm)
-        val q = Messaging.confirmSpeech(c, body, app, greek)
+        val q = Messaging.confirmSpeech(c, body, greek)
         convo = Convo(heard = heard, reply = q, message = pm)
         // Always asked out loud, even with Talk back off: nothing is sent without a yes.
         effect = SpeakEffect(q, greek, listenAfter = true)
@@ -1003,8 +1014,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Tapped "Which Maria?" while writing a message. */
     fun pickForMessage(c: Contact) {
         val fu = followUp as? FollowUp.PickContact ?: return dial(c)
-        val app = fu.app ?: return dial(c)
-        writeTo(c, fu.body.orEmpty(), app, heard = convo?.heard.orEmpty(), greek = greekUi)
+        if (!fu.forMessage) return dial(c)
+        writeTo(c, fu.body.orEmpty(), heard = convo?.heard.orEmpty(), greek = greekUi)
     }
 
     /** The yes: tapped Send, or said "yes". */
@@ -1018,7 +1029,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun messageDone(m: PendingMessage, sent: Boolean, opened: Boolean, greek: Boolean) {
         val t = when {
             sent -> Messaging.sentSpeech(m.contact, greek)
-            opened -> Messaging.openedSpeech(m.contact, m.app, greek)
+            opened -> Messaging.openedSpeech(greek)
             else -> if (greek) "Δεν μπόρεσα να στείλω το μήνυμα." else "I couldn't send the message."
         }
         convo = Convo(heard = convo?.heard.orEmpty(), reply = t, failed = !sent && !opened)

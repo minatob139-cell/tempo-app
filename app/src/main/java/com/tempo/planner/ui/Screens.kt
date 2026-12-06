@@ -646,15 +646,11 @@ fun AssistantOverlay(
                         }
                     }
                 }
-                // A message waiting for your yes: who, which app, the text, Send / Cancel.
+                // A message waiting for your yes: who, the text, Send / Cancel.
                 convo?.message?.let { m ->
                     PremiumCard(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            val via = when (m.app) {
-                                com.tempo.planner.core.MessageApp.SMS -> "SMS"
-                                com.tempo.planner.core.MessageApp.WHATSAPP -> "WhatsApp"
-                                com.tempo.planner.core.MessageApp.VIBER -> "Viber"
-                            }
+                            val via = "SMS"
                             Text(
                                 (if (language == "el") "ΠΡΟΣ " else "TO ") + m.contact.name.uppercase() + " · " + via,
                                 style = MaterialTheme.typography.labelSmall, color = Tempo.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -663,8 +659,7 @@ fun AssistantOverlay(
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(onClick = { onSend(m) }, modifier = Modifier.heightIn(min = 48.dp)) {
                                     Text(
-                                        if (m.app == com.tempo.planner.core.MessageApp.SMS) (if (language == "el") "Αποστολή" else "Send")
-                                        else (if (language == "el") "Άνοιγμα $via" else "Open $via"),
+                                        if (language == "el") "Αποστολή" else "Send",
                                         maxLines = 1,
                                     )
                                 }

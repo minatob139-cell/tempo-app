@@ -28,6 +28,12 @@ Every change that reaches the `main` branch is built automatically by GitHub Act
 
 Updates install over each other only because every release is signed with the same permanent key. Never uninstall to "fix" an update: uninstalling deletes the schedule. Make a backup first (Settings → Backup & privacy).
 
+### New in 0.6.4
+- **Messages are SMS only.** WhatsApp and Viber drafts are gone, so a message's number and text can never reach a chat app's web page.
+- **Late reminders catch up.** If Android holds an alert back while the phone sleeps, anything that fell due in the meantime is still shown instead of skipped. After the phone was switched off, reminders that fell due while it was off (up to 12 hours back) are shown when it starts again.
+- **Never late** (Settings → Reminders, off): reminders are set like alarm-clock alarms, which Android never holds back. The phone shows an alarm icon while one is waiting.
+- **Hide details on lock screen** now hides the title, place and notes whatever the phone's own lock-screen setting is.
+
 ### New in 0.6.3
 - **Reminder text** shows the right "starts in" time on the night the clocks change, on the phone and the cover screen.
 - **Restore:** if the settings can't be saved, Vektor says so and finishes the restore the next time it opens.
@@ -82,7 +88,7 @@ Matte black, warm off-white text and one safety-orange signal colour, used only 
 - **Tell it:** "Call with Visa next Tuesday at 3 pm, remind me 30 minutes before", "Add a task to follow up with the partner on Friday", «Θύμισέ μου αύριο στις 9 να καλέσω τον πελάτη».
 - **Ask it:** "What's next?", "What do I have tomorrow?", "Am I free tomorrow at 3?", «Τι έχω αύριο;», "What's the news?", «Τι νέα;».
 - **Call people:** "Call Maria", «Πάρε τον Νίκο τηλέφωνο». Vektor finds them in your contacts in Greek or English (Nikos finds Νίκος and the other way round, Νίκο / της Μαρίας too) and dials. If two people fit, it asks which one. "Remind me to call Nikos at 5" gives a reminder with a **Call** button. The first time, Android asks to let Vektor read contacts and make calls; say no to calls and it opens the dialler with the number ready instead. Contacts stay on the phone.
-- **Send messages:** "Text Maria that I'm running late", «Στείλε μήνυμα στη Μαρία ότι αργώ». Vektor reads the message back and sends it only after you say yes («ναι», "yes please", «μάλιστα») or tap **Send**. SMS goes out from the phone straight away (the first time Android asks; say no and Messages opens ready to send). Vektor shows **Sending…** and says **Sent** only once Android confirms it; if it fails (no signal, airplane mode) it says why. On a dual-SIM phone with no SIM chosen for texts, Messages opens so you can pick one. Say "WhatsApp Maria …" or «στείλε viber …» and that app opens with the text typed in: WhatsApp straight in Maria's chat, Viber asks you to pick her. You press send there, because those apps don't let other apps send for you.
+- **Send messages:** "Text Maria that I'm running late", «Στείλε μήνυμα στη Μαρία ότι αργώ». Vektor reads the message back and sends it only after you say yes («ναι», "yes please", «μάλιστα») or tap **Send**. SMS goes out from the phone straight away (the first time Android asks; say no and Messages opens ready to send). Vektor shows **Sending…** and says **Sent** only once Android confirms it; if it fails (no signal, airplane mode) it says why. On a dual-SIM phone with no SIM chosen for texts, Messages opens so you can pick one. Messages go out as SMS only.
 - **Weather:** "What's the weather tomorrow?", "Do I need an umbrella?", «Τι καιρό θα κάνει αύριο;», «Θα βρέξει;». The first time, Android asks for your rough location.
 - **Lists and notes:** "Add milk and eggs to the shopping list", "Read me my shopping list", "Remove milk from the shopping list", «Βάλε γάλα στη λίστα για ψώνια». Any list you name works ("add passport to my packing list"). Notes: "Note: Nikos' new number is …", «Σημείωση: …», "Read me my notes". Tap the **list button** at the top of the main screen to see, add or delete by hand.
 - **Timers and alarms:** "Timer 10 minutes", "Wake me up at 7", «Χρονόμετρο 10 λεπτά», «Ξύπνα με στις 7». They go to the phone's Clock app, so they ring even if Vektor is closed. An alarm time without am/pm is in the morning ("wake me at 7" = 07:00). If you stop a timer in the Clock app, clear it from Vektor with the **✕** on the Timer tile or say "cancel the timer" / «ακύρωσε το χρονόμετρο» (Vektor also opens the Clock app's timers).
@@ -105,7 +111,7 @@ Vektor opens on a grid of live tiles: **Next up** (with **Running late**, **Dire
 - Busy days stay short: lists show the first few items and a **Show N more** button; today starts at the first appointment that has not finished.
 - **Repeats:** daily, chosen weekdays, monthly ("every first Monday", "on the 5th of every month").
 - **Several reminders** per appointment, plus an optional **"Starting now"** notification for every appointment (Settings → Reminders, on by default).
-- Reminders fire on time with sound and vibration, also on the cover screen, with **Done** and **Snooze 10 min**. They survive restarts, updates and time-zone changes.
+- Reminders fire on time with sound and vibration, also on the cover screen, with **Done** and **Snooze 10 min**. They survive restarts, updates and time-zone changes. If Android delays one while the phone sleeps, the alerts that fell due meanwhile are still shown; turn on **Never late** (Settings → Reminders) for alarm-clock timing.
 
 ### Morning game plan
 At the time you choose, a notification with today's plan. Tap **Read aloud** (or say "What's my game plan?", "Brief me", «Ενημέρωσέ με») and Vektor speaks a short plan: how many meetings, the big one, your free hours, tasks, and promises due today or tomorrow. With **Weather in the briefing** on (Settings → Weather), it starts with today's weather and tells you when to take an umbrella ("Light rain from about 18:00, so take an umbrella"); the notification shows it too. With **News in the briefing** on, 3 economy and 3 world headlines follow (see *Privacy and safety*). Say "more news" / «κι άλλα» for the next 3 + 3.
@@ -134,7 +140,7 @@ Each kind of alert can have its own sound, so you know what it is without lookin
 - **Restore:** pick the file, type the password. It replaces what is on the phone (schedule, lists, notes, place reminders and settings, as one set) and re-arms all reminders. Phone-only settings such as the app lock stay as they are. If the phone switches off mid-restore, or the settings can't be saved, Vektor finishes it the next time it opens. A wrong password changes nothing.
 - **Monthly backup reminder** (on).
 - **Lock with fingerprint or face** (off): asks when you open Vektor; PIN works too. Reminders and the widget keep working while locked.
-- **Hide details on lock screen** (off): the locked phone, cover screen and widget show "Appointment at 15:00" instead of the title.
+- **Hide details on lock screen** (off): notifications, the cover screen and the widget show only "Appointment at 15:00", never the title, place or notes, whatever the phone's own lock-screen setting is. Open Vektor to see the details.
 
 ---
 
@@ -153,6 +159,7 @@ Checked on the tall main screen and the small cover screen, with display zoom in
 - **Place reminders** use the phone's own location service to notice arriving or leaving. Your position never leaves the phone, and it's only watched while a place reminder is waiting.
 - Lists, notes, timers and alarms stay on the phone (timers and alarms live in the phone's Clock app).
 - Backups are encrypted with your password; without it nobody can open them.
+- **First install:** the planner, reminders and voice work with Contacts, Phone, SMS and Location all denied. Each is asked only the first time you use the feature that needs it (calls, texts, weather, place reminders), and you can say no.
 - Permissions: notifications, microphone, exact alarms, internet (headlines and weather), contacts (calls, messages and birthdays), phone and SMS (only when you call or text), location (rough for the weather; "all the time" only for place reminders), alarms (handing timers to the Clock app), and Bluetooth only if you turn on Car mode.
 
 ---

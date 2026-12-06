@@ -255,24 +255,13 @@ fun App(vm: MainViewModel = viewModel()) {
             }
             is CallEffect.Send -> {
                 speaker.stop()
-                val m = e.message
-                if (m.app == com.tempo.planner.core.MessageApp.SMS) {
-                    val prefs = Prefs(ctx)
-                    if (!PhoneCalls.canSendSms(ctx) && !prefs.askedSendSms) {
-                        prefs.askedSendSms = true
-                        pendingSms = e
-                        smsLauncher.launch(Manifest.permission.SEND_SMS)
-                    } else sendSms(e)
-                } else {
-                    val opened = PhoneCalls.openChat(ctx, m.app, m.number, m.body)
-                    if (opened) vm.messageDone(m, sent = false, opened = true, greek = e.greek)
-                    else {
-                        // WhatsApp / Viber not installed: the Messages app instead.
-                        vm.message = UiMessage("${if (m.app == com.tempo.planner.core.MessageApp.WHATSAPP) "WhatsApp" else "Viber"} isn't installed. Opening Messages.")
-                        val sms = runCatching { ctx.startActivity(PhoneCalls.smsAppIntent(m.number, m.body)) }.isSuccess
-                        vm.messageDone(m, sent = false, opened = sms, greek = e.greek)
-                    }
-                }
+                // Messages go out as SMS only.
+                val prefs = Prefs(ctx)
+                if (!PhoneCalls.canSendSms(ctx) && !prefs.askedSendSms) {
+                    prefs.askedSendSms = true
+                    pendingSms = e
+                    smsLauncher.launch(Manifest.permission.SEND_SMS)
+                } else sendSms(e)
             }
             is CallEffect.Dial -> {
                 speaker.stop()

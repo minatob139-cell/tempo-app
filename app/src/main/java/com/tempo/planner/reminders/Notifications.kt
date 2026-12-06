@@ -420,8 +420,12 @@ object Notifications {
     }
 
     /**
-     * "Hide details on lock screen": the locked phone and the cover screen show only [publicText]
-     * (e.g. "Appointment at 15:00"); the full notification appears once the phone is unlocked.
+     * "Hide details on lock screen": the notification shows only [publicText] (e.g. "Appointment at 15:00").
+     *
+     * Android shows a notification's "public version" on the lock screen only when the phone's own setting
+     * hides sensitive content; with Samsung's default ("show content") the full text would still appear on
+     * the locked phone and the cover screen. So the notification itself carries no title, place or notes
+     * at all: nothing can leak whatever the phone's settings are. Tap it to see the details in Vektor.
      */
     private fun NotificationCompat.Builder.hideDetailsIfAsked(
         ctx: Context, channel: String, publicText: String, title: String = "Vektor",
@@ -434,6 +438,10 @@ object Notifications {
             .setColor(0xFF4F46E5.toInt())
             .build()
         return setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public)
+            .setContentTitle(title)
+            .setContentText(publicText)
+            .setStyle(null)
+            .setSubText(null)
     }
 
     private fun post(ctx: Context, id: Int, n: Notification) {

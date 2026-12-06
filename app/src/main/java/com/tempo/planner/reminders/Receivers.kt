@@ -11,6 +11,7 @@ import com.tempo.planner.location.Geofences
 import com.tempo.planner.data.Extras
 import com.tempo.planner.data.Prefs
 import com.tempo.planner.data.Repo
+import com.tempo.planner.core.ReminderCatchUp
 import com.tempo.planner.core.Wrap
 import com.tempo.planner.widget.TempoWidget
 import java.time.LocalDate
@@ -68,8 +69,15 @@ class ReminderReceiver : BroadcastReceiver() {
                 if (!intent.getBooleanExtra(Reminders.EXTRA_SNOOZED, false)) {
                     // Chain the next occurrence (recurring entries). Never re-fire the same trigger.
                     val trig = intent.getLongExtra(Reminders.EXTRA_TRIGGER, System.currentTimeMillis())
+                    Reminders.markAlive(ctx, trig)
                     val firedAt = java.time.Instant.ofEpochMilli(trig)
                     val now = java.time.Instant.now()
+                    // Fired late (phone asleep)? Show what fell due in the meantime instead of skipping it.
+                    val zone = java.time.ZoneId.systemDefault()
+                    val withStart = Reminders.effective(ctx, e)
+                    ReminderCatchUp.missedDates(withStart, firedAt, now, zone)
+                        .filter { it != date && !e.isDoneOn(it) }
+                        .forEach { Notifications.showReminder(ctx, e, it) }
                     Reminders.schedule(ctx, e, if (firedAt.isAfter(now)) firedAt else now)
                 }
             }
@@ -111,6 +119,10 @@ class ReminderReceiver : BroadcastReceiver() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Notifications.ensureChannel(ctx)
+        // Switched off or restarted: show reminders that fell due meanwhile (not after a clock change).
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == "android.intent.action.QUICKBOOT_POWERON") {
+            runCatching { Reminders.catchUpAfterRestart(ctx) }
+        }
         Reminders.rescheduleAll(ctx)
         TempoWidget.refresh(ctx)
         // The phone forgets geofences on restart: set the place reminders up again.

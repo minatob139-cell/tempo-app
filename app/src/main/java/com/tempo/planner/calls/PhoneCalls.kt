@@ -16,7 +16,6 @@ import android.os.Looper
 import android.telephony.SmsManager
 import android.telephony.SubscriptionManager
 import com.tempo.planner.core.Contact
-import com.tempo.planner.core.MessageApp
 import com.tempo.planner.core.Messaging
 import com.tempo.planner.core.SmsFailure
 import com.tempo.planner.core.SmsOutcome
@@ -142,21 +141,4 @@ object PhoneCalls {
     /** The Messages app, with the number and the text filled in: you press send. */
     fun smsAppIntent(number: String, body: String): Intent =
         Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)).putExtra("sms_body", body).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-
-    /**
-     * WhatsApp opens straight in that person's chat with the text typed in. Viber can't be pointed at a
-     * person from outside, so it opens with the text ready and you pick who to send it to.
-     */
-    fun chatAppIntent(app: MessageApp, number: String, body: String): Intent = when (app) {
-        MessageApp.WHATSAPP -> Intent(
-            Intent.ACTION_VIEW,
-            Uri.parse("https://wa.me/${Messaging.international(number)}?text=${Uri.encode(body)}"),
-        )
-        MessageApp.VIBER -> Intent(Intent.ACTION_VIEW, Uri.parse("viber://forward?text=${Uri.encode(body)}"))
-        MessageApp.SMS -> smsAppIntent(number, body)
-    }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-
-    /** Opens the app; false if it isn't installed. */
-    fun openChat(ctx: Context, app: MessageApp, number: String, body: String): Boolean =
-        runCatching { ctx.startActivity(chatAppIntent(app, number, body)) }.isSuccess
 }
