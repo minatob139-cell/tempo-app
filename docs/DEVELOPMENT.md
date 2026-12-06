@@ -13,7 +13,7 @@ Releases are signed with a permanent key so updates install over each other. It 
 - `TEMPO_KEYSTORE_BASE64`: the keystore file, base64-encoded.
 - `TEMPO_KEY_PASSWORD`: its password (alias `tempo`).
 
-The workflow restores it to `keystore/tempo.jks` during the build only. Without the secrets the APK is signed with a debug key, which will not install over the current app. Keep a private copy of the keystore and password outside GitHub: if they are lost, the next version cannot update the installed app.
+The workflow restores it to `keystore/tempo.jks` during the build only. The release workflow refuses to run without both secrets (`TEMPO_REQUIRE_RELEASE_KEY=1` makes Gradle fail rather than fall back to the debug key), and before publishing it checks with `apksigner` that the APK has exactly one signer whose certificate SHA-256 is `EXPECTED_CERT_SHA256` in `build.yml` (`bd630a24…4d74`, CN=Tempo). Local builds without the key still use the debug key, which will not install over the released app. Keep a private copy of the keystore and password outside GitHub: if they are lost, the next version cannot update the installed app.
 
 ## Code layout
 ```

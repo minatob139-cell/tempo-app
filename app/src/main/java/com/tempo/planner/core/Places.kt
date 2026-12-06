@@ -205,3 +205,65 @@ object ContactBirthdays {
         return Change(upserts = upserts, deletes = deletes)
     }
 }
+
+// =====================================================================
+// Is the phone actually watching? (saved ≠ armed)
+// =====================================================================
+enum class FenceProblem { NO_PERMISSION, NO_PLACE_SET, LOCATION_OFF, TOO_MANY, TOO_FREQUENT, OTHER }
+
+/** Whether the phone accepted the geofences for the waiting place reminders. */
+sealed interface FenceState {
+    /** No place reminder waiting: nothing to watch. */
+    data object Idle : FenceState
+    /** Asked the phone; its answer hasn't come back yet. */
+    data object Arming : FenceState
+    data object Armed : FenceState
+    data class NotArmed(val why: FenceProblem) : FenceState
+}
+
+object FenceStatus {
+    // com.google.android.gms.location.GeofenceStatusCodes, kept here so this can be tested off the phone.
+    const val GEOFENCE_NOT_AVAILABLE = 1000
+    const val GEOFENCE_TOO_MANY_GEOFENCES = 1001
+    const val GEOFENCE_TOO_MANY_PENDING_INTENTS = 1002
+    const val GEOFENCE_INSUFFICIENT_LOCATION_PERMISSION = 1004
+    const val GEOFENCE_REQUEST_TOO_FREQUENT = 1005
+
+    fun problemFor(statusCode: Int): FenceProblem = when (statusCode) {
+        GEOFENCE_NOT_AVAILABLE -> FenceProblem.LOCATION_OFF
+        GEOFENCE_TOO_MANY_GEOFENCES, GEOFENCE_TOO_MANY_PENDING_INTENTS -> FenceProblem.TOO_MANY
+        GEOFENCE_INSUFFICIENT_LOCATION_PERMISSION -> FenceProblem.NO_PERMISSION
+        GEOFENCE_REQUEST_TOO_FREQUENT -> FenceProblem.TOO_FREQUENT
+        else -> FenceProblem.OTHER
+    }
+
+    /** The state for one reminder: a place that isn't set can't be armed, whatever the rest is. */
+    fun forReminder(r: PlaceReminder, placeSet: Boolean, state: FenceState): FenceState =
+        if (!placeSet) FenceState.NotArmed(FenceProblem.NO_PLACE_SET) else state
+
+    /** Short line under a saved place reminder: "Saved · watching" / "Saved · not active: Location is off". */
+    fun line(state: FenceState, greek: Boolean): String = when (state) {
+        FenceState.Armed -> if (greek) "Αποθηκεύτηκε · ενεργή" else "Saved · active"
+        FenceState.Arming, FenceState.Idle -> if (greek) "Αποθηκεύτηκε · ενεργοποίηση…" else "Saved · turning on…"
+        is FenceState.NotArmed -> (if (greek) "Αποθηκεύτηκε · δεν είναι ενεργή: " else "Saved · not active: ") + reason(state.why, greek)
+    }
+
+    fun reason(p: FenceProblem, greek: Boolean): String = if (greek) when (p) {
+        FenceProblem.NO_PERMISSION -> "η Τοποθεσία πρέπει να είναι «Να επιτρέπεται πάντα»"
+        FenceProblem.NO_PLACE_SET -> "ορίστε το μέρος στις Ρυθμίσεις"
+        FenceProblem.LOCATION_OFF -> "η Τοποθεσία του τηλεφώνου είναι κλειστή"
+        FenceProblem.TOO_MANY -> "το τηλέφωνο έχει φτάσει το όριο περιοχών"
+        FenceProblem.TOO_FREQUENT -> "πολλές αιτήσεις, δοκιμάστε σε λίγο"
+        FenceProblem.OTHER -> "το τηλέφωνο δεν τη δέχτηκε"
+    } else when (p) {
+        FenceProblem.NO_PERMISSION -> "Location must be “Allow all the time”"
+        FenceProblem.NO_PLACE_SET -> "set the place in Settings"
+        FenceProblem.LOCATION_OFF -> "the phone's Location is off"
+        FenceProblem.TOO_MANY -> "the phone's limit of watched places is reached"
+        FenceProblem.TOO_FREQUENT -> "too many requests, try again shortly"
+        FenceProblem.OTHER -> "the phone didn't accept it"
+    }
+
+    /** A retry can help (unlike a missing place, which needs Settings). */
+    fun canRetry(state: FenceState) = state is FenceState.NotArmed && state.why != FenceProblem.NO_PLACE_SET
+}

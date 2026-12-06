@@ -19,6 +19,8 @@ import com.tempo.planner.core.ContactMatch
 import com.tempo.planner.core.MessageApp
 import com.tempo.planner.core.MessageRequest
 import com.tempo.planner.core.Messaging
+import com.tempo.planner.core.SmsOutcome
+import com.tempo.planner.core.SmsStatus
 import com.tempo.planner.core.Change
 import com.tempo.planner.core.Commitments
 import com.tempo.planner.core.ClarOption
@@ -826,6 +828,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun placePoint(p: Place) = extras.point(p)
 
+    /** Ask the phone again to watch the places (after turning Location on, for example). */
+    fun retryPlaceReminders() {
+        Geofences.sync(getApplication<Application>())
+    }
+
     /** "Set home here": the phone's current position becomes home (or work). */
     fun setPlaceHere(p: Place) {
         val ctx = getApplication<Application>()
@@ -1018,6 +1025,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         say(t, greek)
     }
 
+    /** Shown while Android sends the text; the real result follows through [messageResult]. */
+    fun messageSending(m: PendingMessage, greek: Boolean) {
+        convo = Convo(heard = convo?.heard.orEmpty(), reply = SmsStatus.sendingSpeech(m.contact, greek))
+    }
+
+    /** Android's own answer for a text sent from the phone. */
+    fun messageResult(m: PendingMessage, outcome: SmsOutcome, greek: Boolean) {
+        val t = when (outcome) {
+            SmsOutcome.Sent -> Messaging.sentSpeech(m.contact, greek)
+            is SmsOutcome.Failed -> SmsStatus.failedSpeech(m.contact, outcome.reason, greek)
+            SmsOutcome.NoAnswer -> SmsStatus.noAnswerSpeech(m.contact, greek)
+        }
+        convo = Convo(heard = convo?.heard.orEmpty(), reply = t, failed = outcome !is SmsOutcome.Sent)
+        say(t, greek)
+    }
+
     fun cancelMessage() {
         if (followUp is FollowUp.ConfirmMessage) followUp = null
         convo = null
@@ -1058,18 +1081,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val items = Wrap.openItems(entries.value, LocalDate.now())
         convo = null
         wrapOpen = true
-        if (items.isNotEmpty()) followUp = FollowUp.ConfirmWrap
-        effect = SpeakEffect(Wrap.speech(items, greekUi), greekUi, listenAfter = items.isNotEmpty())
+        if (Wrap.movable(items).isNotEmpty()) followUp = FollowUp.ConfirmWrap
+        effect = SpeakEffect(Wrap.speech(items, greekUi), greekUi, listenAfter = Wrap.movable(items).isNotEmpty())
     }
 
     fun wrapMoveAll(spoken: Boolean = false, greek: Boolean = greekUi) {
         val items = Wrap.openItems(entries.value, LocalDate.now())
         wrapOpen = false
         followUp = null
-        if (items.isEmpty()) return
+        if (Wrap.movable(items).isEmpty()) return
         val (change, undo) = Wrap.moveAllToTomorrow(items, LocalDate.now())
         apply(change)
-        val t = Wrap.movedSpeech(items.size, greek)
+        val t = Wrap.movedSpeech(change.upserts.size, greek)
         message = UiMessage(t, "Undo") { apply(undo) }
         if (spoken) effect = SpeakEffect(t, greek, false)
     }

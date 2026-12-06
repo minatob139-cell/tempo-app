@@ -47,7 +47,6 @@ import com.tempo.planner.data.BackupContents
 import com.tempo.planner.data.BackupFile
 import com.tempo.planner.data.Repo
 import com.tempo.planner.data.SecurityPrefs
-import com.tempo.planner.reminders.Reminders
 import com.tempo.planner.widget.TempoWidget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -232,12 +231,8 @@ fun PrivacyBackupSettings(vm: MainViewModel) {
             confirmButton = {
                 TextButton(onClick = {
                     toRestore = null
-                    Repo.replaceAll(ctx, b.entries)
-                    sec.restoreSettings(b.settings)
-                    com.tempo.planner.data.Extras.reload(ctx)
-                    com.tempo.planner.location.Geofences.sync(ctx)
-                    Reminders.rescheduleAll(ctx)
-                    TempoWidget.refresh(ctx)
+                    // Schedule and settings are replaced as one set; finishes on next start if interrupted.
+                    com.tempo.planner.data.Restore.run(ctx, b)
                     // Reopen Tempo so every screen picks up the restored settings.
                     ctx.findActivity()?.let { act ->
                         act.startActivity(

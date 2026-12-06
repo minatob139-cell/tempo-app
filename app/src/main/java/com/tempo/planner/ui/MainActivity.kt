@@ -194,7 +194,7 @@ fun App(vm: MainViewModel = viewModel()) {
     }
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         statusTick++
-        if (ok) listen() else vm.message = UiMessage("Microphone permission is needed for voice. You can still type.")
+        if (ok) listen() else vm.message = UiMessage("Microphone permission is needed for voice. You can still type (typing never sends audio anywhere).")
     }
     val systemVoice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(vm::onUtterance)
@@ -224,8 +224,17 @@ fun App(vm: MainViewModel = viewModel()) {
     var pendingSms by remember { mutableStateOf<CallEffect.Send?>(null) }
     val sendSms: (CallEffect.Send) -> Unit = { e ->
         val m = e.message
-        if (PhoneCalls.canSendSms(ctx)) vm.messageDone(m, sent = PhoneCalls.sendSms(ctx, m.number, m.body), opened = false, greek = e.greek)
-        else {
+        if (PhoneCalls.canSendSms(ctx)) {
+            // "Sending…" until Android confirms each part; then Sent, or why it failed.
+            vm.messageSending(m, e.greek)
+            PhoneCalls.sendSms(ctx, m.number, m.body) { outcome ->
+                val noSim = outcome is com.tempo.planner.core.SmsOutcome.Failed &&
+                    outcome.reason == com.tempo.planner.core.SmsFailure.NO_DEFAULT_SIM
+                // Dual SIM with no SIM chosen for texts: the Messages app lets you pick one and send.
+                if (noSim) runCatching { ctx.startActivity(PhoneCalls.smsAppIntent(m.number, m.body)) }
+                vm.messageResult(m, outcome, e.greek)
+            }
+        } else {
             // No permission: the Messages app opens with everything filled in, you press send.
             val opened = runCatching { ctx.startActivity(PhoneCalls.smsAppIntent(m.number, m.body)) }.isSuccess
             vm.messageDone(m, sent = false, opened = opened, greek = e.greek)

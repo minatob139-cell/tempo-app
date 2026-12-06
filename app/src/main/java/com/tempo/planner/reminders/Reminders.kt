@@ -31,6 +31,9 @@ object Reminders {
     const val EXTRA_BRIEFING = "briefing"
     const val EXTRA_WRAP = "wrap"
     const val ACTION_WRAP_MOVE = "com.tempo.planner.action.WRAP_MOVE"
+    const val ACTION_WRAP_UNDO = "com.tempo.planner.action.WRAP_UNDO"
+    const val EXTRA_IDS = "ids"
+    const val EXTRA_DATES = "dates"
 
     private fun intent(ctx: Context, kind: String, id: String) =
         Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_FIRE).setData(Uri.parse("tempo://$kind/$id"))
@@ -44,12 +47,13 @@ object Reminders {
     fun fromMillis(m: Long): LocalDateTime = LocalDateTime.ofInstant(Instant.ofEpochMilli(m), ZoneId.systemDefault())
 
     /** (Re)schedule the next reminder of [e] after [after]. Cancels any previous alarm for it. */
-    fun schedule(ctx: Context, e: Entry, after: LocalDateTime = LocalDateTime.now()) {
+    fun schedule(ctx: Context, e: Entry, after: Instant = Instant.now()) {
         cancel(ctx, e.id, includeSnooze = false)
         // "Starting now" alert for every appointment (Settings → Reminders), without changing the stored entry.
         val eff = if (e.time != null && 0 !in e.reminders && Prefs(ctx).notifyAtStart) e.copy(reminders = e.reminders + 0) else e
-        val (date, at) = eff.nextReminder(after) ?: return
-        val millis = toMillis(at)
+        // Worked out on the real timeline (instants), so daylight-saving changes don't move alerts.
+        val (date, at) = eff.nextReminderAt(after, ZoneId.systemDefault()) ?: return
+        val millis = at.toEpochMilli()
         val i = intent(ctx, "entry", e.id)
             .putExtra(EXTRA_ID, e.id)
             .putExtra(EXTRA_DATE, date.toString())

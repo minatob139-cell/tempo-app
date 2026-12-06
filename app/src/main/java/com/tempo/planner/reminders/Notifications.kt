@@ -267,11 +267,15 @@ object Notifications {
         val style = NotificationCompat.InboxStyle()
         items.take(6).forEach { style.addLine("☐  " + it.entry.title) }
         if (items.size > 6) style.addLine(if (gr) "και ${items.size - 6} ακόμα" else "and ${items.size - 6} more")
+        // The button moves exactly the items listed here (never ones added later), and never promises.
+        val movable = Wrap.movable(items)
         val move = PendingIntent.getBroadcast(
-            ctx, 0, Intent(ctx, ReminderReceiver::class.java).setAction(Reminders.ACTION_WRAP_MOVE).setData(Uri.parse("tempo://wrap/move")),
+            ctx, 0, Intent(ctx, ReminderReceiver::class.java).setAction(Reminders.ACTION_WRAP_MOVE).setData(Uri.parse("tempo://wrap/move"))
+                .putExtra(Reminders.EXTRA_IDS, movable.map { it.entry.id }.toTypedArray())
+                .putExtra(Reminders.EXTRA_DATE, java.time.LocalDate.now().toString()),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val n = NotificationCompat.Builder(ctx, if (quiet) QUIET_CHANNEL else ch)
+        val b = NotificationCompat.Builder(ctx, if (quiet) QUIET_CHANNEL else ch)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(Wrap.title(gr))
             .setContentText(Wrap.summary(items, gr))
@@ -281,22 +285,47 @@ object Notifications {
             .setColor(0xFFFF5A1F.toInt())
             .setAutoCancel(true)
             .setContentIntent(openWrap(ctx))
-            .addAction(0, if (gr) "Όλα για αύριο" else "Move all to tomorrow", move)
-            .addAction(0, if (gr) "Έλεγχος" else "Review", openWrap(ctx))
+        if (movable.isNotEmpty()) b.addAction(0, if (gr) "Όλα για αύριο" else "Move all to tomorrow", move)
+        val n = b.addAction(0, if (gr) "Έλεγχος" else "Review", openWrap(ctx))
             .hideDetailsIfAsked(ctx, ch, "${items.size} open", title = Wrap.title(false))
             .build()
         post(ctx, WRAP_ID, n)
     }
 
-    fun showWrapDone(ctx: Context, count: Int) {
+    fun showWrapUndone(ctx: Context, count: Int) {
         ensureQuiet(ctx)
+        val gr = greek(ctx)
         val n = NotificationCompat.Builder(ctx, QUIET_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(Wrap.movedSpeech(count, greek(ctx)))
+            .setContentTitle(if (gr) "Αναιρέθηκε · $count πίσω στη θέση τους" else "Undone · $count back where they were")
             .setColor(0xFFFF5A1F.toInt())
             .setAutoCancel(true)
             .setTimeoutAfter(8000)
             .setContentIntent(openApp(ctx))
+            .build()
+        post(ctx, WRAP_ID, n)
+    }
+
+    /** "Moved 3 items to tomorrow" with Undo (puts each back on its earlier date). */
+    fun showWrapDone(ctx: Context, before: Map<String, java.time.LocalDate>, movedTo: java.time.LocalDate) {
+        ensureQuiet(ctx)
+        val gr = greek(ctx)
+        val ids = before.keys.toTypedArray()
+        val undo = PendingIntent.getBroadcast(
+            ctx, 0, Intent(ctx, ReminderReceiver::class.java).setAction(Reminders.ACTION_WRAP_UNDO).setData(Uri.parse("tempo://wrap/undo"))
+                .putExtra(Reminders.EXTRA_IDS, ids)
+                .putExtra(Reminders.EXTRA_DATES, ids.map { before.getValue(it).toString() }.toTypedArray())
+                .putExtra(Reminders.EXTRA_DATE, movedTo.toString()),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val n = NotificationCompat.Builder(ctx, QUIET_CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(Wrap.movedSpeech(before.size, gr))
+            .setColor(0xFFFF5A1F.toInt())
+            .setAutoCancel(true)
+            .setTimeoutAfter(60_000)
+            .setContentIntent(openApp(ctx))
+            .addAction(0, if (gr) "Αναίρεση" else "Undo", undo)
             .build()
         post(ctx, WRAP_ID, n)
     }
