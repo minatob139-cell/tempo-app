@@ -43,12 +43,12 @@ object TileMotion {
         return ((t.endsAt - nowMillis).toFloat() / total).coerceIn(0f, 1f)
     }
 
-    enum class BirthdayMotion { CANDLE, CONFETTI }
+    enum class BirthdayMotion { CAKE, PARTY }
 
-    /** Confetti on the day, a candle in the week before, nothing further off. */
+    /** A small cake in the week before; on the day the cake with confetti (PARTY); nothing further off. */
     fun birthday(daysToGo: Long): BirthdayMotion? = when (daysToGo) {
-        0L -> BirthdayMotion.CONFETTI
-        in 1L..7L -> BirthdayMotion.CANDLE
+        0L -> BirthdayMotion.PARTY
+        in 1L..7L -> BirthdayMotion.CAKE
         else -> null
     }
 

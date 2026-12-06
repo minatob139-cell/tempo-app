@@ -356,8 +356,8 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
             Tile(
                 modifier, onClick = b?.let { { vm.edit(it.first, it.second) } },
                 scene = when (party) {
-                    TileMotion.BirthdayMotion.CANDLE -> fun DrawScope.(t: Float) { candle(t) }
-                    TileMotion.BirthdayMotion.CONFETTI -> fun DrawScope.(t: Float) { confetti(t) }
+                    TileMotion.BirthdayMotion.CAKE -> fun DrawScope.(t: Float) { cake(t) }
+                    TileMotion.BirthdayMotion.PARTY -> fun DrawScope.(t: Float) { confetti(t); cake(t) }
                     null -> null
                 },
             ) {
@@ -365,7 +365,11 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
                 if (b == null) {
                     TileSmall("None in the next 30 days", maxLines = 2)
                 } else {
-                    Text(b.first.title, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        b.first.title, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        // Keep the name clear of the cake in the corner.
+                        modifier = Modifier.padding(end = if (party != null) 44.dp else 0.dp),
+                    )
                     TileSmall(PersonalDates.earlyText(b.second, today))
                 }
             }
@@ -555,7 +559,7 @@ fun DeckSettings(vm: MainViewModel) {
                         Column(Modifier.weight(1f).padding(end = 12.dp)) {
                             Text("Animated tiles", style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                "A quiet motion on each tile: the sky on Weather, a draining ring on Timer, a candle before a birthday. " +
+                                "A quiet motion on each tile: the sky on Weather, a draining ring on Timer, a cake before a birthday. " +
                                     "Only while Vektor is on screen; also off when Android's “Remove animations” is on.",
                                 style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted,
                             )

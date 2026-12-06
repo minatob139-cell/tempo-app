@@ -217,16 +217,26 @@ fun DrawScope.nowGlow(x: Float, t: Float) {
 }
 
 // ---------- birthday ----------
-/** A candle in the top-right corner whose flame flickers. */
-fun DrawScope.candle(t: Float) {
+/** A small two-tier cake in the top-right corner, with one candle whose flame flickers. */
+fun DrawScope.cake(t: Float) {
     val u = density
-    val x = size.width - 24 * u
-    val y = 26 * u
-    drawRect(Paper, Offset(x - 2 * u, y), Size(4 * u, 16 * u))
+    val cx = size.width - 30 * u
+    val base = 50 * u
+    // Plate
+    drawLine(paper(0.35f), Offset(cx - 18 * u, base), Offset(cx + 18 * u, base), 2 * u, StrokeCap.Round)
+    // Bottom tier with an orange band, top tier in orange with white icing drips
+    drawRoundRect(Paper, Offset(cx - 14 * u, base - 13 * u), Size(28 * u, 12 * u), CornerRadius(3 * u))
+    drawRect(orange(0.9f), Offset(cx - 14 * u, base - 8 * u), Size(28 * u, 2 * u))
+    drawRoundRect(Tempo.Orange, Offset(cx - 9 * u, base - 22 * u), Size(18 * u, 9 * u), CornerRadius(3 * u))
+    drawRoundRect(Paper, Offset(cx - 9 * u, base - 22 * u), Size(18 * u, 3 * u), CornerRadius(2 * u))
+    listOf(-6f, -1f, 4f).forEach { dx -> drawCircle(Paper, 1.4f * u, Offset(cx + dx * u, base - 19 * u)) }
+    // Candle and flame
+    drawRect(paper(0.9f), Offset(cx - 1.2f * u, base - 29 * u), Size(2.4f * u, 7 * u))
     val fl = 1f + 0.12f * sin(t * 9) + 0.08f * sin(t * 13.7f)
-    val fx = x + sin(t * 5) * 0.8f * u
-    drawOval(Tempo.Orange, Offset(fx - 2.4f * fl * u, y - 12 * fl * u), Size(4.8f * fl * u, 12 * fl * u))
-    drawOval(Color(0xE6FFB45A), Offset(x - 1.2f * u, y - 6.6f * u), Size(2.4f * u, 5.2f * u))
+    val fx = cx + sin(t * 5) * 0.6f * u
+    drawOval(orange(0.25f + 0.1f * sin(t * 3)), Offset(fx - 4.5f * u, base - 41 * u), Size(9 * u, 12 * u))
+    drawOval(Tempo.Orange, Offset(fx - 2f * fl * u, base - 30 * u - 9 * fl * u), Size(4 * fl * u, 9 * fl * u))
+    drawOval(Color(0xE6FFB45A), Offset(cx - 1f * u, base - 34 * u), Size(2f * u, 4f * u))
 }
 
 /** Confetti falling slowly through the tile, on the day itself. */

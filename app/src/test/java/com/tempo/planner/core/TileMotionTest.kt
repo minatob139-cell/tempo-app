@@ -58,9 +58,9 @@ class TileMotionTest {
     }
 
     @Test fun birthdayMotion() {
-        assertEquals(TileMotion.BirthdayMotion.CONFETTI, TileMotion.birthday(0))
-        assertEquals(TileMotion.BirthdayMotion.CANDLE, TileMotion.birthday(3))
-        assertEquals(TileMotion.BirthdayMotion.CANDLE, TileMotion.birthday(7))
+        assertEquals(TileMotion.BirthdayMotion.PARTY, TileMotion.birthday(0))
+        assertEquals(TileMotion.BirthdayMotion.CAKE, TileMotion.birthday(3))
+        assertEquals(TileMotion.BirthdayMotion.CAKE, TileMotion.birthday(7))
         assertNull(TileMotion.birthday(8))
     }
 
