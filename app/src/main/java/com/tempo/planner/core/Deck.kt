@@ -8,11 +8,13 @@ import org.json.JSONObject
 // =====================================================================
 
 /** One tile on the Deck. [wide] tiles take a whole row; the others sit two to a row. */
-enum class DeckTile(val wide: Boolean, val title: String) {
+enum class DeckTile(val wide: Boolean, val title: String, val addedAfter: String? = null) {
     NEXT(true, "Next up"),
     WEATHER(false, "Weather"),
     TIMER(false, "Timer"),
     TODAY(true, "Today"),
+    /** Replay today's morning brief; shows when it was missed. Added in 0.7: joins right after Today. */
+    BRIEF(true, "Morning brief", addedAfter = "TODAY"),
     SHOPPING(false, "Shopping list"),
     PROMISES(false, "Promises"),
     BIRTHDAY(false, "Birthdays"),
@@ -44,7 +46,7 @@ data class DeckLayout(val order: List<DeckTile> = DeckTile.values().toList(), va
     companion object {
         val DEFAULT = DeckLayout()
 
-        /** Unknown names are skipped; tiles added in a later version join at the end. */
+        /** Unknown names are skipped; tiles added in a later version join at the end (or after [DeckTile.addedAfter]). */
         fun decode(s: String?): DeckLayout {
             if (s.isNullOrBlank()) return DEFAULT
             val order = mutableListOf<DeckTile>()
@@ -56,7 +58,12 @@ data class DeckLayout(val order: List<DeckTile> = DeckTile.values().toList(), va
                 order += t
                 if (off) hidden += t
             }
-            DeckTile.values().forEach { if (it !in order) order += it }
+            DeckTile.values().forEach { t ->
+                if (t in order) return@forEach
+                // A tile added in a later version goes where it sits by default, not to the very bottom.
+                val after = order.indexOfFirst { it.name == t.addedAfter }
+                if (after >= 0) order.add(after + 1, t) else order += t
+            }
             return DeckLayout(order, hidden)
         }
     }

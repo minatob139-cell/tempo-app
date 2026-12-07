@@ -158,8 +158,18 @@ object Notifications {
             .setContentIntent(openApp(ctx, speakBriefing = true))
             .hideDetailsIfAsked(ctx, ch, Privacy.briefingText(timed, tasks), title = "Your day")
             .addAction(0, "Read aloud", openApp(ctx, speakBriefing = true))
+            .addAction(0, ctx.getString(R.string.brief_later), briefLater(ctx))
             .build()
-        post(ctx, 4343, n)
+        post(ctx, BRIEFING_ID, n)
+    }
+
+    const val BRIEFING_ID = 4343
+
+    /** "Later": the brief comes back in [com.tempo.planner.core.Briefing.LATER_MINUTES] minutes. */
+    private fun briefLater(ctx: Context): PendingIntent {
+        val i = Intent(ctx, ReminderReceiver::class.java).setAction(Reminders.ACTION_BRIEF_LATER)
+            .setData(Uri.parse("tempo://brief_later/today"))
+        return PendingIntent.getBroadcast(ctx, 0, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
     private fun action(ctx: Context, action: String, id: String, date: LocalDate): PendingIntent {

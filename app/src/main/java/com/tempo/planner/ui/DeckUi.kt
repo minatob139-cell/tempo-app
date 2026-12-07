@@ -67,6 +67,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,6 +76,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.sp
 import com.tempo.planner.core.Commitments
+import com.tempo.planner.R
+import com.tempo.planner.core.BriefState
+import com.tempo.planner.core.Briefing
 import com.tempo.planner.core.DayLine
 import com.tempo.planner.core.Deck
 import com.tempo.planner.core.TileMotion
@@ -375,6 +379,29 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
                         modifier = Modifier.padding(end = if (party == TileMotion.BirthdayMotion.GIFT || party == null) 0.dp else 44.dp),
                     )
                     TileSmall(PersonalDates.earlyText(b.second, today))
+                }
+            }
+        }
+        DeckTile.BRIEF -> {
+            // Replay today's morning brief any time; says so when the one at the set time was missed.
+            val state = Briefing.state(vm.briefingEnabled, vm.briefingTime, d.now, vm.briefingHeardAt)
+            val at = vm.briefingTime.format(HHMM)
+            Tile(modifier, hot = state == BriefState.MISSED, onClick = vm::briefing) {
+                TileLabel(
+                    if (state == BriefState.OFF) stringResource(R.string.brief_label) else stringResource(R.string.brief_label_at, at),
+                    if (state == BriefState.MISSED) Tempo.Orange else Tempo.Muted,
+                )
+                when (state) {
+                    BriefState.MISSED -> { TileBig(stringResource(R.string.brief_missed)); TileSmall(stringResource(R.string.brief_tap_now)) }
+                    BriefState.UPCOMING -> { TileBig(stringResource(R.string.brief_upcoming, at)); TileSmall(stringResource(R.string.brief_tap_now)) }
+                    BriefState.HEARD -> {
+                        TileBig(stringResource(R.string.brief_heard, vm.briefingHeardAt!!.format(HHMM)))
+                        TileSmall(stringResource(R.string.brief_tap_again))
+                    }
+                    BriefState.OFF -> { TileBig(stringResource(R.string.brief_off)); TileSmall(stringResource(R.string.brief_off_small)) }
+                }
+                if (!compact && state == BriefState.MISSED) {
+                    Row(Modifier.padding(top = 8.dp)) { TileButton(stringResource(R.string.brief_play), primary = true, onClick = vm::briefing) }
                 }
             }
         }
