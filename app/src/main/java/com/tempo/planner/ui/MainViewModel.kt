@@ -1,5 +1,9 @@
 package com.tempo.planner.ui
 
+import com.tempo.planner.core.AppLanguage
+import com.tempo.planner.widget.TempoWidget
+import com.tempo.planner.data.AlertSoundStore
+import com.tempo.planner.data.AppLang
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -196,7 +200,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var callEffect by mutableStateOf<CallEffect?>(null)
     var extraEffect by mutableStateOf<ExtraEffect?>(null)
 
+    /** Listening language ("en"/"el"): speech recognition and spoken replies. */
     var language by mutableStateOf(prefs.language)
+        private set
+    /** App language choice ("system"/"en"/"el") for screens and notifications; separate from [language]. */
+    var appLanguage by mutableStateOf(AppLang.choice(app))
+        private set
+    /** Screens in Greek right now (the choice, or the phone's language when following the phone). */
+    var uiGreek by mutableStateOf(AppLang.isGreek(app).also { UiLang.greek = it })
         private set
     var layoutMode by mutableStateOf(prefs.layoutMode)
         private set
@@ -265,6 +276,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ----- settings -----
     fun changeLanguage(l: String) { language = l; prefs.language = l }
+    fun changeAppLanguage(choice: String) {
+        val ctx = getApplication<Application>()
+        AppLang.set(ctx, choice)
+        refreshAppLanguage()
+    }
+    /** Reads the app language again (it can also be changed in the phone's settings) and relabels what lives outside the app. */
+    fun refreshAppLanguage() {
+        val ctx = getApplication<Application>()
+        val greek = AppLang.isGreek(ctx)
+        appLanguage = AppLang.choice(ctx)
+        // Keep Vektor's own copy in step (it goes into backups) when the language was changed in the phone's settings.
+        if (prefs.appLanguage != appLanguage) prefs.appLanguage = appLanguage
+        if (greek != uiGreek) {
+            uiGreek = greek
+            UiLang.greek = greek
+            AlertSoundStore.relabelAll(ctx)
+            TempoWidget.refresh(ctx)
+        }
+    }
     fun changeLayout(m: String) { layoutMode = m; prefs.layoutMode = m }
     fun changeDefaultReminder(m: Int) { defaultReminder = m; prefs.defaultReminder = m }
     fun changeTaskReminderTime(t: LocalTime) { taskReminderTime = t; prefs.taskReminderTime = t }
@@ -319,7 +349,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         ) refreshForecast()
     }
 
+    /** Spoken replies follow the listening language (you hear the language you speak). */
     private val greekUi: Boolean get() = language == "el"
+    /** On-screen text (snackbars, labels) follows the app language. */
+    fun ui(en: String, el: String) = tr(en, el)
+    private val undoLabel: String get() = ui("Undo", "Αναίρεση")
 
     private fun say(text: String, greek: Boolean, listenAfter: Boolean = false) {
         if (!readBack) return
@@ -473,7 +507,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             is Reply.Act -> {
                 apply(reply.change)
                 convo = Convo(heard = text, reply = reply.speech, act = reply)
-                message = UiMessage(reply.speech, "Undo") { apply(reply.undo) }
+                message = UiMessage(reply.speech, undoLabel) { apply(reply.undo) }
                 say(reply.speech, greek)
             }
             is Reply.AskScope -> {
@@ -522,14 +556,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val r = Assistant.applyScope(ask, scope, LocalDateTime.now(), greek)
         apply(r.change)
         convo = Convo(heard = heard, reply = r.speech, act = r)
-        message = UiMessage(r.speech, "Undo") { apply(r.undo) }
+        message = UiMessage(r.speech, undoLabel) { apply(r.undo) }
         say(r.speech, greek)
     }
 
     fun undo(a: Reply.Act) {
         apply(a.undo)
         convo = null
-        message = UiMessage("Undone")
+        message = UiMessage(ui("Undone", "Αναιρέθηκε"))
     }
 
     fun dismissConvo() {
@@ -590,7 +624,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun clearTimer(t: RunningTimer) {
         timers = Deck.without(timers, t, System.currentTimeMillis())
         extras.timersJson = Deck.encodeTimers(timers)
-        message = UiMessage(if (greekUi) "Το χρονόμετρο βγήκε από το Vektor" else "Timer cleared from Vektor", if (greekUi) "Ρολόι" else "Open Clock") { showTimers() }
+        message = UiMessage(ui("Timer cleared from Vektor", "Το χρονόμετρο βγήκε από το Vektor"), ui("Open Clock", "Ρολόι")) { showTimers() }
     }
 
     private var forecastTriedAt = 0L
@@ -785,7 +819,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             items = if (cmd is ListCommand.Read) out.shown else emptyList(),
             itemsTitle = Lists.name(listKey, greek),
         )
-        out.undo?.let { undo -> message = UiMessage(out.speech, "Undo") { Extras.setLists(ctx, undo) } }
+        out.undo?.let { undo -> message = UiMessage(out.speech, undoLabel) { Extras.setLists(ctx, undo) } }
         say(out.speech, greek)
         return true
     }
@@ -804,14 +838,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val ctx = getApplication<Application>()
         val before = Extras.lists.value
         Extras.setLists(ctx, before.filterNot { it.id == item.id })
-        message = UiMessage("Removed ${item.text}", "Undo") { Extras.setLists(ctx, before) }
+        message = UiMessage(ui("Removed ", "Αφαιρέθηκε: ") + item.text, undoLabel) { Extras.setLists(ctx, before) }
     }
 
     fun clearList(list: String) {
         val ctx = getApplication<Application>()
         val before = Extras.lists.value
         Extras.setLists(ctx, before.filterNot { it.list == list })
-        message = UiMessage("Cleared ${Lists.name(list, false)}", "Undo") { Extras.setLists(ctx, before) }
+        message = UiMessage(ui("Cleared ", "Καθαρίστηκε: ") + Lists.name(list, uiGreek), undoLabel) { Extras.setLists(ctx, before) }
     }
 
     // =====================================================================
@@ -824,8 +858,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val placeSet = extras.point(r.place) != null
         val t = Places.savedSpeech(r, greek, placeSet)
         convo = Convo(heard = heard, reply = t)
-        message = if (placeSet) UiMessage(if (greek) "Αποθηκεύτηκε" else "Place reminder saved", "Undo") { Extras.setPlaceReminders(ctx, before) }
-        else UiMessage(if (greek) "Ορίστε το μέρος στις Ρυθμίσεις" else "Set ${Places.placeName(r.place, false).lowercase()} in Settings", "Settings") { screen = Screen.SETTINGS }
+        message = if (placeSet) UiMessage(ui("Place reminder saved", "Η υπενθύμιση τοποθεσίας αποθηκεύτηκε"), undoLabel) { Extras.setPlaceReminders(ctx, before) }
+        else UiMessage(ui("Set ${Places.placeName(r.place, false).lowercase()} in Settings", "Ορίστε το μέρος (${Places.placeName(r.place, true).lowercase()}) στις Ρυθμίσεις"), ui("Settings", "Ρυθμίσεις")) { screen = Screen.SETTINGS }
         say(t, greek)
         if (!Geofences.canWatch(ctx)) extraEffect = ExtraEffect.NeedLocation(places = true)
     }
@@ -834,7 +868,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val ctx = getApplication<Application>()
         val before = Extras.placeReminders.value
         Extras.setPlaceReminders(ctx, before.filterNot { it.id == r.id })
-        message = UiMessage("Removed", "Undo") { Extras.setPlaceReminders(ctx, before) }
+        message = UiMessage(ui("Removed", "Αφαιρέθηκε"), undoLabel) { Extras.setPlaceReminders(ctx, before) }
     }
 
     fun placePoint(p: Place) = extras.point(p)
@@ -848,15 +882,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setPlaceHere(p: Place) {
         val ctx = getApplication<Application>()
         if (!Geofences.canWatch(ctx)) { extraEffect = ExtraEffect.NeedLocation(places = true, setPlace = p); return }
-        message = UiMessage("Finding where you are…")
+        message = UiMessage(ui("Finding where you are…", "Εντοπίζω πού βρίσκεστε…"))
         Geofences.here(ctx) { pt ->
             if (pt == null) {
-                message = UiMessage("Couldn't tell where you are. Turn on Location and try again.")
+                message = UiMessage(ui("Couldn't tell where you are. Turn on Location and try again.", "Δεν βρέθηκε η θέση σας. Ενεργοποιήστε την Τοποθεσία και δοκιμάστε ξανά."))
             } else {
                 extras.setPoint(p, pt)
                 placesVersion++
                 Geofences.sync(ctx)
-                message = UiMessage("${Places.placeName(p, false)} set to where you are now")
+                message = UiMessage(ui("${Places.placeName(p, false)} set to where you are now", "${Places.placeName(p, true)}: ορίστηκε εκεί που βρίσκεστε τώρα"))
             }
         }
     }
@@ -1104,7 +1138,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val (change, undo) = Wrap.moveAllToTomorrow(items, LocalDate.now())
         apply(change)
         val t = Wrap.movedSpeech(change.upserts.size, greek)
-        message = UiMessage(t, "Undo") { apply(undo) }
+        message = UiMessage(t, undoLabel) { apply(undo) }
         if (spoken) effect = SpeakEffect(t, greek, false)
     }
 
@@ -1273,15 +1307,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         form = null
         selectedDate = saved.nextOccurrence(LocalDate.now()) ?: saved.date
         val next = saved.nextReminder(LocalDateTime.now())
-        val fmt = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.ENGLISH)
+        val fmt = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", AppLanguage.locale(uiGreek))
         // Always say WHEN it was saved for, so a misheard time is obvious at a glance.
-        val whenText = saved.time?.let { "Saved for ${LocalDateTime.of(saved.nextOccurrence(LocalDate.now()) ?: saved.date, it).format(fmt)}" } ?: "Saved"
+        val whenText = saved.time?.let { ui("Saved for ", "Αποθηκεύτηκε για ") + LocalDateTime.of(saved.nextOccurrence(LocalDate.now()) ?: saved.date, it).format(fmt) } ?: ui("Saved", "Αποθηκεύτηκε")
         val text = when {
-            next != null -> "$whenText · reminder ${next.second.format(DateTimeFormatter.ofPattern("HH:mm"))}"
-            saved.hasReminder -> "$whenText · that time has already passed"
+            next != null -> "$whenText · " + ui("reminder ", "υπενθύμιση ") + next.second.format(DateTimeFormatter.ofPattern("HH:mm"))
+            saved.hasReminder -> "$whenText · " + ui("that time has already passed", "η ώρα αυτή έχει ήδη περάσει")
             else -> whenText
         }
-        message = UiMessage(text, "Undo") { apply(undo) }
+        message = UiMessage(text, undoLabel) { apply(undo) }
         if (spokenGreek != null) say(ReadBack.saved(Draft.from(saved), LocalDate.now(), spokenGreek), spokenGreek)
     }
 
@@ -1292,7 +1326,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (e.isRecurring && occ != null) { scopeQuestion = ScopeQuestion(e, occ, saving = false); return }
         Repo.delete(getApplication(), e.id)
         form = null
-        message = UiMessage("Deleted", "Undo") { Repo.upsert(getApplication(), e) }
+        message = UiMessage(ui("Deleted", "Διαγράφηκε"), undoLabel) { Repo.upsert(getApplication(), e) }
     }
 
     /** A repeat waiting for "Just this one, or all of them?" (swipe, or the form's Delete / Save). */
@@ -1309,17 +1343,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         apply(r.change)
         if (form?.existing?.id == q.entry.id) form = null
         val what = when (Series.effective(q.entry, q.date, scope)) {
-            SeriesScope.THIS -> "Removed this one"
-            SeriesScope.FOLLOWING -> "Removed this and the following"
-            SeriesScope.ALL -> "Deleted all"
+            SeriesScope.THIS -> ui("Removed this one", "Αφαιρέθηκε αυτό")
+            SeriesScope.FOLLOWING -> ui("Removed this and the following", "Αφαιρέθηκαν αυτό και τα επόμενα")
+            SeriesScope.ALL -> ui("Deleted all", "Διαγράφηκαν όλα")
         }
-        message = UiMessage("$what · ${q.entry.title}", "Undo") { apply(r.undo) }
+        message = UiMessage("$what · ${q.entry.title}", undoLabel) { apply(r.undo) }
     }
 
     // ----- list gestures -----
     fun setDone(e: Entry, date: LocalDate, done: Boolean) {
         Repo.setDone(getApplication(), e.id, date, done)
-        if (done) message = UiMessage("Completed · ${e.title}", "Undo") { Repo.setDone(getApplication(), e.id, date, false) }
+        if (done) message = UiMessage(ui("Completed · ", "Ολοκληρώθηκε · ") + e.title, undoLabel) { Repo.setDone(getApplication(), e.id, date, false) }
     }
 
     fun swipeDelete(e: Entry, date: LocalDate) {
@@ -1327,7 +1361,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             scopeQuestion = ScopeQuestion(e, date, saving = false)
         } else {
             Repo.delete(getApplication(), e.id)
-            message = UiMessage("Deleted · ${e.title}", "Undo") { Repo.upsert(getApplication(), e) }
+            message = UiMessage(ui("Deleted · ", "Διαγράφηκε · ") + e.title, undoLabel) { Repo.upsert(getApplication(), e) }
         }
     }
 
@@ -1375,13 +1409,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun moveTo(e: Entry, date: LocalDate) {
         Repo.upsert(getApplication(), e.copy(date = date))
-        message = UiMessage("Moved to ${date.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH))}", "Undo") {
+        message = UiMessage(ui("Moved to ", "Μετακινήθηκε: ") + date.format(DateTimeFormatter.ofPattern("EEE d MMM", AppLanguage.locale(uiGreek))), undoLabel) {
             Repo.upsert(getApplication(), e)
         }
     }
 
     fun testReminder(seconds: Int) {
         Reminders.scheduleTest(getApplication(), seconds)
-        message = UiMessage(if (seconds < 60) "Test reminder in $seconds s — lock the phone now" else "Test reminder in ${seconds / 60} min — fold & lock the phone")
+        message = UiMessage(if (seconds < 60) ui("Test reminder in $seconds s — lock the phone now", "Δοκιμαστική υπενθύμιση σε $seconds δλ — κλειδώστε τώρα το τηλέφωνο") else ui("Test reminder in ${seconds / 60} min — fold & lock the phone", "Δοκιμαστική υπενθύμιση σε ${seconds / 60} λεπτά — κλείστε και κλειδώστε το τηλέφωνο"))
     }
 }

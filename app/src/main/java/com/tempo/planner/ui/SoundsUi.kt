@@ -54,7 +54,7 @@ import com.tempo.planner.data.AlertSoundStore
 // =====================================================================
 
 @Composable
-fun AlertSoundsSettings(greek: Boolean = false) {
+fun AlertSoundsSettings(greek: Boolean = UiLang.greek) {
     val ctx = LocalContext.current
     val chosen = remember { mutableStateMapOf<AlertKind, SoundChoice>().apply { AlertKind.entries.forEach { put(it, AlertSoundStore.choice(ctx, it)) } } }
     var picking by remember { mutableStateOf<AlertKind?>(null) }
@@ -62,7 +62,7 @@ fun AlertSoundsSettings(greek: Boolean = false) {
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            (if (greek) "Ήχοι ειδοποιήσεων" else "Alert sounds").uppercase(),
+            (if (greek) "Ήχοι ειδοποιήσεων" else "Alert sounds").caps(),
             style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan, modifier = Modifier.padding(start = 4.dp),
         )
         PremiumCard(modifier = Modifier.fillMaxWidth()) {
@@ -227,7 +227,7 @@ internal fun SoundPicker(
 
 @Composable
 private fun GroupLabel(text: String) =
-    Text(text.uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp, start = 4.dp))
+    Text(text.caps(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp, start = 4.dp))
 
 /** One choice in the picker. [selected] null = an action row (no radio button). */
 @Composable

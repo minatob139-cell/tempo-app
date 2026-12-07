@@ -2,6 +2,8 @@
 
 package com.tempo.planner.ui
 
+import com.tempo.planner.data.AlertSoundStore
+import com.tempo.planner.data.AppLang
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -82,7 +84,13 @@ class MainActivity : FragmentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         handle(intent)
-        setContent { TempoTheme { if (AppLock.locked) LockScreen { AppLock.unlock(this) } else App() } }
+        UiLang.greek = AppLang.isGreek(this)
+        setContent {
+            TempoTheme {
+                if (AppLock.locked) LockScreen { AppLock.unlock(this) }
+                else App()
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -116,6 +124,7 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         AppLock.onResume(this)
+        AlertSoundStore.relabelAll(this) // in case the language was changed in the phone's settings
         Reminders.rescheduleAll(this)
         TempoWidget.refresh(this)
         if (BackupUi.nudgeDue(this)) LaunchSignals.backupNudge = true
@@ -169,7 +178,7 @@ fun App(vm: MainViewModel = viewModel()) {
     DisposableEffect(Unit) { onDispose { dictation.release(); speaker.shutdown() } }
     LaunchedEffect(Unit) { while (true) { vm.tick(); delay(20_000) } }
     // Re-read voices on return, e.g. after downloading one in the phone's speech settings.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { statusTick++; vm.tick(); speaker.refreshVoices(); vm.refreshHeadline(); vm.onResumeExtras() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { statusTick++; vm.tick(); speaker.refreshVoices(); vm.refreshHeadline(); vm.onResumeExtras(); vm.refreshAppLanguage() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { speaker.stop() }
 
     LaunchedEffect(vm.message) {
@@ -194,7 +203,7 @@ fun App(vm: MainViewModel = viewModel()) {
     }
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         statusTick++
-        if (ok) listen() else vm.message = UiMessage("Microphone permission is needed for voice. You can still type (typing never sends audio anywhere).")
+        if (ok) listen() else vm.message = UiMessage(vm.ui("Microphone permission is needed for voice. You can still type (typing never sends audio anywhere).", "Χρειάζεται η άδεια μικροφώνου για τη φωνή. Μπορείτε πάντα να πληκτρολογείτε (η πληκτρολόγηση δεν στέλνει ποτέ ήχο πουθενά)."))
     }
     val systemVoice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(vm::onUtterance)
@@ -272,7 +281,7 @@ fun App(vm: MainViewModel = viewModel()) {
                     pendingNumber = e.number
                     callLauncher.launch(Manifest.permission.CALL_PHONE)
                 } else if (!PhoneCalls.call(ctx, e.number)) {
-                    vm.message = UiMessage("No app on this phone can make calls")
+                    vm.message = UiMessage(vm.ui("No app on this phone can make calls", "Καμία εφαρμογή σε αυτό το τηλέφωνο δεν μπορεί να κάνει κλήσεις"))
                 }
             }
         }
@@ -293,7 +302,7 @@ fun App(vm: MainViewModel = viewModel()) {
         if (LaunchSignals.backupNudge) {
             LaunchSignals.backupNudge = false
             delay(1500)
-            vm.message = UiMessage("It's been a month since your last backup.", "Back up") { vm.screen = Screen.SETTINGS }
+            vm.message = UiMessage(vm.ui("It's been a month since your last backup.", "Πέρασε ένας μήνας από το τελευταίο αντίγραφο ασφαλείας."), vm.ui("Back up", "Αντίγραφο")) { vm.screen = Screen.SETTINGS }
         }
     }
     LaunchedEffect(LaunchSignals.briefing) {
@@ -341,12 +350,12 @@ fun App(vm: MainViewModel = viewModel()) {
                     voices = speaker.voices, loaded = speaker.loaded, engineName = speaker.engineName,
                     onPreview = { greek, name, rate, pitch ->
                         speaker.preview(greek, name, rate, pitch)
-                        if (greek && !speaker.isGreekAvailable()) vm.message = UiMessage("No Greek voice installed yet. Tap Get voices.")
+                        if (greek && !speaker.isGreekAvailable()) vm.message = UiMessage(vm.ui("No Greek voice installed yet. Tap Get voices.", "Δεν έχει εγκατασταθεί ακόμα ελληνική φωνή. Πατήστε Λήψη φωνών."))
                     },
                     onOpenSpeechSettings = {
                         runCatching { ctx.startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
                             .recoverCatching { ctx.startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) }
-                            .onFailure { vm.message = UiMessage("Open Settings → General management → Text-to-speech") }
+                            .onFailure { vm.message = UiMessage(vm.ui("Open Settings → General management → Text-to-speech", "Ανοίξτε Ρυθμίσεις → Γενική διαχείριση → Μετατροπή κειμένου σε ομιλία")) }
                     },
                 ),
                 onFixNotifications = {
@@ -442,7 +451,7 @@ fun App(vm: MainViewModel = viewModel()) {
                 onSystemDialog = {
                     dictation.cancel()
                     runCatching { systemVoice.launch(Dictation.systemDialogIntent(vm.language)) }
-                        .onFailure { vm.message = UiMessage("No system voice input available") }
+                        .onFailure { vm.message = UiMessage(vm.ui("No system voice input available", "Δεν υπάρχει φωνητική εισαγωγή συστήματος")) }
                 },
                 onOpenEntry = { id, date -> vm.entries.value.find { it.id == id }?.let { vm.edit(it, date) } },
                 onCall = { c -> vm.pickForMessage(c) },
@@ -454,7 +463,7 @@ fun App(vm: MainViewModel = viewModel()) {
         }
 
         if (vm.wrapOpen && form == null) WrapDialog(vm, entries)
-        vm.scopeQuestion?.let { q -> SeriesScopeDialog(q, vm.language == "el", vm::answerScope) }
+        vm.scopeQuestion?.let { q -> SeriesScopeDialog(q, vm.uiGreek, vm::answerScope) }
 
         // HomeFull has its own snackbar above the bottom bar; everywhere else it floats here.
         val ownSnackbar = !compact && !showOverlay &&

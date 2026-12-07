@@ -76,17 +76,17 @@ private fun Context.findActivity(): FragmentActivity? = when (this) {
     else -> null
 }
 
-private val dayTime = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.ENGLISH)
+private val dayTime get() = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", uiLocale())
 
 private fun lastBackupText(t: LocalDateTime?): String {
-    if (t == null) return "No backup yet."
+    if (t == null) return tr("No backup yet.", "Δεν υπάρχει ακόμα αντίγραφο.")
     val days = ChronoUnit.DAYS.between(t.toLocalDate(), LocalDate.now())
     val ago = when (days) {
-        0L -> "today"
-        1L -> "yesterday"
-        else -> "$days days ago"
+        0L -> tr("today", "σήμερα")
+        1L -> tr("yesterday", "χθες")
+        else -> tr("$days days ago", "πριν από $days μέρες")
     }
-    return "Last backup: $ago (${t.format(dayTime)})."
+    return tr("Last backup: ", "Τελευταίο αντίγραφο: ") + "$ago (${t.format(dayTime)})."
 }
 
 private enum class PwMode { CREATE, OPEN }
@@ -129,8 +129,8 @@ fun PrivacyBackupSettings(vm: MainViewModel) {
             result.onSuccess { n ->
                 val now = LocalDateTime.now()
                 sec.lastBackup = now; lastBackup = now
-                vm.message = UiMessage("Backup saved · $n item" + (if (n == 1) "" else "s"))
-            }.onFailure { vm.message = UiMessage("Couldn't save the backup there. Try another place.") }
+                vm.message = UiMessage(tr("Backup saved · $n item" + (if (n == 1) "" else "s"), "Το αντίγραφο αποθηκεύτηκε · $n " + (if (n == 1) "στοιχείο" else "στοιχεία")))
+            }.onFailure { vm.message = UiMessage(tr("Couldn't save the backup there. Try another place.", "Δεν ήταν δυνατή η αποθήκευση εκεί. Δοκιμάστε άλλο σημείο.")) }
         }
     }
 
@@ -141,36 +141,40 @@ fun PrivacyBackupSettings(vm: MainViewModel) {
                 runCatching { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
             }
             when {
-                bytes == null -> vm.message = UiMessage("Couldn't open that file.")
-                !BackupCrypto.isLikelyBackup(bytes) -> vm.message = UiMessage("That file is not a Vektor backup.")
+                bytes == null -> vm.message = UiMessage(tr("Couldn't open that file.", "Δεν ήταν δυνατό να ανοίξει το αρχείο."))
+                !BackupCrypto.isLikelyBackup(bytes) -> vm.message = UiMessage(tr("That file is not a Vektor backup.", "Αυτό το αρχείο δεν είναι αντίγραφο του Vektor."))
                 else -> { fileBytes = bytes; pwError = null; pwMode = PwMode.OPEN }
             }
         }
     }
 
-    SecCard("Backup & privacy") {
+    SecCard(tr("Backup & privacy", "Αντίγραφα & απόρρητο")) {
         Text(
-            "Save your whole schedule and settings as a password-protected file, to Google Drive, your PC or anywhere else. " +
-                "You can restore it on this or a new phone.",
+            tr(
+                "Save your whole schedule and settings as a password-protected file, to Google Drive, your PC or anywhere else. " +
+                    "You can restore it on this or a new phone.",
+                "Αποθηκεύστε όλο το πρόγραμμα και τις ρυθμίσεις σας σε αρχείο με κωδικό, στο Google Drive, στον υπολογιστή ή οπουδήποτε αλλού. " +
+                    "Μπορείτε να το επαναφέρετε σε αυτό ή σε νέο τηλέφωνο.",
+            ),
             style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = { pwError = null; pwMode = PwMode.CREATE }, enabled = !busy, modifier = Modifier.weight(1f).height(50.dp)) { Text("Back up now") }
-            OutlinedButton(onClick = { open.launch(arrayOf("*/*")) }, enabled = !busy, modifier = Modifier.weight(1f).height(50.dp)) { Text("Restore") }
+            Button(onClick = { pwError = null; pwMode = PwMode.CREATE }, enabled = !busy, modifier = Modifier.weight(1f).height(50.dp)) { Text(tr("Back up now", "Αντίγραφο τώρα")) }
+            OutlinedButton(onClick = { open.launch(arrayOf("*/*")) }, enabled = !busy, modifier = Modifier.weight(1f).height(50.dp)) { Text(tr("Restore", "Επαναφορά")) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (busy) CircularProgressIndicator(Modifier.size(16.dp).padding(end = 6.dp), strokeWidth = 2.dp)
-            Text(if (busy) "Encrypting…" else lastBackupText(lastBackup), style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted)
+            Text(if (busy) tr("Encrypting…", "Κρυπτογράφηση…") else lastBackupText(lastBackup), style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted)
         }
-        SecSwitch("Monthly backup reminder", "A gentle reminder in Vektor when your last backup is over a month old.", remind) {
+        SecSwitch(tr("Monthly backup reminder", "Μηνιαία υπενθύμιση αντιγράφου"), tr("A gentle reminder in Vektor when your last backup is over a month old.", "Μια διακριτική υπενθύμιση στο Vektor όταν το τελευταίο αντίγραφο είναι παλαιότερο από έναν μήνα."), remind) {
             remind = it; sec.backupReminder = it
         }
-        SecSwitch("Lock with fingerprint or face", "Vektor asks for your fingerprint, face or PIN when you open it. Reminders and the widget still work.", appLock) { want ->
+        SecSwitch(tr("Lock with fingerprint or face", "Κλείδωμα με δακτυλικό αποτύπωμα ή πρόσωπο"), tr("Vektor asks for your fingerprint, face or PIN when you open it. Reminders and the widget still work.", "Το Vektor ζητά δακτυλικό αποτύπωμα, πρόσωπο ή PIN όταν το ανοίγετε. Οι υπενθυμίσεις και το widget λειτουργούν κανονικά."), appLock) { want ->
             val act = ctx.findActivity() ?: return@SecSwitch
             val why = if (want) AppLock.unavailableReason(ctx) else null
             if (why != null) { vm.message = UiMessage(why); return@SecSwitch }
             // Confirm it works before turning it on, and that it's you before turning it off.
-            AppLock.authenticate(act, if (want) "Turn on Vektor lock" else "Turn off Vektor lock") { ok ->
+            AppLock.authenticate(act, if (want) tr("Turn on Vektor lock", "Ενεργοποίηση κλειδώματος Vektor") else tr("Turn off Vektor lock", "Απενεργοποίηση κλειδώματος Vektor")) { ok ->
                 if (ok) {
                     appLock = want; sec.appLock = want
                     if (android.os.Build.VERSION.SDK_INT >= 33) act.setRecentsScreenshotEnabled(!want)
@@ -178,8 +182,8 @@ fun PrivacyBackupSettings(vm: MainViewModel) {
             }
         }
         SecSwitch(
-            "Hide details on lock screen",
-            "Notifications, the cover screen and the widget show only “Appointment at 15:00”, never the title, place or notes. Open Vektor to see the details.",
+            tr("Hide details on lock screen", "Απόκρυψη λεπτομερειών στην οθόνη κλειδώματος"),
+            tr("Notifications, the cover screen and the widget show only “Appointment at 15:00”, never the title, place or notes. Open Vektor to see the details.", "Οι ειδοποιήσεις, η εξωτερική οθόνη και το widget δείχνουν μόνο «Ραντεβού στις 15:00», ποτέ τον τίτλο, τον τόπο ή τις σημειώσεις. Ανοίξτε το Vektor για τις λεπτομέρειες."),
             hide,
         ) {
             hide = it; sec.hideOnLockScreen = it
@@ -208,7 +212,7 @@ fun PrivacyBackupSettings(vm: MainViewModel) {
                     pw.fill(' ')
                     busy = false
                     r.onSuccess { toRestore = it; pwMode = null; fileBytes = null }
-                        .onFailure { e -> pwError = (e as? BackupException)?.message ?: "This file is not a Vektor backup, or it is damaged." }
+                        .onFailure { e -> pwError = (e as? BackupException)?.text(UiLang.greek) ?: BackupException.NotABackup().text(UiLang.greek) }
                 }
             },
         )
@@ -219,10 +223,14 @@ fun PrivacyBackupSettings(vm: MainViewModel) {
         val now = Repo.entries.value.size
         AlertDialog(
             onDismissRequest = { toRestore = null },
-            title = { Text("Restore this backup?") },
+            title = { Text(tr("Restore this backup?", "Επαναφορά αυτού του αντιγράφου;")) },
             text = {
                 Text(
-                    "Backup from ${if (b.createdAt == LocalDateTime.MIN) "an unknown date" else b.createdAt.format(dayTime)} with ${b.entries.size} item" +
+                    if (UiLang.greek) "Αντίγραφο από ${if (b.createdAt == LocalDateTime.MIN) "άγνωστη ημερομηνία" else b.createdAt.format(dayTime)} με ${b.entries.size} " +
+                        (if (b.entries.size == 1) "στοιχείο" else "στοιχεία") + ".\n\n" +
+                        "Αντικαθιστά " + (if (now == 1) "το 1 στοιχείο" else "τα $now στοιχεία") + " αυτού του τηλεφώνου και τις ρυθμίσεις σας. Δεν αναιρείται, " +
+                        "οπότε κάντε πρώτα αντίγραφο αν θέλετε να κρατήσετε ό,τι υπάρχει εδώ."
+                    else "Backup from ${if (b.createdAt == LocalDateTime.MIN) "an unknown date" else b.createdAt.format(dayTime)} with ${b.entries.size} item" +
                         (if (b.entries.size == 1) "" else "s") + ".\n\n" +
                         "It replaces the $now item" + (if (now == 1) "" else "s") + " on this phone, and your settings. This can't be undone, " +
                         "so back up first if you want to keep what's here.",
@@ -234,7 +242,7 @@ fun PrivacyBackupSettings(vm: MainViewModel) {
                     // Schedule and settings are replaced as one set; finishes on next start if interrupted.
                     if (!com.tempo.planner.data.Restore.run(ctx, b)) {
                         // Settings could not be saved: the restore is kept and tried again at the next start.
-                        vm.message = UiMessage("Couldn't save your settings. Vektor will finish the restore next time it opens.")
+                        vm.message = UiMessage(tr("Couldn't save your settings. Vektor will finish the restore next time it opens.", "Δεν ήταν δυνατή η αποθήκευση των ρυθμίσεων. Το Vektor θα ολοκληρώσει την επαναφορά την επόμενη φορά που θα ανοίξει."))
                         return@TextButton
                     }
                     // Reopen Tempo so every screen picks up the restored settings.
@@ -243,9 +251,9 @@ fun PrivacyBackupSettings(vm: MainViewModel) {
                             Intent(act, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
                         )
                     }
-                }) { Text("Replace") }
+                }) { Text(tr("Replace", "Αντικατάσταση")) }
             },
-            dismissButton = { TextButton(onClick = { toRestore = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { toRestore = null }) { Text(tr("Cancel", "Άκυρο")) } },
         )
     }
 }
@@ -260,34 +268,34 @@ private fun PasswordDialog(create: Boolean, error: String?, busy: Boolean, onCan
     val canOk = !busy && pw.isNotEmpty() && !tooShort && (!create || again == pw)
     AlertDialog(
         onDismissRequest = { if (!busy) onCancel() },
-        title = { Text(if (create) "Choose a backup password" else "Backup password") },
+        title = { Text(if (create) tr("Choose a backup password", "Επιλέξτε κωδικό αντιγράφου") else tr("Backup password", "Κωδικός αντιγράφου")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (create) {
                     Text(
-                        "At least ${BackupCrypto.MIN_PASSWORD_LENGTH} characters. Write it down somewhere safe: without it the backup can't be opened, by anyone.",
+                        tr("At least ${BackupCrypto.MIN_PASSWORD_LENGTH} characters. Write it down somewhere safe: without it the backup can't be opened, by anyone.", "Τουλάχιστον ${BackupCrypto.MIN_PASSWORD_LENGTH} χαρακτήρες. Σημειώστε τον κάπου ασφαλές: χωρίς αυτόν κανείς δεν μπορεί να ανοίξει το αντίγραφο."),
                         style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted,
                     )
                 }
                 val vt = if (show) VisualTransformation.None else PasswordVisualTransformation()
                 val kb = KeyboardOptions(keyboardType = KeyboardType.Password)
-                OutlinedTextField(pw, { pw = it }, label = { Text("Password") }, singleLine = true, visualTransformation = vt, keyboardOptions = kb, enabled = !busy)
+                OutlinedTextField(pw, { pw = it }, label = { Text(tr("Password", "Κωδικός")) }, singleLine = true, visualTransformation = vt, keyboardOptions = kb, enabled = !busy)
                 if (create) {
                     OutlinedTextField(
-                        again, { again = it }, label = { Text("Type it again") }, singleLine = true, visualTransformation = vt, keyboardOptions = kb,
-                        isError = mismatch, supportingText = if (mismatch) ({ Text("The two passwords are different.") }) else null,
+                        again, { again = it }, label = { Text(tr("Type it again", "Πληκτρολογήστε τον ξανά")) }, singleLine = true, visualTransformation = vt, keyboardOptions = kb,
+                        isError = mismatch, supportingText = if (mismatch) ({ Text(tr("The two passwords are different.", "Οι δύο κωδικοί διαφέρουν.")) }) else null,
                     )
                 }
-                Text(if (show) "Hide password" else "Show password", color = Tempo.Cyan, modifier = Modifier.clickable { show = !show }.padding(vertical = 4.dp))
+                Text(if (show) tr("Hide password", "Απόκρυψη κωδικού") else tr("Show password", "Εμφάνιση κωδικού"), color = Tempo.Cyan, modifier = Modifier.clickable { show = !show }.padding(vertical = 4.dp))
                 if (busy) Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Text("  Opening…", style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("  Opening…", "  Άνοιγμα…"), style = MaterialTheme.typography.bodyMedium)
                 }
                 if (error != null) Text(error, color = Tempo.Red, style = MaterialTheme.typography.bodyMedium)
             }
         },
-        confirmButton = { TextButton(onClick = { onOk(pw.toCharArray()) }, enabled = canOk) { Text(if (create) "Choose where to save" else "Open") } },
-        dismissButton = { TextButton(onClick = onCancel, enabled = !busy) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onOk(pw.toCharArray()) }, enabled = canOk) { Text(if (create) tr("Choose where to save", "Επιλογή θέσης αποθήκευσης") else tr("Open", "Άνοιγμα")) } },
+        dismissButton = { TextButton(onClick = onCancel, enabled = !busy) { Text(tr("Cancel", "Άκυρο")) } },
     )
 }
 
@@ -295,7 +303,7 @@ private fun PasswordDialog(create: Boolean, error: String?, busy: Boolean, onCan
 private fun SecCard(title: String, content: @Composable () -> Unit) {
     PremiumCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title.uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan)
+            Text(title.caps(), style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan)
             content()
         }
     }

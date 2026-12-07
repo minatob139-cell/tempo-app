@@ -43,6 +43,23 @@ object AlertSoundStore {
     /** Creates the channels that are missing (and tidies up old ones). */
     fun ensureAll(ctx: Context) = AlertKind.entries.forEach { ensure(ctx, it) }
 
+    /**
+     * Renames the existing alert channels to the app language (Android's notification settings show these names).
+     * Only the name and description change; sound, vibration and importance stay as the user set them.
+     */
+    fun relabelAll(ctx: Context) = runCatching {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val greek = AppLang.isGreek(ctx)
+        AlertKind.entries.forEach { kind ->
+            val ch = currentChannel(ctx, kind) ?: return@forEach
+            val name = kind.label(greek)
+            if (ch.name?.toString() == name) return@forEach
+            ch.name = name
+            ch.description = kind.hint(greek)
+            nm.createNotificationChannel(ch)
+        }
+    }
+
     /** The channel id to post a [kind] alert to. Creates it if needed. */
     @Synchronized
     fun ensure(ctx: Context, kind: AlertKind, soundChanged: Boolean = false): String {
@@ -102,7 +119,7 @@ object AlertSoundStore {
         .build()
 
     private fun build(ctx: Context, kind: AlertKind, id: String, template: NotificationChannel?, sound: SoundChoice): NotificationChannel {
-        val greek = Prefs(ctx).language == "el"
+        val greek = AppLang.isGreek(ctx) // channel names follow the app language
         val importance = template?.importance?.takeIf { it != NotificationManager.IMPORTANCE_UNSPECIFIED } ?: when (kind) {
             AlertKind.BRIEFING, AlertKind.WRAP -> NotificationManager.IMPORTANCE_DEFAULT
             else -> NotificationManager.IMPORTANCE_HIGH

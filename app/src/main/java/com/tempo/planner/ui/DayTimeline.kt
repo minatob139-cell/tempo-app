@@ -45,8 +45,8 @@ fun DayTimeline(timed: List<Entry>, day: LocalDate, now: LocalDateTime, modifier
     val past = Color.White.copy(alpha = 0.04f)
     Column(
         modifier.fillMaxWidth().semantics {
-            contentDescription = "Day strip: ${line.blocks.size} appointments" +
-                if (line.nowMinute != null) ", now ${now.format(NOW_TIME)}" else ""
+            contentDescription = tr("Day strip: ${line.blocks.size} appointments", "Λωρίδα ημέρας: ${line.blocks.size} ραντεβού") +
+                if (line.nowMinute != null) tr(", now ", ", τώρα ") + now.format(NOW_TIME) else ""
         },
     ) {
         Canvas(Modifier.fillMaxWidth().height(34.dp)) {

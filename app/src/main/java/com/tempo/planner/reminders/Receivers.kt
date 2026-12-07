@@ -52,7 +52,7 @@ class ReminderReceiver : BroadcastReceiver() {
                             if (weatherOn) {
                                 // Same notification again, now with today's weather on top.
                                 val today = runCatching { WeatherStore.forecast(ctx)?.on(LocalDate.now()) }.getOrNull()
-                                if (today != null) runCatching { Notifications.showBriefing(ctx, WeatherSpeech.short(today, false)) }
+                                if (today != null) runCatching { Notifications.showBriefing(ctx, WeatherSpeech.short(today, com.tempo.planner.data.AppLang.isGreek(ctx))) }
                             }
                             if (!newsOn) return@Thread
                             val news = runCatching { NewsStore.briefing(ctx) }.getOrDefault(emptyList())

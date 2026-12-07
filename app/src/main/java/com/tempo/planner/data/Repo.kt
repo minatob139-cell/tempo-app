@@ -87,10 +87,15 @@ object Repo {
 class Prefs(ctx: Context) {
     private val sp = ctx.applicationContext.getSharedPreferences("tempo_settings", Context.MODE_PRIVATE)
 
-    /** "en" or "el" — dictation language. */
+    /** "en" or "el": listening language (speech recognition and spoken replies). The app language is separate. */
     var language: String
         get() = sp.getString("lang", "en") ?: "en"
         set(v) = sp.edit().putString("lang", v).apply()
+
+    /** App language for screens and notifications: "system", "en" or "el" (see AppLang; Android 13+ also keeps it itself). */
+    var appLanguage: String
+        get() = sp.getString("appLanguage", "system") ?: "system"
+        set(v) = sp.edit().putString("appLanguage", v).apply()
 
     /** Minutes before for new timed entries; -1 = none. */
     var defaultReminder: Int

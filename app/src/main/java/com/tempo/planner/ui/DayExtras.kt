@@ -24,7 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tempo.planner.core.Headline
 
-/** "Promises" beside Day / Week / Month, with an orange count of open promises. */
+/** tr("Promises", "Υποσχέσεις") beside Day / Week / Month, with an orange count of open promises. */
 @Composable
 fun PromisesButton(open: Int, onClick: () -> Unit) {
     OutlinedButton(
@@ -33,7 +33,7 @@ fun PromisesButton(open: Int, onClick: () -> Unit) {
         border = BorderStroke(1.dp, Tempo.Line),
         modifier = Modifier.height(40.dp),
     ) {
-        Text("Promises", color = Tempo.Paper, maxLines = 1, softWrap = false)
+        Text(tr("Promises", "Υποσχέσεις"), color = Tempo.Paper, maxLines = 1, softWrap = false)
         if (open > 0) {
             Spacer(Modifier.width(6.dp))
             Box(Modifier.clip(RoundedCornerShape(50)).background(Tempo.Orange).padding(horizontal = 6.dp)) {
@@ -68,8 +68,8 @@ private val EXAMPLES_EL = listOf("Ραντεβού με τη Μαρία την �
 fun EmptyDayCard(isToday: Boolean, greek: Boolean, modifier: Modifier = Modifier, onTry: (String) -> Unit) {
     PremiumCard(modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(if (isToday) "Nothing planned today" else "Nothing planned", style = MaterialTheme.typography.headlineSmall, color = Tempo.Paper)
-            Text("A free day. Tap the mic and say something like:", style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted)
+            Text(if (isToday) tr("Nothing planned today", "Τίποτα για σήμερα") else tr("Nothing planned", "Τίποτα προγραμματισμένο"), style = MaterialTheme.typography.headlineSmall, color = Tempo.Paper)
+            Text(tr("A free day. Tap the mic and say something like:", "Ελεύθερη μέρα. Πατήστε το μικρόφωνο και πείτε κάτι σαν:"), style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted)
             val examples = if (greek) EXAMPLES_EL else EXAMPLES_EN.take(2) + EXAMPLES_EL.first()
             examples.forEach { ex ->
                 OutlinedButton(
@@ -82,7 +82,7 @@ fun EmptyDayCard(isToday: Boolean, greek: Boolean, modifier: Modifier = Modifier
                     Text("“$ex”", color = Tempo.Paper, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.fillMaxWidth())
                 }
             }
-            Text("Or tap one to start from it.", style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
+            Text(tr("Or tap one to start from it.", "Ή πατήστε ένα για να ξεκινήσετε από αυτό."), style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
         }
     }
 }

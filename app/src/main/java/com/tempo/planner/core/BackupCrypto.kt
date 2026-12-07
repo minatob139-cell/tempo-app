@@ -15,6 +15,13 @@ sealed class BackupException(message: String) : Exception(message) {
     class NotABackup : BackupException("This file is not a Vektor backup, or it is damaged.")
     class TooNew : BackupException("This backup was made by a newer version of Vektor. Update Vektor and try again.")
     class WrongPassword : BackupException("Wrong password, or the file was changed. Check the password and try again.")
+
+    /** The message in the app language. */
+    fun text(greek: Boolean): String = if (!greek) message.orEmpty() else when (this) {
+        is NotABackup -> "Αυτό το αρχείο δεν είναι αντίγραφο του Vektor ή είναι κατεστραμμένο."
+        is TooNew -> "Αυτό το αντίγραφο φτιάχτηκε από νεότερη έκδοση του Vektor. Ενημερώστε το Vektor και δοκιμάστε ξανά."
+        is WrongPassword -> "Λάθος κωδικός ή το αρχείο έχει αλλάξει. Ελέγξτε τον κωδικό και δοκιμάστε ξανά."
+    }
 }
 
 /**

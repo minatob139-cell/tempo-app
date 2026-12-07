@@ -8,16 +8,18 @@ import org.json.JSONObject
 // =====================================================================
 
 /** One tile on the Deck. [wide] tiles take a whole row; the others sit two to a row. */
-enum class DeckTile(val wide: Boolean, val title: String) {
-    NEXT(true, "Next up"),
-    WEATHER(false, "Weather"),
-    TIMER(false, "Timer"),
-    TODAY(true, "Today"),
-    SHOPPING(false, "Shopping list"),
-    PROMISES(false, "Promises"),
-    BIRTHDAY(false, "Birthdays"),
-    NOTES(false, "Notes"),
+enum class DeckTile(val wide: Boolean, val title: String, val titleEl: String) {
+    NEXT(true, "Next up", "Επόμενο"),
+    WEATHER(false, "Weather", "Καιρός"),
+    TIMER(false, "Timer", "Χρονόμετρο"),
+    TODAY(true, "Today", "Σήμερα"),
+    SHOPPING(false, "Shopping list", "Λίστα αγορών"),
+    PROMISES(false, "Promises", "Υποσχέσεις"),
+    BIRTHDAY(false, "Birthdays", "Γενέθλια"),
+    NOTES(false, "Notes", "Σημειώσεις"),
     ;
+
+    fun title(greek: Boolean) = if (greek) titleEl else title
 
     /** Small enough for a quarter of the cover screen. */
     val fitsCover: Boolean get() = this != TODAY && this != NOTES
@@ -184,11 +186,11 @@ object Deck {
      * The line under the Today count, split the same way as the count: "6 appointments · 4 tasks ·
      * last at 19:00", "1 task", "". [lastAt] shows only while appointments are left.
      */
-    fun todayLine(appointmentsLeft: Int, tasksOpen: Int, lastAt: java.time.LocalTime?): String {
+    fun todayLine(appointmentsLeft: Int, tasksOpen: Int, lastAt: java.time.LocalTime?, greek: Boolean = false): String {
         val parts = mutableListOf<String>()
-        if (appointmentsLeft > 0) parts += if (appointmentsLeft == 1) "1 appointment" else "$appointmentsLeft appointments"
-        if (tasksOpen > 0) parts += if (tasksOpen == 1) "1 task" else "$tasksOpen tasks"
-        if (appointmentsLeft > 0 && lastAt != null) parts += "last at %02d:%02d".format(lastAt.hour, lastAt.minute)
+        if (appointmentsLeft > 0) parts += if (greek) "$appointmentsLeft ραντεβού" else if (appointmentsLeft == 1) "1 appointment" else "$appointmentsLeft appointments"
+        if (tasksOpen > 0) parts += if (greek) (if (tasksOpen == 1) "1 εργασία" else "$tasksOpen εργασίες") else if (tasksOpen == 1) "1 task" else "$tasksOpen tasks"
+        if (appointmentsLeft > 0 && lastAt != null) parts += (if (greek) "τελευταίο στις " else "last at ") + "%02d:%02d".format(lastAt.hour, lastAt.minute)
         return parts.joinToString(" · ")
     }
 
@@ -196,9 +198,9 @@ object Deck {
     fun hideWhenEmpty(t: DeckTile): Boolean = t == DeckTile.BIRTHDAY
 
     /** "3 open", "All done", "Nothing planned" for the Today tile (appointments and tasks together). */
-    fun leftText(left: Int, total: Int): String = when {
-        total == 0 -> "Nothing planned"
-        left == 0 -> "All done"
-        else -> "$left open"
+    fun leftText(left: Int, total: Int, greek: Boolean = false): String = when {
+        total == 0 -> if (greek) "Τίποτα στο πρόγραμμα" else "Nothing planned"
+        left == 0 -> if (greek) "Όλα έγιναν" else "All done"
+        else -> if (greek) "$left ανοιχτά" else "$left open"
     }
 }

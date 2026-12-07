@@ -66,9 +66,9 @@ fun SwipeActions(
     val offset = remember { Animatable(0f) }
     val widthPx = remember { floatArrayOf(1f) }
     val actions = listOfNotNull(
-        onDone?.let { Triple("Done", Icons.Filled.Check, it) },
-        onMove?.let { Triple("Tomorrow", Icons.Filled.KeyboardArrowRight, it) },
-        Triple("Delete", Icons.Filled.Delete, onDelete),
+        onDone?.let { Triple(tr("Done", "Έγινε"), Icons.Filled.Check, it) },
+        onMove?.let { Triple(tr("Tomorrow", "Αύριο"), Icons.Filled.KeyboardArrowRight, it) },
+        Triple(tr("Delete", "Διαγραφή"), Icons.Filled.Delete, onDelete),
     )
     val revealPx = with(density) { (ACTION_W * actions.size + 6.dp * (actions.size - 1) + 4.dp).toPx() }
     fun close() { scope.launch { offset.animateTo(0f) } }
@@ -94,9 +94,9 @@ fun SwipeActions(
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
             ) {
                 actions.forEach { (label, icon, act) ->
-                    val (bg, fg) = when (label) {
-                        "Done" -> Tempo.Green.copy(alpha = 0.18f) to Tempo.Green
-                        "Delete" -> Tempo.Red.copy(alpha = 0.18f) to Tempo.Red
+                    val (bg, fg) = when (icon) {
+                        Icons.Filled.Check -> Tempo.Green.copy(alpha = 0.18f) to Tempo.Green
+                        Icons.Filled.Delete -> Tempo.Red.copy(alpha = 0.18f) to Tempo.Red
                         else -> Tempo.CardHigh to Tempo.Paper
                     }
                     ActionButton(label, icon, bg, fg) { run(act, long = false) }
@@ -110,7 +110,7 @@ fun SwipeActions(
             ) {
                 Icon(Icons.Filled.Check, null, tint = Tempo.Green)
                 Spacer(Modifier.width(6.dp))
-                Text("Done", color = Tempo.Green, style = MaterialTheme.typography.labelLarge)
+                Text(tr("Done", "Έγινε"), color = Tempo.Green, style = MaterialTheme.typography.labelLarge)
             }
         }
         Box(

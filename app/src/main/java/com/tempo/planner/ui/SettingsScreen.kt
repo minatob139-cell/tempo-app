@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.tempo.planner.core.AppLanguage
 import com.tempo.planner.core.NewsSources
 import com.tempo.planner.core.VoiceOption
 import com.tempo.planner.core.VoiceSettings
@@ -68,9 +69,12 @@ import java.time.LocalTime
 private const val SHOW_WIDGET_HELP = false
 
 /** How to download more voices, shown when a voice or the Greek voice is missing. */
-private const val VOICE_DOWNLOAD_HELP =
+private val VOICE_DOWNLOAD_HELP: String get() = tr(
     "To add voices: tap Get voices. Choose Speech Services by Google as the preferred engine, tap ⚙ next to it, " +
-        "then Install voice data, pick English or Ελληνικά and download. Come back here and the new voices are listed."
+        "then Install voice data, pick English or Ελληνικά and download. Come back here and the new voices are listed.",
+    "Για περισσότερες φωνές: πατήστε Λήψη φωνών. Επιλέξτε Speech Services by Google ως προτιμώμενη μηχανή, πατήστε ⚙ δίπλα της, " +
+        "μετά Εγκατάσταση φωνητικών δεδομένων, διαλέξτε English ή Ελληνικά και κατεβάστε. Επιστρέψτε εδώ και οι νέες φωνές θα εμφανιστούν.",
+)
 
 /** What the Settings screen needs from the phone's speech engine. */
 class VoiceUi(
@@ -97,50 +101,61 @@ fun SettingsScreen(
     var pickVoiceGreek by remember { mutableStateOf<Boolean?>(null) }
     Column(Modifier.fillMaxSize().ambientGlow().safeDrawingPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
-            IconButton(onClick = { vm.screen = Screen.HOME }, modifier = Modifier.size(48.dp)) { Icon(Icons.Filled.ArrowBack, "Back") }
-            Text("Settings", style = MaterialTheme.typography.titleLarge)
+            IconButton(onClick = { vm.screen = Screen.HOME }, modifier = Modifier.size(48.dp)) { Icon(Icons.Filled.ArrowBack, tr("Back", "Πίσω")) }
+            Text(tr("Settings", "Ρυθμίσεις"), style = MaterialTheme.typography.titleLarge)
         }
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = pad).padding(top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            DeckSettings(vm)
-
-            Section("Assistant") {
-                NavRow("Voice commands", "Everything you can say, in English and Greek. Or just say “help”.") { vm.openVoiceHelp(Screen.SETTINGS) }
+            Section(tr("Language", "Γλώσσα")) {
+                Label(tr("App language", "Γλώσσα εφαρμογής"))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    PillChip(tr("Phone language", "Γλώσσα τηλεφώνου"), vm.appLanguage == AppLanguage.SYSTEM, compact) { vm.changeAppLanguage(AppLanguage.SYSTEM) }
+                    PillChip("English", vm.appLanguage == AppLanguage.ENGLISH, compact) { vm.changeAppLanguage(AppLanguage.ENGLISH) }
+                    PillChip("Ελληνικά", vm.appLanguage == AppLanguage.GREEK, compact) { vm.changeAppLanguage(AppLanguage.GREEK) }
+                }
+                Hint(tr("Screens, buttons, notifications and the widget.", "Οθόνες, κουμπιά, ειδοποιήσεις και widget."))
                 RowDivider()
-                SwitchRow("Auto-save clear commands", "A spoken date and time with nothing unclear is saved at once, with Undo.", vm.autoSave, vm::changeAutoSave)
-                RowDivider()
-                SwitchRow("Talk back", "Vektor reads back what it understood, asks follow-up questions and answers you.", vm.readBack, vm::changeReadBack)
-                RowDivider()
-                Label("Listening language")
+                Label(tr("Listening language", "Γλώσσα ομιλίας"))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PillChip("English", vm.language == "en", compact) { vm.changeLanguage("en") }
                     PillChip("Ελληνικά", vm.language == "el", compact) { vm.changeLanguage("el") }
                 }
+                Hint(tr("The language you speak to Vektor. It answers out loud in the same language.", "Η γλώσσα που μιλάτε στο Vektor. Σας απαντά φωναχτά στην ίδια γλώσσα."))
+            }
+
+            DeckSettings(vm)
+
+            Section(tr("Assistant", "Βοηθός")) {
+                NavRow(tr("Voice commands", "Φωνητικές εντολές"), tr("Everything you can say, in English and Greek. Or just say “help”.", "Όλα όσα μπορείτε να πείτε, στα αγγλικά και στα ελληνικά. Ή απλώς πείτε «βοήθεια».")) { vm.openVoiceHelp(Screen.SETTINGS) }
+                RowDivider()
+                SwitchRow(tr("Auto-save clear commands", "Αυτόματη αποθήκευση σαφών εντολών"), tr("A spoken date and time with nothing unclear is saved at once, with Undo.", "Μια ημερομηνία και ώρα που ειπώθηκαν χωρίς ασάφεια αποθηκεύονται αμέσως, με Αναίρεση."), vm.autoSave, vm::changeAutoSave)
+                RowDivider()
+                SwitchRow(tr("Talk back", "Φωνητικές απαντήσεις"), tr("Vektor reads back what it understood, asks follow-up questions and answers you.", "Το Vektor λέει τι κατάλαβε, κάνει διευκρινιστικές ερωτήσεις και σας απαντά."), vm.readBack, vm::changeReadBack)
             }
 
             VoiceSection(vm, compact, voiceUi) { pickVoiceGreek = it }
 
-            Section("Reminders") {
+            Section(tr("Reminders", "Υπενθυμίσεις")) {
                 SwitchRow(
-                    "Notify when it starts", "A “Starting now” notification for every appointment, in addition to the reminders you choose.",
+                    tr("Notify when it starts", "Ειδοποίηση στην έναρξη"), tr("A “Starting now” notification for every appointment, in addition to the reminders you choose.", "Μια ειδοποίηση «Ξεκινά τώρα» για κάθε ραντεβού, εκτός από τις υπενθυμίσεις που επιλέγετε."),
                     vm.notifyAtStart, vm::changeNotifyAtStart,
                 )
                 RowDivider()
                 SwitchRow(
-                    "Never late", "Reminders are set like alarm-clock alarms, so Android never holds them back while the phone sleeps. The phone shows an alarm icon while one is waiting.",
+                    tr("Never late", "Ποτέ αργά"), tr("Reminders are set like alarm-clock alarms, so Android never holds them back while the phone sleeps. The phone shows an alarm icon while one is waiting.", "Οι υπενθυμίσεις ορίζονται σαν ξυπνητήρι, ώστε το Android να μην τις καθυστερεί όταν το τηλέφωνο είναι σε αναμονή. Το τηλέφωνο δείχνει εικονίδιο ξυπνητηριού όσο περιμένει μία."),
                     vm.alarmClockTiming, vm::changeAlarmClockTiming,
                 )
                 RowDivider()
-                Label("Default reminder before appointments")
+                Label(tr("Default reminder before appointments", "Προεπιλεγμένη υπενθύμιση πριν από ραντεβού"))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf(-1 to "None", 0 to "At start", 5 to "5 min", 10 to "10 min", 15 to "15 min", 30 to "30 min", 60 to "1 h").forEach { (m, l) ->
+                    listOf(-1 to tr("None", "Καμία"), 0 to tr("At start", "Στην έναρξη"), 5 to tr("5 min", "5 λεπτά"), 10 to tr("10 min", "10 λεπτά"), 15 to tr("15 min", "15 λεπτά"), 30 to tr("30 min", "30 λεπτά"), 60 to tr("1 h", "1 ώρα")).forEach { (m, l) ->
                         PillChip(l, vm.defaultReminder == m, compact) { vm.changeDefaultReminder(m) }
                     }
                 }
                 RowDivider()
-                Label("When a task says “remind me”")
+                Label(tr("When a task says “remind me”", "Όταν μια εργασία λέει «θύμισέ μου»"))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf(LocalTime.of(8, 0), LocalTime.of(9, 0), LocalTime.of(10, 0), LocalTime.of(12, 0)).forEach { t ->
                         PillChip(t.format(HHMM), vm.taskReminderTime == t, compact) { vm.changeTaskReminderTime(t) }
@@ -150,35 +165,41 @@ fun SettingsScreen(
 
             AlertSoundsSettings()
 
-            Section("Morning briefing") {
+            Section(tr("Morning briefing", "Πρωινή ενημέρωση")) {
                 SwitchRow(
-                    "Daily briefing", "A notification with today's plan. Tap it and Vektor reads your day.",
+                    tr("Daily briefing", "Καθημερινή ενημέρωση"), tr("A notification with today's plan. Tap it and Vektor reads your day.", "Μια ειδοποίηση με το πρόγραμμα της ημέρας. Πατήστε την και το Vektor σας διαβάζει τη μέρα σας."),
                     vm.briefingEnabled,
                 ) { vm.changeBriefing(it) }
                 if (vm.briefingEnabled) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         val presets = listOf(LocalTime.of(6, 30), LocalTime.of(7, 0), LocalTime.of(7, 30), LocalTime.of(8, 0), LocalTime.of(8, 30))
                         presets.forEach { t -> PillChip(t.format(HHMM), vm.briefingTime == t, compact) { vm.changeBriefing(true, t) } }
-                        PillChip(if (vm.briefingTime !in presets) vm.briefingTime.format(HHMM) else "Other…", vm.briefingTime !in presets, compact) { pickBriefing = true }
+                        PillChip(if (vm.briefingTime !in presets) vm.briefingTime.format(HHMM) else tr("Other…", "Άλλη…"), vm.briefingTime !in presets, compact) { pickBriefing = true }
                     }
                 }
             }
 
-            Section("News in the briefing") {
+            Section(tr("News in the briefing", "Ειδήσεις στην ενημέρωση")) {
                 SwitchRow(
-                    "Top headlines", "3 economy and 3 world headlines with your morning briefing. Tap one to read it in your browser.",
+                    tr("Top headlines", "Κύριες ειδήσεις"), tr("3 economy and 3 world headlines with your morning briefing. Tap one to read it in your browser.", "3 οικονομικοί και 3 διεθνείς τίτλοι με την πρωινή ενημέρωση. Πατήστε έναν για να τον διαβάσετε στον browser."),
                     vm.newsEnabled, vm::changeNews,
                 )
                 if (vm.newsEnabled) {
                     RowDivider()
-                    SwitchRow("Read headlines aloud", "Vektor reads them after your schedule when you tap the briefing.", vm.newsSpeak, vm::changeNewsSpeak)
+                    SwitchRow(tr("Read headlines aloud", "Ανάγνωση τίτλων"), tr("Vektor reads them after your schedule when you tap the briefing.", "Το Vektor τους διαβάζει μετά το πρόγραμμά σας όταν πατάτε την ενημέρωση."), vm.newsSpeak, vm::changeNewsSpeak)
                 }
                 RowDivider()
                 Hint(
-                    "Privacy: this is the only thing Vektor does online. Once a morning it downloads public headline titles from " +
-                        NewsSources.outletNames.joinToString(", ") +
-                        " over a secure (HTTPS) connection. It sends nothing about you or your schedule, uses no account, cookies or ads, " +
-                        "and downloads text only, never apps or code. Turn this off and Vektor never goes online.",
+                    tr(
+                        "Privacy: this is the only thing Vektor does online. Once a morning it downloads public headline titles from " +
+                            NewsSources.outletNames.joinToString(", ") +
+                            " over a secure (HTTPS) connection. It sends nothing about you or your schedule, uses no account, cookies or ads, " +
+                            "and downloads text only, never apps or code. Turn this off and Vektor never goes online.",
+                        "Απόρρητο: αυτό είναι το μόνο που κάνει το Vektor online. Μία φορά το πρωί κατεβάζει δημόσιους τίτλους ειδήσεων από " +
+                            NewsSources.outletNames.joinToString(", ") +
+                            " μέσω ασφαλούς σύνδεσης (HTTPS). Δεν στέλνει τίποτα για εσάς ή το πρόγραμμά σας, δεν χρησιμοποιεί λογαριασμό, cookies ή διαφημίσεις " +
+                            "και κατεβάζει μόνο κείμενο, ποτέ εφαρμογές ή κώδικα. Αν το απενεργοποιήσετε, το Vektor δεν συνδέεται ποτέ στο internet.",
+                    ),
                 )
             }
 
@@ -188,34 +209,34 @@ fun SettingsScreen(
 
             SmartModesSettings(compact)
 
-            Section("Layout") {
+            Section(tr("Layout", "Διάταξη")) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("auto" to "Automatic", "compact" to "Cover style", "full" to "Full").forEach { (m, l) ->
+                    listOf("auto" to tr("Automatic", "Αυτόματη"), "compact" to tr("Cover style", "Εξωτερική οθόνη"), "full" to tr("Full", "Πλήρης")).forEach { (m, l) ->
                         PillChip(l, vm.layoutMode == m, compact) { vm.changeLayout(m) }
                     }
                 }
-                Hint("Automatic uses the compact layout when folded and the full one when unfolded.")
+                Hint(tr("Automatic uses the compact layout when folded and the full one when unfolded.", "Η αυτόματη χρησιμοποιεί τη συμπαγή διάταξη όταν είναι κλειστό και την πλήρη όταν είναι ανοιχτό."))
             }
 
-            Section("Phone setup") {
-                StatusRow("Notifications allowed", status.notifications, "Allow", onFixNotifications)
-                StatusRow("Exact alarm timing", status.exactAlarms, "Allow", onFixExact)
-                StatusRow("Battery: unrestricted", status.battery, "Fix", onFixBattery)
-                StatusRow("Microphone", status.microphone, "Allow", onFixMic)
-                StatusRow("Speech recognition", status.speech, null, null)
-                Hint("Voice: the phone's speech service (usually Google's) turns speech into text and may send the audio to its provider. Offline speech packs keep it on the phone. Your schedule itself never leaves the phone.")
+            Section(tr("Phone setup", "Ρύθμιση τηλεφώνου")) {
+                StatusRow(tr("Notifications allowed", "Ειδοποιήσεις επιτρέπονται"), status.notifications, tr("Allow", "Να επιτρέπεται"), onFixNotifications)
+                StatusRow(tr("Exact alarm timing", "Ακριβής χρονισμός ειδοποιήσεων"), status.exactAlarms, tr("Allow", "Να επιτρέπεται"), onFixExact)
+                StatusRow(tr("Battery: unrestricted", "Μπαταρία: χωρίς περιορισμούς"), status.battery, tr("Fix", "Διόρθωση"), onFixBattery)
+                StatusRow(tr("Microphone", "Μικρόφωνο"), status.microphone, tr("Allow", "Να επιτρέπεται"), onFixMic)
+                StatusRow(tr("Speech recognition", "Αναγνώριση ομιλίας"), status.speech, null, null)
+                Hint(tr("Voice: the phone's speech service (usually Google's) turns speech into text and may send the audio to its provider. Offline speech packs keep it on the phone. Your schedule itself never leaves the phone.", "Φωνή: η υπηρεσία ομιλίας του τηλεφώνου (συνήθως της Google) μετατρέπει την ομιλία σε κείμενο και μπορεί να στέλνει τον ήχο στον πάροχό της. Τα πακέτα ομιλίας εκτός σύνδεσης τον κρατούν στο τηλέφωνο. Το πρόγραμμά σας δεν φεύγει ποτέ από το τηλέφωνο."))
                 RowDivider()
-                Label("Test a real reminder")
+                Label(tr("Test a real reminder", "Δοκιμή πραγματικής υπενθύμισης"))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { vm.testReminder(10) }, modifier = Modifier.weight(1f).height(48.dp)) { Text("In 10 s") }
-                    OutlinedButton(onClick = { vm.testReminder(60) }, modifier = Modifier.weight(1f).height(48.dp)) { Text("In 1 min") }
+                    OutlinedButton(onClick = { vm.testReminder(10) }, modifier = Modifier.weight(1f).height(48.dp)) { Text(tr("In 10 s", "Σε 10 δλ")) }
+                    OutlinedButton(onClick = { vm.testReminder(60) }, modifier = Modifier.weight(1f).height(48.dp)) { Text(tr("In 1 min", "Σε 1 λεπτό")) }
                 }
             }
 
             if (SHOW_WIDGET_HELP) CoverScreenHelp()
 
             Text(
-                com.tempo.planner.core.Privacy.speechNote(greek = false),
+                com.tempo.planner.core.Privacy.speechNote(greek = UiLang.greek),
                 style = MaterialTheme.typography.labelMedium, color = Tempo.Muted,
             )
         }
@@ -224,8 +245,8 @@ fun SettingsScreen(
         val st = rememberTimePickerState(vm.briefingTime.hour, vm.briefingTime.minute, true)
         AlertDialog(
             onDismissRequest = { pickBriefing = false },
-            confirmButton = { TextButton(onClick = { vm.changeBriefing(true, LocalTime.of(st.hour, st.minute)); pickBriefing = false }) { Text("OK") } },
-            dismissButton = { TextButton(onClick = { pickBriefing = false }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { vm.changeBriefing(true, LocalTime.of(st.hour, st.minute)); pickBriefing = false }) { Text(tr("OK", "OK")) } },
+            dismissButton = { TextButton(onClick = { pickBriefing = false }) { Text(tr("Cancel", "Άκυρο")) } },
             text = { TimeInput(state = st) },
         )
     }
@@ -244,44 +265,47 @@ private fun VoiceSection(vm: MainViewModel, compact: Boolean, ui: VoiceUi, onPic
     val english = remember(ui.voices) { Voices.forLanguage(ui.voices, greek = false) }
     val greek = remember(ui.voices) { Voices.forLanguage(ui.voices, greek = true) }
     val noGreek = ui.loaded && greek.none { it.installed }
-    Section("Voice") {
-        VoiceRow("English voice", chosenLabel(v.englishVoice, english, ui), enabled = ui.loaded) { onPick(false) }
+    Section(tr("Voice", "Φωνή")) {
+        VoiceRow(tr("English voice", "Αγγλική φωνή"), chosenLabel(v.englishVoice, english, ui), enabled = ui.loaded) { onPick(false) }
         RowDivider()
-        VoiceRow("Greek voice", if (noGreek) "None on this phone yet" else chosenLabel(v.greekVoice, greek, ui), enabled = ui.loaded) { onPick(true) }
+        VoiceRow(tr("Greek voice", "Ελληνική φωνή"), if (noGreek) tr("None on this phone yet", "Καμία ακόμα σε αυτό το τηλέφωνο") else chosenLabel(v.greekVoice, greek, ui), enabled = ui.loaded) { onPick(true) }
         if (noGreek) Hint(VOICE_DOWNLOAD_HELP, warn = true)
         RowDivider()
         SliderRow(
-            "Speed", Voices.describe(v.rate, VoiceSettings.DEFAULT_RATE, "Slower", "Faster"),
+            tr("Speed", "Ταχύτητα"), Voices.describe(v.rate, VoiceSettings.DEFAULT_RATE, tr("Slower", "Πιο αργά"), tr("Faster", "Πιο γρήγορα"), tr("Normal", "Κανονική")),
             v.rate, VoiceSettings.MIN_RATE..VoiceSettings.MAX_RATE,
         ) { vm.changeVoice(v.copy(rate = it)) }
         SliderRow(
-            "Pitch", Voices.describe(v.pitch, VoiceSettings.DEFAULT_PITCH, "Lower", "Higher"),
+            tr("Pitch", "Τόνος"), Voices.describe(v.pitch, VoiceSettings.DEFAULT_PITCH, tr("Lower", "Πιο χαμηλά"), tr("Higher", "Πιο ψηλά"), tr("Normal", "Κανονικό")),
             v.pitch, VoiceSettings.MIN_PITCH..VoiceSettings.MAX_PITCH,
         ) { vm.changeVoice(v.copy(pitch = it)) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
             FilledTonalButton(onClick = { ui.onPreview(false, v.englishVoice, v.rate, v.pitch) }) {
-                Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Preview English")
+                Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Preview English", "Δοκιμή αγγλικής"))
             }
             FilledTonalButton(onClick = { ui.onPreview(true, v.greekVoice, v.rate, v.pitch) }, enabled = !noGreek) {
-                Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Preview Greek")
+                Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Preview Greek", "Δοκιμή ελληνικής"))
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             val isDefault = v.rate == VoiceSettings.DEFAULT_RATE && v.pitch == VoiceSettings.DEFAULT_PITCH
             TextButton(onClick = { vm.changeVoice(v.copy(rate = VoiceSettings.DEFAULT_RATE, pitch = VoiceSettings.DEFAULT_PITCH)) }, enabled = !isDefault) {
-                Text("Reset speed & pitch")
+                Text(tr("Reset speed & pitch", "Επαναφορά ταχύτητας & τόνου"))
             }
-            TextButton(onClick = ui.onOpenSpeechSettings) { Text("Get voices") }
+            TextButton(onClick = ui.onOpenSpeechSettings) { Text(tr("Get voices", "Λήψη φωνών")) }
         }
-        Hint("Uses your phone's free built-in voices" + (ui.engineName?.let { " ($it)" } ?: "") + ". Voices marked “Works offline” need no internet.")
+        Hint(
+            tr("Uses your phone's free built-in voices", "Χρησιμοποιεί τις δωρεάν φωνές του τηλεφώνου σας") + (ui.engineName?.let { " ($it)" } ?: "") +
+                tr(". Voices marked “Works offline” need no internet.", ". Οι φωνές με την ένδειξη «Λειτουργεί εκτός σύνδεσης» δεν χρειάζονται internet."),
+        )
     }
 }
 
 private fun chosenLabel(name: String?, list: List<VoiceOption>, ui: VoiceUi): String {
-    if (!ui.loaded) return "Loading voices…"
-    if (name == null) return "Phone default"
-    val v = list.firstOrNull { it.name == name && it.installed } ?: return "Phone default (chosen voice not found)"
-    return Voices.labels(list)[v.name] ?: v.name
+    if (!ui.loaded) return tr("Loading voices…", "Φόρτωση φωνών…")
+    if (name == null) return tr("Phone default", "Προεπιλογή τηλεφώνου")
+    val v = list.firstOrNull { it.name == name && it.installed } ?: return tr("Phone default (chosen voice not found)", "Προεπιλογή τηλεφώνου (η επιλεγμένη φωνή δεν βρέθηκε)")
+    return Voices.labels(list, UiLang.greek)[v.name] ?: v.name
 }
 
 @Composable
@@ -316,7 +340,7 @@ private fun SliderRow(title: String, value: String, v: Float, range: ClosedFloat
 @Composable
 private fun VoicePicker(vm: MainViewModel, greek: Boolean, ui: VoiceUi, onClose: () -> Unit) {
     val list = remember(ui.voices, greek) { Voices.forLanguage(ui.voices, greek) }
-    val labels = remember(list) { Voices.labels(list) }
+    val labels = remember(list, UiLang.greek) { Voices.labels(list, UiLang.greek) }
     val v = vm.voice
     val current = v.voiceFor(greek)
     var showHelp by remember { mutableStateOf(list.none { it.installed }) }
@@ -327,24 +351,24 @@ private fun VoicePicker(vm: MainViewModel, greek: Boolean, ui: VoiceUi, onClose:
     AlertDialog(
         onDismissRequest = onClose,
         containerColor = Tempo.CardHigh,
-        title = { Text(if (greek) "Greek voice" else "English voice") },
+        title = { Text(if (greek) tr("Greek voice", "Ελληνική φωνή") else tr("English voice", "Αγγλική φωνή")) },
         text = {
             Column {
                 if (showHelp) Hint(VOICE_DOWNLOAD_HELP, warn = true, modifier = Modifier.padding(bottom = 8.dp))
                 LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     item {
-                        PickerRow("Phone default", "The engine's standard voice", selected = current == null || list.none { it.name == current && it.installed }, enabled = true) { choose(null) }
+                        PickerRow(tr("Phone default", "Προεπιλογή τηλεφώνου"), tr("The engine's standard voice", "Η βασική φωνή της μηχανής"), selected = current == null || list.none { it.name == current && it.installed }, enabled = true) { choose(null) }
                     }
                     items(list, key = { it.name }) { o ->
-                        PickerRow(labels[o.name] ?: o.name, Voices.details(o), selected = o.name == current && o.installed, enabled = o.installed) {
+                        PickerRow(labels[o.name] ?: o.name, Voices.details(o, UiLang.greek), selected = o.name == current && o.installed, enabled = o.installed) {
                             if (o.installed) choose(o.name) else showHelp = true
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Done") } },
-        dismissButton = { TextButton(onClick = { ui.onOpenSpeechSettings() }) { Text("Get voices") } },
+        confirmButton = { TextButton(onClick = onClose) { Text(tr("Done", "Τέλος")) } },
+        dismissButton = { TextButton(onClick = { ui.onOpenSpeechSettings() }) { Text(tr("Get voices", "Λήψη φωνών")) } },
     )
 }
 
@@ -368,7 +392,7 @@ private fun PickerRow(title: String, sub: String, selected: Boolean, enabled: Bo
 
 @Composable
 private fun CoverScreenHelp() {
-    Section("Cover screen & widget") {
+    Section(tr("Cover screen & widget", "Εξωτερική οθόνη & widget")) {
         listOf(
             "App on the cover: Good Lock → MultiStar → I ♡ Galaxy Foldable → Launcher Widget → add Vektor; then Settings → Cover screen → Widgets → MultiStar → Launcher.",
             "Vektor widget (next appointment + mic): Settings → Cover screen → Widgets → look for Vektor. If it isn't listed there, add it on the home screen (long-press → Widgets → Vektor).",
@@ -384,7 +408,7 @@ private fun CoverScreenHelp() {
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title.uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan, modifier = Modifier.padding(start = 4.dp))
+        Text(title.caps(), style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan, modifier = Modifier.padding(start = 4.dp))
         PremiumCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 content()

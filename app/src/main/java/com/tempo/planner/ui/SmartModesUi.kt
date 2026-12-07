@@ -94,9 +94,9 @@ fun SmartModesSettings(compact: Boolean) {
         if (ok) { car = true; p.carEnabled = true; pickCar = true }
     }
 
-    SmartCard("End-of-day wrap") {
+    SmartCard(tr("End-of-day wrap", "Κλείσιμο ημέρας")) {
         SmartSwitch(
-            "What's still open?", "In the evening Vektor lists unfinished tasks. Move them all to tomorrow with one tap, or say “move everything to tomorrow”.",
+            tr("What's still open?", "Τι έμεινε ανοιχτό;"), tr("In the evening Vektor lists unfinished tasks. Move them all to tomorrow with one tap, or say “move everything to tomorrow”.", "Το βράδυ το Vektor δείχνει τις εργασίες που δεν ολοκληρώθηκαν. Μεταφέρετέ τες όλες για αύριο με ένα πάτημα ή πείτε «μετάφερέ τα όλα για αύριο»."),
             wrap,
         ) { wrap = it; p.wrapEnabled = it; Reminders.scheduleWrap(ctx) }
         if (wrap) {
@@ -106,28 +106,28 @@ fun SmartModesSettings(compact: Boolean) {
         }
     }
 
-    SmartCard("Quiet mode") {
-        SmartSwitch("Silent during appointments", "Reminders still arrive, without sound or vibration, while another appointment is on (counted as 1 hour).", qAppt) {
+    SmartCard(tr("Quiet mode", "Αθόρυβη λειτουργία")) {
+        SmartSwitch(tr("Silent during appointments", "Σίγαση κατά τη διάρκεια ραντεβού"), tr("Reminders still arrive, without sound or vibration, while another appointment is on (counted as 1 hour).", "Οι υπενθυμίσεις έρχονται κανονικά, χωρίς ήχο ή δόνηση, όσο διαρκεί άλλο ραντεβού (υπολογίζεται 1 ώρα)."), qAppt) {
             qAppt = it; p.quietInAppointments = it
         }
         SmartDivider()
-        SmartSwitch("Silent at night", "Reminders arrive without sound or vibration between ${nStart.format(HHMM)} and ${nEnd.format(HHMM)}.", qNight) {
+        SmartSwitch(tr("Silent at night", "Σίγαση τη νύχτα"), tr("Reminders arrive without sound or vibration between ${nStart.format(HHMM)} and ${nEnd.format(HHMM)}.", "Οι υπενθυμίσεις έρχονται χωρίς ήχο ή δόνηση από ${nStart.format(HHMM)} έως ${nEnd.format(HHMM)}."), qNight) {
             qNight = it; p.quietAtNight = it
         }
         if (qNight) {
-            Text("From", style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
+            Text(tr("From", "Από"), style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
             TimeChips(listOf(21, 22, 23).map { LocalTime.of(it, 0) }, nStart, compact) { t ->
                 if (t == null) pickTime = TimePick.NIGHT_START else { nStart = t; p.nightStart = t }
             }
-            Text("Until", style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
+            Text(tr("Until", "Έως"), style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
             TimeChips(listOf(6, 7, 8).map { LocalTime.of(it, 0) }, nEnd, compact) { t ->
                 if (t == null) pickTime = TimePick.NIGHT_END else { nEnd = t; p.nightEnd = t }
             }
         }
     }
 
-    SmartCard("Car mode") {
-        SmartSwitch("Offer to read my plan in the car", "When the phone connects to your car's Bluetooth, Vektor asks if you want to hear the day's plan.", car) { on ->
+    SmartCard(tr("Car mode", "Λειτουργία αυτοκινήτου")) {
+        SmartSwitch(tr("Offer to read my plan in the car", "Πρόταση ανάγνωσης του προγράμματος στο αυτοκίνητο"), tr("When the phone connects to your car's Bluetooth, Vektor asks if you want to hear the day's plan.", "Όταν το τηλέφωνο συνδέεται στο Bluetooth του αυτοκινήτου, το Vektor ρωτά αν θέλετε να ακούσετε το πρόγραμμα της ημέρας."), car) { on ->
             if (on && !CarReceiver.hasPermission(ctx)) {
                 if (Build.VERSION.SDK_INT >= 31) btLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
             } else {
@@ -135,28 +135,28 @@ fun SmartModesSettings(compact: Boolean) {
                 if (on && p.carAddress == null) pickCar = true
             }
         }
-        if (btDenied) SmartHint("Vektor needs the “Nearby devices” permission to notice your car. You can allow it in the phone's app settings.", warn = true)
+        if (btDenied) SmartHint(tr("Vektor needs the “Nearby devices” permission to notice your car. You can allow it in the phone's app settings.", "Το Vektor χρειάζεται την άδεια «Κοντινές συσκευές» για να αναγνωρίζει το αυτοκίνητό σας. Μπορείτε να την επιτρέψετε στις ρυθμίσεις εφαρμογών του τηλεφώνου."), warn = true)
         if (car) {
             SmartDivider()
             ActionRow(Modifier.fillMaxWidth().clickable { pickCar = true }.padding(vertical = 6.dp), text = {
                 Column {
-                    Text("Your car", style = MaterialTheme.typography.bodyLarge)
-                    Text(carName ?: "Not chosen yet", style = MaterialTheme.typography.bodyMedium, color = if (carName == null) Tempo.Amber else Tempo.Muted)
+                    Text(tr("Your car", "Το αυτοκίνητό σας"), style = MaterialTheme.typography.bodyLarge)
+                    Text(carName ?: tr("Not chosen yet", "Δεν έχει επιλεγεί ακόμα"), style = MaterialTheme.typography.bodyMedium, color = if (carName == null) Tempo.Amber else Tempo.Muted)
                 }
             }) {
-                TextButton(onClick = { pickCar = true }) { Text(if (carName == null) "Choose" else "Change", maxLines = 1, softWrap = false) }
+                TextButton(onClick = { pickCar = true }) { Text(if (carName == null) tr("Choose", "Επιλογή") else tr("Change", "Αλλαγή"), maxLines = 1, softWrap = false) }
             }
         }
     }
 
-    SmartCard("Birthdays & personal dates") {
-        Text("Remind me before", style = MaterialTheme.typography.bodyLarge)
+    SmartCard(tr("Birthdays & personal dates", "Γενέθλια & προσωπικές ημερομηνίες")) {
+        Text(tr("Remind me before", "Υπενθύμιση πριν"), style = MaterialTheme.typography.bodyLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf(0 to "Only on the day", 1 to "1 day", 3 to "3 days", 7 to "1 week").forEach { (d, l) ->
+            listOf(0 to tr("Only on the day", "Μόνο την ίδια μέρα"), 1 to tr("1 day", "1 μέρα"), 3 to tr("3 days", "3 μέρες"), 7 to tr("1 week", "1 εβδομάδα")).forEach { (d, l) ->
                 PillChip(l, lead == d, compact) { lead = d; p.personalLeadDays = d }
             }
         }
-        SmartHint("Say “Maria's birthday is on 12 March” or «Τα γενέθλια της Μαρίας είναι στις 12 Μαρτίου». It repeats every year. Ask “whose birthday is coming up?” any time.")
+        SmartHint(tr("Say “Maria's birthday is on 12 March” or «Τα γενέθλια της Μαρίας είναι στις 12 Μαρτίου». It repeats every year. Ask “whose birthday is coming up?” any time.", "Πείτε «Τα γενέθλια της Μαρίας είναι στις 12 Μαρτίου» ή “Maria's birthday is on 12 March”. Επαναλαμβάνεται κάθε χρόνο. Ρωτήστε «ποιος έχει γενέθλια σύντομα;» όποτε θέλετε."))
     }
 
     pickTime?.let { which ->
@@ -175,7 +175,7 @@ fun SmartModesSettings(compact: Boolean) {
                     pickTime = null
                 }) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { pickTime = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pickTime = null }) { Text(tr("Cancel", "Άκυρο")) } },
             text = { TimeInput(state = st) },
         )
     }
@@ -184,11 +184,11 @@ fun SmartModesSettings(compact: Boolean) {
         val devices = remember { pairedDevices(ctx) }
         AlertDialog(
             onDismissRequest = { pickCar = false },
-            title = { Text("Which one is your car?") },
+            title = { Text(tr("Which one is your car?", "Ποιο είναι το αυτοκίνητό σας;")) },
             text = {
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                     if (devices.isEmpty()) {
-                        SmartHint("No paired Bluetooth devices found. Pair the phone with your car first, then come back here.")
+                        SmartHint(tr("No paired Bluetooth devices found. Pair the phone with your car first, then come back here.", "Δεν βρέθηκαν συζευγμένες συσκευές Bluetooth. Συνδέστε πρώτα το τηλέφωνο με το αυτοκίνητο και επιστρέψτε εδώ."))
                     }
                     devices.forEach { (name, address) ->
                         Text(
@@ -200,7 +200,7 @@ fun SmartModesSettings(compact: Boolean) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { pickCar = false }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { pickCar = false }) { Text(tr("Cancel", "Άκυρο")) } },
         )
     }
 }
@@ -217,14 +217,14 @@ private fun pairedDevices(ctx: Context): List<Pair<String, String>> = runCatchin
 private fun TimeChips(presets: List<LocalTime>, value: LocalTime, compact: Boolean, onPick: (LocalTime?) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         presets.forEach { t -> PillChip(t.format(HHMM), value == t, compact) { onPick(t) } }
-        PillChip(if (value !in presets) value.format(HHMM) else "Other…", value !in presets, compact) { onPick(null) }
+        PillChip(if (value !in presets) value.format(HHMM) else tr("Other…", "Άλλη…"), value !in presets, compact) { onPick(null) }
     }
 }
 
 @Composable
 private fun SmartCard(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title.uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan, modifier = Modifier.padding(start = 4.dp))
+        Text(title.caps(), style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan, modifier = Modifier.padding(start = 4.dp))
         PremiumCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
         }
@@ -260,7 +260,7 @@ private fun SmartSwitch(title: String, sub: String, checked: Boolean, onChange: 
 fun WrapDialog(vm: MainViewModel, entries: List<Entry>) {
     val today = vm.now.toLocalDate()
     val items = remember(entries, today) { Wrap.openItems(entries, today) }
-    val greek = vm.language == "el"
+    val greek = UiLang.greek
     AlertDialog(
         onDismissRequest = vm::closeWrap,
         containerColor = Tempo.Card,
@@ -315,16 +315,16 @@ fun NextMoveCard(next: Pair<Entry, LocalDateTime>?, start: LocalDateTime, onClic
     ) {
         if (next == null) {
             Column {
-                Text("NEXT MOVE", style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan)
+                Text(tr("NEXT MOVE", "ΕΠΟΜΕΝΗ ΚΙΝΗΣΗ"), style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan)
                 Spacer(Modifier.height(6.dp))
-                Text("You're all clear", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                Text(tr("You're all clear", "Δεν έχετε τίποτα"), style = MaterialTheme.typography.titleLarge, color = Color.White)
             }
             return@Box
         }
         val (e, at) = next
         val parts = Countdown.parts(now, at)
         Column {
-            Text("NEXT MOVE", style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan)
+            Text(tr("NEXT MOVE", "ΕΠΟΜΕΝΗ ΚΙΝΗΣΗ"), style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan)
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     parts.big, color = Tempo.Orange, fontWeight = FontWeight.Bold, fontSize = 44.sp, lineHeight = 48.sp, maxLines = 1,

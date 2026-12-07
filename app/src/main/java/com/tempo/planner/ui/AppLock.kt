@@ -50,8 +50,8 @@ object AppLock {
     /** Can this phone use the lock? null = yes, otherwise why not, in plain words. */
     fun unavailableReason(ctx: Context): String? = when (BiometricManager.from(ctx).canAuthenticate(AUTHENTICATORS)) {
         BiometricManager.BIOMETRIC_SUCCESS -> null
-        BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> "Set up a screen lock (PIN, pattern or fingerprint) in the phone's Settings first."
-        else -> "This phone can't use a fingerprint or screen lock for apps right now."
+        BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> tr("Set up a screen lock (PIN, pattern or fingerprint) in the phone's Settings first.", "Ορίστε πρώτα κλείδωμα οθόνης (PIN, μοτίβο ή δακτυλικό αποτύπωμα) στις Ρυθμίσεις του τηλεφώνου.")
+        else -> tr("This phone can't use a fingerprint or screen lock for apps right now.", "Αυτό το τηλέφωνο δεν μπορεί αυτή τη στιγμή να χρησιμοποιήσει δακτυλικό αποτύπωμα ή κλείδωμα οθόνης για εφαρμογές.")
     }
 
     fun onStart(activity: FragmentActivity) {
@@ -76,12 +76,12 @@ object AppLock {
     fun onResume(activity: FragmentActivity) {
         if (locked && !autoPrompted) {
             autoPrompted = true
-            authenticate(activity, "Unlock Vektor") { ok -> if (ok) locked = false }
+            authenticate(activity, tr("Unlock Vektor", "Ξεκλείδωμα Vektor")) { ok -> if (ok) locked = false }
         }
     }
 
     fun unlock(activity: FragmentActivity) =
-        authenticate(activity, "Unlock Vektor") { ok -> if (ok) locked = false }
+        authenticate(activity, tr("Unlock Vektor", "Ξεκλείδωμα Vektor")) { ok -> if (ok) locked = false }
 
     /** Fingerprint/face/PIN prompt. [onResult] is false when cancelled or failed. */
     fun authenticate(activity: FragmentActivity, title: String, onResult: (Boolean) -> Unit) {
@@ -94,7 +94,7 @@ object AppLock {
         )
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
-            .setSubtitle("Fingerprint, face or your phone's PIN")
+            .setSubtitle(tr("Fingerprint, face or your phone's PIN", "Δακτυλικό αποτύπωμα, πρόσωπο ή το PIN του τηλεφώνου"))
             .setAllowedAuthenticators(AUTHENTICATORS)
             .build()
         runCatching { prompt.authenticate(info) }.onFailure { onResult(false) }
@@ -110,13 +110,13 @@ fun LockScreen(onUnlock: () -> Unit) {
     ) {
         Icon(Icons.Filled.Lock, null, tint = Tempo.Muted, modifier = Modifier.size(48.dp))
         Spacer(Modifier.height(16.dp))
-        Text("Vektor is locked", style = MaterialTheme.typography.titleLarge)
+        Text(tr("Vektor is locked", "Το Vektor είναι κλειδωμένο"), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(6.dp))
         Text(
-            "Use your fingerprint, face or PIN to open your schedule.",
+            tr("Use your fingerprint, face or PIN to open your schedule.", "Χρησιμοποιήστε δακτυλικό αποτύπωμα, πρόσωπο ή PIN για να ανοίξετε το πρόγραμμά σας."),
             style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted, textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(24.dp))
-        Button(onClick = onUnlock, modifier = Modifier.height(52.dp)) { Text("Unlock") }
+        Button(onClick = onUnlock, modifier = Modifier.height(52.dp)) { Text(tr("Unlock", "Ξεκλείδωμα")) }
     }
 }

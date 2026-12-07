@@ -73,7 +73,7 @@ fun VoiceCommandsScreen(vm: MainViewModel, compact: Boolean, startGreek: Boolean
             }
             VoiceCommands.groups.forEach { g ->
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(g.title(greek).uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Orange, modifier = Modifier.padding(start = 4.dp))
+                    Text(g.title(greek).caps(), style = MaterialTheme.typography.labelSmall, color = Tempo.Orange, modifier = Modifier.padding(start = 4.dp))
                     PremiumCard(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                             if (!compact) {
