@@ -63,8 +63,9 @@ class BriefingTest {
         val l = DeckLayout.decode(saved)
         assertEquals(DeckTile.BRIEF, l.order[l.order.indexOf(DeckTile.TODAY) + 1])
         assertTrue(DeckTile.BRIEF in l.visible)
-        // Without Today it simply goes last.
-        assertEquals(DeckTile.BRIEF, DeckLayout.decode("NEXT,WEATHER").order.let { it[it.indexOf(DeckTile.NOTES) + 1] })
+        // Today itself missing from an old layout: both are added, Brief still right after Today.
+        val short = DeckLayout.decode("NEXT,WEATHER").order
+        assertEquals(DeckTile.BRIEF, short[short.indexOf(DeckTile.TODAY) + 1])
     }
 
     @Test fun coverStaysTheSame() =
