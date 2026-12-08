@@ -116,6 +116,7 @@ fun EntryForm(
                     d.promise && state.existing != null -> tr("Edit promise", "Επεξεργασία υπόσχεσης")
                     d.promise && state.parse == null -> tr("New promise", "Νέα υπόσχεση")
                     state.existing != null -> tr("Edit", "Επεξεργασία")
+                    state.heading != null -> state.heading
                     state.parse != null -> tr("Here's what I understood", "Να τι κατάλαβα")
                     else -> tr("New entry", "Νέα καταχώριση")
                 },

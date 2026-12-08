@@ -306,7 +306,7 @@ fun App(vm: MainViewModel = viewModel()) {
         if (LaunchSignals.backupNudge) {
             LaunchSignals.backupNudge = false
             delay(1500)
-            vm.message = UiMessage(vm.ui("It's been a month since your last backup.", "Πέρασε ένας μήνας από το τελευταίο αντίγραφο ασφαλείας."), vm.ui("Back up", "Αντίγραφο")) { vm.screen = Screen.SETTINGS }
+            vm.message = UiMessage(vm.ui("It's been a month since your last backup.", "Πέρασε ένας μήνας από το τελευταίο αντίγραφο ασφαλείας."), vm.ui("Back up", "Αντίγραφο")) { vm.openSettings(com.tempo.planner.core.SettingsPage.PRIVACY) }
         }
     }
     LaunchedEffect(LaunchSignals.briefing) {
@@ -439,6 +439,22 @@ fun App(vm: MainViewModel = viewModel()) {
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                     containerColor = Tempo.Card,
                 ) { quickContent() }
+            }
+        }
+
+        // ---------- "+" Add sheet: choose what to add ----------
+        if (vm.addMenuOpen && form == null && quick == null) {
+            if (compact) {
+                BackHandler { vm.closeAddMenu() }
+                Surface(Modifier.fillMaxSize(), color = Tempo.Ink) {
+                    Box(Modifier.safeDrawingPadding().padding(top = 8.dp)) { AddMenuContent(compact = true, onPick = vm::addNew, onSentence = vm::addBySentence, onClose = vm::closeAddMenu) }
+                }
+            } else {
+                ModalBottomSheet(
+                    onDismissRequest = vm::closeAddMenu,
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    containerColor = Tempo.Card,
+                ) { AddMenuContent(compact = false, onPick = vm::addNew, onSentence = vm::addBySentence, onClose = vm::closeAddMenu) }
             }
         }
 

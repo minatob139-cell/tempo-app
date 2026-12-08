@@ -41,6 +41,7 @@ import com.tempo.planner.core.Entry
 import com.tempo.planner.core.Headline
 import com.tempo.planner.core.NewsTopic
 import com.tempo.planner.core.Recurrence
+import com.tempo.planner.core.SettingsPage
 import com.tempo.planner.core.Reply
 import com.tempo.planner.core.VoiceOption
 import com.tempo.planner.core.VoiceParser
@@ -171,6 +172,7 @@ class LayoutSnapshots(private val c: Cfg) {
     }
 
     private val status = SetupStatus(notifications = true, exactAlarms = true, battery = false, microphone = true, speech = true)
+    private val okStatus = SetupStatus(notifications = true, exactAlarms = true, battery = true, microphone = true, speech = true)
     private val voiceUi = VoiceUi(
         voices = listOf(VoiceOption("en-gb-x-gba-local", "en-GB"), VoiceOption("el-gr-x-vfz-local", "el-GR")),
         loaded = true, engineName = "Speech Services by Google", onPreview = { _, _, _, _ -> }, onOpenSpeechSettings = {},
@@ -258,9 +260,17 @@ class LayoutSnapshots(private val c: Cfg) {
             } else {
                 shot("deck_home_el") { DeckHome(deck, e, OrbState.IDLE) {} }
                 shot("home_day_el") { HomeFull(day, sample(), SnackbarHostState(), OrbState.IDLE) {} }
+                // README language.png: the Voice & language page, which starts with the language choices.
+                plain.settingsPage = SettingsPage.VOICE
                 shot("settings_el") { SettingsScreen(plain, c.cover, status, voiceUi, {}, {}, {}, {}) }
+                plain.settingsPage = SettingsPage.MENU
+                shot("settings_menu_el") { SettingsScreen(plain, c.cover, okStatus, voiceUi, {}, {}, {}, {}) }
+                shot("add_menu_el") { AddMenuContent(compact = false, onPick = {}, onSentence = {}, onClose = {}) }
                 paparazzi.unsafeUpdateConfig(deviceConfig = deviceFor(c.h * 3).copy(locale = "el"))
-                shot("settings_all_el") { SettingsScreen(plain, c.cover, status, voiceUi, {}, {}, {}, {}) }
+                SettingsPage.values().filter { it != SettingsPage.MENU }.forEach { p ->
+                    plain.settingsPage = p
+                    shot("settings_${p.name.lowercase()}_all_el") { SettingsScreen(plain, c.cover, status, voiceUi, {}, {}, {}, {}) }
+                }
             }
         } finally {
             UiLang.greek = false
@@ -299,7 +309,11 @@ class LayoutSnapshots(private val c: Cfg) {
         if (c.landscape) return
         paparazzi.unsafeUpdateConfig(deviceConfig = deviceFor(c.h * 3))
         val e = sample()
+        // The menu, then every page of Settings in full.
         shot("settings_all") { SettingsScreen(vm(), c.cover, status, voiceUi, {}, {}, {}, {}) }
+        SettingsPage.values().filter { it != SettingsPage.MENU }.forEach { p ->
+            shot("settings_${p.name.lowercase()}_all") { SettingsScreen(vm().apply { settingsPage = p }, c.cover, status, voiceUi, {}, {}, {}, {}) }
+        }
         shot("voice_commands_all") { VoiceCommandsScreen(vm(), c.cover) }
         shot("voice_commands_el_all") { VoiceCommandsScreen(vm(), c.cover, startGreek = true) }
         if (c.cover) {
@@ -418,6 +432,15 @@ class LayoutSnapshots(private val c: Cfg) {
         }
         shot("alert_sound_picker_el") {
             SoundPicker(com.tempo.planner.core.AlertKind.BIRTHDAY, com.tempo.planner.core.SoundChoice.Phone("content://media/internal/audio/media/42", "Spacebar"), true, {}, {})
+        }
+        shot("settings_menu") { SettingsScreen(vm(), c.cover, okStatus, voiceUi, {}, {}, {}, {}) }
+        shot("settings_menu_fix") { SettingsScreen(vm(), c.cover, status, voiceUi, {}, {}, {}, {}) }
+        shot("settings_reminders") { SettingsScreen(vm().apply { settingsPage = SettingsPage.REMINDERS }, c.cover, okStatus, voiceUi, {}, {}, {}, {}) }
+        shot("add_menu") {
+            if (c.cover) AddMenuContent(compact = true, onPick = {}, onSentence = {}, onClose = {})
+            else androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
+                androidx.compose.foundation.layout.Box(Modifier.background(Tempo.Card)) { AddMenuContent(compact = false, onPick = {}, onSentence = {}, onClose = {}) }
+            }
         }
         shot("settings_alert_sounds") {
             AlertSoundsPage(c.cover)

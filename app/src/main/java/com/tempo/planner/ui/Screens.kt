@@ -166,7 +166,7 @@ fun HomeFull(vm: MainViewModel, entries: List<Entry>, snackbar: SnackbarHostStat
                     Text(today.format(LONG_DATE), style = MaterialTheme.typography.headlineMedium, color = Color.White)
                 }
                 IconButton(onClick = { vm.openLists() }) { Icon(Icons.Filled.List, tr("Lists and notes", "Λίστες και σημειώσεις"), tint = Tempo.Muted) }
-                IconButton(onClick = { vm.screen = Screen.SETTINGS }) { Icon(Icons.Filled.Settings, tr("Settings", "Ρυθμίσεις"), tint = Tempo.Muted) }
+                IconButton(onClick = { vm.openSettings() }) { Icon(Icons.Filled.Settings, tr("Settings", "Ρυθμίσεις"), tint = Tempo.Muted) }
             }
             // Promises sits beside Day / Week / Month (with how many are open), so the greeting
             // and date above keep the full width. With very large text it moves to its own line
@@ -470,7 +470,7 @@ fun HomeCover(vm: MainViewModel, entries: List<Entry>, orbState: OrbState, onOrb
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
                 LangToggle(vm.language, vm::changeLanguage, compact = true)
-                IconButton(onClick = { vm.screen = Screen.SETTINGS }, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.Settings, tr("Settings", "Ρυθμίσεις"), tint = Tempo.Muted) }
+                IconButton(onClick = { vm.openSettings() }, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.Settings, tr("Settings", "Ρυθμίσεις"), tint = Tempo.Muted) }
             }
             Spacer(Modifier.height(4.dp))
             Column(

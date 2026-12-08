@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,6 +43,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocationOn
@@ -53,6 +55,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -507,5 +511,28 @@ fun <T> FoldBottom(fold: com.tempo.planner.core.Fold<T>, expanded: Boolean, canF
     when {
         fold.hiddenAfter > 0 -> ShowMoreRow(tr("Show ${fold.hiddenAfter} more", "Εμφάνιση ${fold.hiddenAfter} ακόμα"), up = false, onClick = onToggle)
         expanded && canFold -> ShowMoreRow(tr("Show less", "Λιγότερα"), up = true, onClick = onToggle)
+    }
+}
+
+/**
+ * A long explanation folded behind one short line ("ⓘ Privacy: what is sent"), so Settings pages stay
+ * short. Tap to open or close. Privacy notes keep their full text; only the space they take changes.
+ */
+@Composable
+fun MoreInfo(label: String, text: String, modifier: Modifier = Modifier, startOpen: Boolean = false) {
+    var open by remember { mutableStateOf(startOpen) }
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = if (open) tr("Hide", "Απόκρυψη") else tr("Show", "Εμφάνιση")) { open = !open },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.Info, null, tint = Tempo.Muted, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(label, style = MaterialTheme.typography.bodySmall, color = Tempo.Muted, modifier = Modifier.weight(1f))
+            Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, tint = Tempo.Muted, modifier = Modifier.size(18.dp))
+        }
+        AnimatedVisibility(open) {
+            Text(text, style = MaterialTheme.typography.bodySmall, color = Tempo.Muted, modifier = Modifier.padding(start = 24.dp, bottom = 4.dp))
+        }
     }
 }

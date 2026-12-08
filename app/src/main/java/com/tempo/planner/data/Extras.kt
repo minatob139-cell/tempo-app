@@ -93,6 +93,11 @@ class ExtrasPrefs(ctx: Context) {
         get() = sp.getBoolean("animatedTiles", true)
         set(v) = sp.edit().putBoolean("animatedTiles", v).apply()
 
+    /** Leave out Deck tiles with nothing to show (idle timer, empty lists, no promises). On by default. */
+    var hideEmptyTiles: Boolean
+        get() = sp.getBoolean("hideEmptyTiles", true)
+        set(v) = sp.edit().putBoolean("hideEmptyTiles", v).apply()
+
     /** Which Deck tiles show and in which order (see core/DeckLayout). */
     var deckLayout: String?
         get() = sp.getString("deckLayout", null)

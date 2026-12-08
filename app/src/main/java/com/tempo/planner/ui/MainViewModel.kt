@@ -18,6 +18,8 @@ import com.tempo.planner.calls.PhoneCalls
 import com.tempo.planner.core.Assistant
 import com.tempo.planner.core.Briefing
 import com.tempo.planner.core.CallRequest
+import com.tempo.planner.core.AddKind
+import com.tempo.planner.core.AddMenu
 import com.tempo.planner.core.Calling
 import com.tempo.planner.core.Contact
 import com.tempo.planner.core.ContactMatch
@@ -53,6 +55,8 @@ import com.tempo.planner.core.Voices
 import com.tempo.planner.data.NewsStore
 import com.tempo.planner.data.Prefs
 import com.tempo.planner.data.Repo
+import com.tempo.planner.core.SettingsMenu
+import com.tempo.planner.core.SettingsPage
 import com.tempo.planner.data.SmartPrefs
 import com.tempo.planner.core.Wrap
 import com.tempo.planner.core.Clock
@@ -99,6 +103,8 @@ data class FormState(
     val occurrence: LocalDate? = null,
     /** clarification index -> chosen option label */
     val answered: Map<Int, String> = emptyMap(),
+    /** Heading of a new entry picked from the Add sheet ("New appointment"); null = the usual one. */
+    val heading: String? = null,
 ) {
     val pendingQuestions: Int get() = (parse?.clarifications?.size ?: 0) - answered.size
     val canSave: Boolean get() = pendingQuestions <= 0 && draft.title.isNotBlank()
@@ -610,7 +616,61 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Back from any secondary screen. */
-    fun back() { screen = if (screen == Screen.VOICE_HELP) helpReturn else Screen.HOME }
+    fun back() {
+        if (screen == Screen.SETTINGS) {
+            SettingsMenu.back(settingsPage)?.let { settingsPage = it; return }
+        }
+        screen = if (screen == Screen.VOICE_HELP) helpReturn else Screen.HOME
+        if (screen != Screen.SETTINGS) settingsPage = SettingsPage.MENU
+    }
+
+    /** Which Settings page is open: the menu of groups, or one group. */
+    var settingsPage by mutableStateOf(SettingsPage.MENU)
+
+    fun openSettings(page: SettingsPage = SettingsPage.MENU) { settingsPage = page; screen = Screen.SETTINGS }
+
+    // =====================================================================
+    // "+" Add sheet
+    // =====================================================================
+    var addMenuOpen by mutableStateOf(false)
+
+    fun openAddMenu() { convo = null; addMenuOpen = true }
+    fun closeAddMenu() { addMenuOpen = false }
+
+    /** From the Add sheet: the form set up for [kind], or the list for shopping and notes. */
+    fun addNew(kind: AddKind) {
+        addMenuOpen = false
+        convo = null
+        AddMenu.list(kind)?.let { list -> listFocus = true; openLists(list); return }
+        val d = AddMenu.draft(kind, LocalDate.now(), LocalDateTime.now(), defaultReminder, taskReminderTime, smart.personalLeadDays) ?: return
+        form = FormState(draft = d, heading = kind.heading(uiGreek))
+    }
+
+    /** The Add sheet's "type a sentence" link: Quick add. */
+    fun addBySentence() { addMenuOpen = false; openQuickAdd() }
+
+    /** Put the cursor in the list's input once, when the list was opened from the Add sheet. */
+    var listFocus by mutableStateOf(false)
+
+    // =====================================================================
+    // Contacts check for the Call button on Next up
+    // =====================================================================
+    private val contactChecks = java.util.concurrent.ConcurrentHashMap<String, Pair<Boolean, Long>>()
+
+    /**
+     * Whether [name] matches someone in the phone's contacts. False without contacts access.
+     * Read off the main thread and kept for 10 minutes; nothing leaves the phone.
+     */
+    suspend fun hasContact(name: String): Boolean {
+        val now = System.currentTimeMillis()
+        contactChecks[name]?.let { (ok, at) -> if (now - at < 10 * 60_000L) return ok }
+        val ctx = getApplication<Application>()
+        val ok = withContext(Dispatchers.IO) {
+            runCatching { PhoneCalls.canReadContacts(ctx) && Calling.find(name, PhoneCalls.contacts(ctx)) != ContactMatch.None }.getOrDefault(false)
+        }
+        contactChecks[name] = ok to now
+        return ok
+    }
 
     // =====================================================================
     // Deck home
@@ -621,6 +681,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var animatedTiles by mutableStateOf(extras.animatedTiles)
         private set
     fun changeAnimatedTiles(b: Boolean) { animatedTiles = b; extras.animatedTiles = b }
+
+    /** Settings → Home screen → Hide empty tiles. */
+    var hideEmptyTiles by mutableStateOf(extras.hideEmptyTiles)
+        private set
+    fun changeHideEmptyTiles(b: Boolean) { hideEmptyTiles = b; extras.hideEmptyTiles = b }
 
     fun changeDeckLayout(l: DeckLayout) { deckLayout = l; extras.deckLayout = l.encode() }
 
@@ -901,7 +966,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val t = Places.savedSpeech(r, greek, placeSet)
         convo = Convo(heard = heard, reply = t)
         message = if (placeSet) UiMessage(ui("Place reminder saved", "Η υπενθύμιση τοποθεσίας αποθηκεύτηκε"), undoLabel) { Extras.setPlaceReminders(ctx, before) }
-        else UiMessage(ui("Set ${Places.placeName(r.place, false).lowercase()} in Settings", "Ορίστε το μέρος (${Places.placeName(r.place, true).lowercase()}) στις Ρυθμίσεις"), ui("Settings", "Ρυθμίσεις")) { screen = Screen.SETTINGS }
+        else UiMessage(ui("Set ${Places.placeName(r.place, false).lowercase()} in Settings", "Ορίστε το μέρος (${Places.placeName(r.place, true).lowercase()}) στις Ρυθμίσεις"), ui("Settings", "Ρυθμίσεις")) { openSettings(SettingsPage.MODES) }
         say(t, greek)
         if (!Geofences.canWatch(ctx)) extraEffect = ExtraEffect.NeedLocation(places = true)
     }

@@ -205,6 +205,28 @@ object Deck {
     /** Tiles with nothing to show that the Deck leaves out instead of showing an empty box. */
     fun hideWhenEmpty(t: DeckTile): Boolean = t == DeckTile.BIRTHDAY
 
+    /**
+     * The tiles to leave out today because they have nothing to show. An empty Birthday tile always
+     * goes; with [hideEmpty] (Settings → Home screen, on by default) so do an idle Timer, an empty
+     * Shopping list, no notes and no open promises. They come back by themselves once there is something.
+     * Next up, Weather and Today always stay: they are the day at a glance.
+     */
+    fun emptyTiles(
+        hideEmpty: Boolean,
+        timersRunning: Int,
+        shopping: Int,
+        notes: Int,
+        openPromises: Int,
+        birthdaySoon: Boolean,
+    ): Set<DeckTile> = buildSet {
+        if (!birthdaySoon) add(DeckTile.BIRTHDAY)
+        if (!hideEmpty) return@buildSet
+        if (timersRunning == 0) add(DeckTile.TIMER)
+        if (shopping == 0) add(DeckTile.SHOPPING)
+        if (notes == 0) add(DeckTile.NOTES)
+        if (openPromises == 0) add(DeckTile.PROMISES)
+    }
+
     /** "3 open", "All done", "Nothing planned" for the Today tile (appointments and tasks together). */
     fun leftText(left: Int, total: Int, greek: Boolean = false): String = when {
         total == 0 -> if (greek) "Τίποτα στο πρόγραμμα" else "Nothing planned"
