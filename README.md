@@ -1,6 +1,6 @@
 # Vektor: personal voice scheduler for the Galaxy Z Flip6
 
-Version 0.7.0 · Kotlin + Jetpack Compose · Android 8.0+ (made for Android 14–16 / One UI 6.1–8)
+Version 0.9.0 · Kotlin + Jetpack Compose · Android 8.0+ (made for Android 14–16 / One UI 6.1–8)
 
 Vektor (called Tempo until v0.2) is a private, voice-first planner. You talk to it in English or Greek, it writes the appointment or task, reminds you on time and reads your day back to you. It keeps its **own schedule on the phone** (no Google, Outlook or Samsung Calendar sync, no account) and is built for one person's daily use, not for sale.
 
@@ -18,6 +18,8 @@ The app's internal id stays `com.tempo.planner`, so every new version installs o
 <p>
   <img src="docs/screenshots/deck-greek.png" alt="The Deck with the app language set to Greek" width="240">
   <img src="docs/screenshots/language.png" alt="Settings: app language and listening language" width="240">
+  <img src="docs/screenshots/settings.png" alt="Settings: phone status and six groups" width="240">
+  <img src="docs/screenshots/add.png" alt="Add: appointment, task, promise, birthday, shopping item or note" width="240">
 </p>
 
 ---
@@ -31,6 +33,14 @@ Every change that reaches the `main` branch is built automatically by GitHub Act
 3. To update later, do the same with the newer release. It installs over the current app; your schedule and settings stay.
 
 Updates install over each other only because every release is signed with the same permanent key. Never uninstall to "fix" an update: uninstalling deletes the schedule. Make a backup first (Settings → Privacy & backup).
+
+### New in 0.9.0
+- **Settings is a short menu:** a green line says the phone is set up for reminders (or what needs fixing), then six groups, each on its own page: Voice & language, Home screen, Reminders & sounds, Morning & evening, Modes & places, Privacy & backup.
+- **+ Add** next to the mic: choose Appointment, Task / reminder, Promise, Birthday / date, Shopping item or Note and fill it in by hand. Typing a sentence still works.
+- **A calmer home screen:** tiles with nothing to show step aside (no timer running, nothing to buy, no notes or promises) and come back by themselves. **Call** on Next up only appears when the person is in your contacts.
+- **Weather:** a **↻** button on the tile refreshes it at once, the tile shows the weather right now, and it updates every hour while the app is open (never in the background).
+- **Choose your news:** topics (Top stories, Economy, Business, Sport), from Greece, the World or both, and 3, 5 or 8 headlines. Greek outlets in Greek; each voice reads the headlines in its own language.
+- **Voice finishes by itself:** Vektor stops listening about 2 seconds after you stop talking, so no second tap on the mic is needed.
 
 ### New in 0.8.0
 - **"How was my day?"** / «Πώς πήγε η μέρα μου;» (also "Recap my day", "What did I do today?", «Απολογισμός της ημέρας»): Vektor tells you the appointments you had, what you finished, what is still open (promises too), what's left tonight and tomorrow's first appointment. If tasks are open it asks whether to move them to tomorrow, with **Undo**. It only reads what is on the phone.
@@ -113,7 +123,7 @@ Matte black, warm off-white text and one safety-orange signal colour, used only 
 - **App language** (Settings → Voice & language): show every screen, button, notification and the widget in **English** or **Ελληνικά**, or follow the phone's language. This is separate from the **Listening language** (the language you speak; Vektor answers out loud in that language), so you can read Vektor in Greek and talk to it in English, or the other way round. On Android 13 and later it also appears in the phone's Settings → Apps → Vektor → Language.
 
 ### Home screen: the Deck
-Vektor opens on a grid of live tiles: **Next up** (with **Running late**, **Directions** and, when the person is in your contacts, **Call**), **Weather** (the temperature now and today's range, refreshed every 2 hours while the app is open), a running **Timer** (or 5 / 10 / 15 min to start one), **Today** with its day strip, your **Shopping list** (tick things off in the shop), **Promises**, the next **Birthday** and your two newest **Notes**. Each tile has a quiet motion, even on a quiet day (the sky on Weather, a stopwatch or draining ring on Timer, a gift or cake before a birthday, your newest note typing in); turn it off in Settings → Home screen → *Animated tiles*. Tap a tile to open it; the calendar button at the top opens Day / Week / Month. At the bottom, tap **+** to add something by hand, "Ask or tell Vektor…" to type a sentence, or the mic to talk.
+Vektor opens on a grid of live tiles: **Next up** (with **Running late**, **Directions** and, when the person is in your contacts, **Call**), **Weather** (the temperature now and today's range, with **↻** to refresh at once; updated every hour while the app is opens while the app is open), a running **Timer** (or 5 / 10 / 15 min to start one), **Today** with its day strip, your **Shopping list** (tick things off in the shop), **Promises**, the next **Birthday** and your two newest **Notes**. Each tile has a quiet motion, even on a quiet day (the sky on Weather, a stopwatch or draining ring on Timer, a gift or cake before a birthday, your newest note typing in); turn it off in Settings → Home screen → *Animated tiles*. Tap a tile to open it; the calendar button at the top opens Day / Week / Month. At the bottom, tap **+** to add something by hand, "Ask or tell Vektor…" to type a sentence, or the mic to talk.
 - **+ Add:** choose **Appointment**, **Task / reminder**, **Promise**, **Birthday / date**, **Shopping item** or **Note**, and fill it in yourself. Each opens a form set up for that kind (an appointment gets the next free hour and your default reminder; a birthday repeats every year). Typing a sentence still works from the same sheet.
 - **Only what matters today:** tiles with nothing to show step aside (no timer running, nothing to buy, no notes or open promises, no birthday soon) and come back by themselves. Turn it off in Settings → Home screen → *Hide empty tiles*.
 - **Running late** writes to the person in the appointment ("Lunch with Eleni", «Συνάντηση με τον Παπαδόπουλο»), read back first as always; with nobody named, Messages opens with the text ready and you pick who.
@@ -133,7 +143,7 @@ A short menu: a line at the top says whether the phone is set up for reminders (
 - Reminders fire on time with sound and vibration, also on the cover screen, with **Done** and **Snooze 10 min**. They survive restarts, updates and time-zone changes. If Android delays one while the phone sleeps, the alerts that fell due meanwhile are still shown; turn on **Never late** (Settings → Reminders) for alarm-clock timing.
 
 ### Morning game plan
-At the time you choose, a notification with today's plan. Tap **Read aloud** (or say "What's my game plan?", "Brief me", «Ενημέρωσέ με») and Vektor speaks a short plan: how many meetings, the big one, your free hours, tasks, and promises due today or tomorrow. With **Weather in the briefing** on (Settings → Weather), it starts with today's weather and tells you when to take an umbrella ("Light rain from about 18:00, so take an umbrella"); the notification shows it too. With **News in the briefing** on, 3 economy and 3 world headlines follow (see *Privacy and safety*). Say "more news" / «κι άλλα» for the next 3 + 3.
+At the time you choose, a notification with today's plan. Tap **Read aloud** (or say "What's my game plan?", "Brief me", «Ενημέρωσέ με») and Vektor speaks a short plan: how many meetings, the big one, your free hours, tasks, and promises due today or tomorrow. With **Weather in the briefing** on (Settings → Morning & evening → Weather), it starts with today's weather and tells you when to take an umbrella ("Light rain from about 18:00, so take an umbrella"); the notification shows it too. With **News in the briefing** on, headlines follow: you choose the **topics** (Top stories, Economy, Business, Sport), **from** where (Greece, World or both) and **how many** (3, 5 or 8) in Settings → Morning & evening. The Greek voice reads Greek headlines and the English voice English ones (see *Privacy and safety*). Say "more news" / «κι άλλα» for more.
 
 Missed it? Say "Brief me" / «Ενημέρωση» at any time of day to hear the whole brief (weather, plan and headlines). **Later** on the notification brings it back in 30 minutes (unless you have heard it in the meantime).
 
@@ -174,7 +184,7 @@ Checked on the tall main screen and the small cover screen, with display zoom in
 - Your schedule lives **only on the phone**, separate from other calendars. Nothing is uploaded (Google's automatic phone backup is switched off for Vektor too), there is no account, and there are no ads or trackers. Uninstalling deletes it, so make a backup first.
 - **Voice:** your schedule stays on the phone, but turning speech into text is done by the phone's speech service (on the Flip6 usually Google's), which may send the audio to its provider under that provider's privacy terms. With the offline speech packs for English and Greek installed, recognition usually stays on the phone. Typing never sends audio anywhere. Read-backs use the phone's own text-to-speech.
 - **Vektor goes online for two things only**, both over secure HTTPS connections, with no account, cookies or ads:
-  - the morning **headlines** (while *News in the briefing* is on): public headline titles from a fixed list of outlets (BBC, Financial Times, CNBC, The Guardian, DW, Al Jazeera, France 24, NPR). Nothing about you is sent; only titles and links are kept.
+  - the morning **headlines** (while *News in the briefing* is on): public headline titles, downloaded only from the outlets of the topics and region you chose, from a fixed list (for example ERT, Kathimerini, Naftemporiki, BBC, Financial Times, CNBC, The Guardian, DW). Settings lists the outlets in use. Nothing about you is sent; only titles and links are kept.
   - the **weather** (while *Weather in the briefing* is on, or when you ask): a forecast from Open-Meteo, a free weather service. Only a rough position (about 10 km) is sent.
   Turn both off and Vektor never goes online.
 - **Place reminders** use the phone's own location service to notice arriving or leaving. Your position never leaves the phone, and it's only watched while a place reminder is waiting.
