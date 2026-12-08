@@ -55,20 +55,20 @@ object Assistant {
 
     // ---------------- intents ----------------
     private val NEXT = Regex(
-        "^(?:hey |ok |okay |and |so )?(?:what'?s next|whats next|what is next|what'?s coming up|what'?s my next|what is my next|when'?s my next|when is my next|(?:my )?next (?:meeting|appointment|event)$|τι ακολουθει|ποιο ειναι το επομενο|ποτε ειναι το επομενο|το επομενο ραντεβου|επομενο ραντεβου|τι εχω μετα)",
+        "^(?:hey |ok |okay |and |so )?(?:tell me |πεσ μου |πειτε μου )?(?:what'?s next|whats next|what is next|what'?s coming up|what'?s my next|what is my next|when'?s my next|when is my next|(?:my )?next (?:meeting|appointment|event)$|τι ακολουθει|ποιο ειναι το επομενο|ποτε ειναι το επομενο|το επομενο ραντεβου|επομενο ραντεβου|τι εχω μετα)",
     )
     private val WEEK_Q = Regex("${B0}(this week|next week|my week|the week|αυτη την εβδομαδα|την επομενη εβδομαδα|την εβδομαδα|τη βδομαδα|αυτη τη βδομαδα)$B1")
     private val QUERY = Regex(
-        "^(?:hey |ok |okay |tempo,? )?(what'?s my week|how'?s my week|what does my week look like|what do i have|what have i got|what'?s on|what is on|what'?s my day|how does my day look|how'?s my day|what'?s (?:today|tomorrow)|what is my schedule|what'?s my schedule|my schedule|my agenda|show (?:me )?my|brief me|give me (?:a |my )?(?:briefing|summary|rundown)|read my (?:day|schedule|agenda)|do i have anything|anything (?:on|for)|am i free|am i busy|τι εχω|τι προγραμμα εχω|το προγραμμα μου|πεσ μου το προγραμμα|ενημερωσε με|ειμαι ελευθερ|εχω κατι|εχω τιποτα|πωσ ειναι η μερα μου)",
+        "^(?:hey |ok |okay |tempo,? )?(?:tell me |πεσ μου |πειτε μου )?(what'?s my week|how'?s my week|what does my week look like|what do i have|what have i got|what'?s on|what is on|what'?s my day|how does my day look|how'?s my day|what'?s (?:today|tomorrow)|what is my schedule|what'?s my schedule|my schedule|my agenda|show (?:me )?my|brief me|give me (?:a |my )?(?:briefing|summary|rundown)|read my (?:day|schedule|agenda)|do i have anything|anything (?:on|for)|am i free|am i busy|τι εχω|τι προγραμμα εχω|το προγραμμα μου|πεσ μου το προγραμμα|ενημερωσε με|ειμαι ελευθερ|εχω κατι|εχω τιποτα|πωσ ειναι η μερα μου)",
     )
     private val GAME_PLAN = Regex("^(?:hey |ok |okay |so )?(?:(?:what'?s|what is|give me|read me) (?:my |the |today'?s )?(?:game ?plan|plan for (?:today|the day))|(?:my |today'?s )?game ?plan|brief me|morning brief(?:ing)?|plan my day|πλανο|το πλανο τησ ημερασ|ποιο ειναι το πλανο|τι πλανο εχουμε|ενημερωσε με)")
     private val FREE = Regex("^(?:hey |ok |okay )?(am i free|am i busy|ειμαι ελευθερ|εχω κατι)")
-    private val DELETE = Regex("^(?:please )?(?:cancel|delete|remove|scrap|ακυρωσε|διεγραψε|σβησε|αφαιρεσε)$B1")
-    private val DONE = Regex("^(?:please )?(?:mark|check off|tick off|ολοκληρωσε|τσεκαρε|εκανα|τελειωσα|ολοκληρωσα)$B1|${B0}(?:is |as |it'?s )?(?:done|completed|finished|ολοκληρωθηκε|ολοκληρωμεν\\p{L}*|εγινε)$")
-    private val MOVE = Regex("^(?:please )?(?:move|reschedule|push back|push|postpone|shift|bring forward|change|μετεφερε|μεταφερε|μετακινησε|αλλαξε|μεταθεσε)$B1")
+    private val DELETE = Regex("^(?:please )?(?:cancel|delete|remove|scrap|skip|ακυρωσε|διεγραψε|διαγραψε|σβησε|αφαιρεσε|παραλειψε)$B1")
+    private val DONE = Regex("^(?:please )?(?:mark|check off|tick off|i did|i(?:'ve| have|ve)? (?:done|finished|completed)|(?:i'?m |i am )?(?:done|finished) with|ολοκληρωσε|τσεκαρε|εκανα|τελειωσα|ολοκληρωσα)$B1|^εγινε(?= (?:το|τα|η|ο|οι) )|${B0}(?:is |as |it'?s )?(?:done|completed|finished|ολοκληρωθηκε|ολοκληρωμεν\\p{L}*|εγινε)$")
+    private val MOVE = Regex("^(?:please )?(?:move|reschedule|push back|push|postpone|shift|bring forward|change|μετεφερε|μεταφερε|μετακινησε|αλλαξε|μεταθεσε|μετεθεσε|πανε|πηγαινε)$B1")
     // End-of-day wrap: "what's still open?", "move everything to tomorrow"
     private val OPEN_Q = Regex(
-        "^(?:hey |ok |okay |so )?(?:what'?s (?:still )?(?:open|left|pending|unfinished)|what is (?:still )?(?:open|left|pending)|what (?:did i|have i) not (?:do|done|finish)|what haven'?t i (?:done|finished)|anything (?:still )?(?:open|left)|what do i have left|τι (?:εμεινε|μενει|εκκρεμει|δεν εκανα|εχω ακομα ανοιχτο)|τι ειναι (?:ακομα )?ανοιχτο|τι εκκρεμοτητεσ)",
+        "^(?:hey |ok |okay |so )?(?:what'?s (?:still )?(?:open|left|pending|unfinished)|what is (?:still )?(?:open|left|pending)|what (?:did i|have i) not (?:do|done|finish)|what haven'?t i (?:done|finished)|what didn'?t i (?:do|finish|get done)|anything (?:still )?(?:open|left)|what do i have left|τι (?:εμεινε|μενει|εκκρεμει|δεν εκανα|εχω ακομα ανοιχτο)|τι ειναι (?:ακομα )?ανοιχτο|τι εκκρεμοτητεσ)",
     )
     private val MOVE_ALL = Regex(
         "^(?:please |ok |okay |yes,? )?(?:move|push|shift|carry|put|roll|μετεφερε|μεταφερε|μετακινησε|περασε|πασ|βαλε)$B1.*${B0}(?:everything|all|the rest|what'?s left|whatever'?s left|what'?s open|remaining|τα υπολοιπα|ολα|οτι εμεινε|τα ανοιχτα|οσα εμειναν)$B1.*${B0}(?:tomorrow|αυριο)$B1" +
@@ -79,6 +79,11 @@ object Assistant {
         "^(?:hey |ok |okay )?(?:any |upcoming |next |whose |who'?s |who has (?:a )?|when'?s the next |when is the next |what are the |are there any |do i have any )[^.]*(?:birthday|anniversar|name ?day)" +
             "|(?:birthdays?|anniversaries|name ?days) (?:coming up|this month|soon)" +
             "|ποιοσ (?:εχει γενεθλια|γιορταζει)|εχει κανεισ (?:γενεθλια|γιορτη)|(?:γενεθλια|γιορτεσ) (?:ερχονται|αυτο το μηνα|συντομα)|(?:ποια|ποτε ειναι τα) επομενα γενεθλια",
+    )
+    private val SHIFT_DIR = Regex("${B0}(?:later|back|earlier|forward|αργοτερα|πιο αργα|νωριτερα|πιο νωρισ)$B1")
+    private val SHIFT_START = Regex(
+        "${B0}(?:(?:by|back|forward) )?(?:an?|one|two|three|half an?|a quarter of an|\\d+|μια|μιαμιση|μιση|ενα|δυο|τρεισ|τρια) ?(?:hours?|hrs?|minutes?|mins?|ωρα|ωρεσ|λεπτα|λεπτο|τεταρτο)$B1" +
+            "|${B0}(?:back|forward|later|earlier|αργοτερα|νωριτερα|πιο αργα|πιο νωρισ)$B1",
     )
     private val YES = Regex("^(?:yes|yeah|yep|yup|sure|ok|okay|correct|right|do it|save|save it|go ahead|confirm|please do|ναι|ενταξει|σωστα|σωστο|αποθηκευσε|καν το|οκ|βεβαια|φυσικα)$B1")
     private val NO = Regex("^(?:no|nope|nah|cancel|stop|don'?t|wait|not now|οχι|ακυρο|ακυρωσε|σταματα|μην)$B1")
@@ -129,10 +134,12 @@ object Assistant {
         val p = VoiceParser.parse(text, now, defaultReminder, taskReminderTime, personalLeadDays, askIfUnsure = true)
         if (action != null) {
             // "Cancel the gym, just this once" / «… για πάντα»: the scope is said already, no need to ask.
+            // "Skip the gym tomorrow" / «Παράλειψε …» means just that one.
             val said = if (action == Action.DONE) null else Series.inCommand(text)
+                ?: if (Regex("^(?:please )?(?:skip|παραλειψε)$B1").containsMatchIn(n)) SeriesScope.THIS to text else null
             val r = act(action, said?.second ?: text, entries, now, greek, said?.first)
             // "Change the oil tomorrow at 10" is a new entry, not an edit: for loose verbs, fall back to creating it.
-            val loose = Regex("^(?:please )?(?:change|push|shift|bring forward|remove|αλλαξε|αφαιρεσε)$B1").containsMatchIn(n)
+            val loose = Regex("^(?:please )?(?:change|push|shift|bring forward|remove|skip|αλλαξε|αφαιρεσε|πανε|πηγαινε)$B1").containsMatchIn(n)
             val looksNew = loose && (p.draft.time != null || !p.dateImplicit) && r is Reply.NotFound && !r.ambiguous
             if (!looksNew) return r
         }
@@ -337,15 +344,32 @@ object Assistant {
         if (verb != null && verb.range.first <= 7) rest = rest.substring(minOf(rest.length, verb.range.last + 1))
         // for "move X to Y", split target / destination
         var destination: String? = null
+        /** "an hour later", «μισή ώρα νωρίτερα»: minutes to shift the time by. */
+        var shift: Long? = null
         if (action == Action.MOVE) {
             val nr = VoiceParser.normalize(rest)
-            // "to" / «για» marks the destination even when a time follows it («... για την Παρασκευή στις 6»);
-            // only without one does «στις» / «την» / «σε» start it («Μετέφερε τον γιατρό στις 5»).
-            val m = Regex("${B0}(to|until|till|για)$B1").findAll(nr).lastOrNull()
-                ?: Regex("${B0}(στισ|στην|στη|την|σε)$B1").findAll(nr).lastOrNull()
-            if (m != null) {
-                destination = rest.substring(m.range.first)
-                rest = rest.substring(0, m.range.first)
+            val dir = SHIFT_DIR.find(nr)
+            val amount = dir?.let { Clock.duration(nr) }
+            if (dir != null && amount != null) {
+                shift = (amount / 60L) * (if (Regex("earlier|forward|νωριτερα|νωρισ").containsMatchIn(dir.value)) -1 else 1)
+                // The entry is named before the amount: "the dentist an hour later", "the dentist back an hour".
+                SHIFT_START.findAll(nr).firstOrNull { it.range.first > 0 }?.let { rest = rest.substring(0, it.range.first) }
+            } else {
+                // "to" / «για» marks the destination even when a time follows it («... για την Παρασκευή στις 6»).
+                val to = Regex("${B0}(to|until|till|για)$B1").findAll(nr).lastOrNull()
+                if (to != null) {
+                    destination = rest.substring(to.range.first)
+                    rest = rest.substring(0, to.range.first)
+                } else {
+                    // Without one, «στις» / «την» / «σε» start it («Μετέφερε τον γιατρό τη Δευτέρα στις 5»): the earliest
+                    // place where what comes before names one entry, else the last one.
+                    val cuts = Regex("${B0}(στισ|στην|στη|την|τη|το|σε)$B1").findAll(nr).filter { it.range.first > 0 }.toList()
+                    val cut = cuts.firstOrNull { findTarget(rest.substring(0, it.range.first), entries, now) is Target.One } ?: cuts.lastOrNull()
+                    if (cut != null) {
+                        destination = rest.substring(cut.range.first)
+                        rest = rest.substring(0, cut.range.first)
+                    }
+                }
             }
         }
         if (action == Action.DONE) {
@@ -386,10 +410,23 @@ object Assistant {
                 if (greek) "Ακύρωσα: ${e.title},$at." else "I cancelled ${e.title},$at.",
             )
             Action.MOVE -> {
-                val dest = destination ?: return Reply.NotFound(if (greek) "Για πότε να το μεταφέρω;" else "When should I move it to?")
-                val dp = VoiceParser.parse("x " + dest, now)
-                val newDate = if (dp.dateImplicit) d else dp.draft.date
-                val newTime = dp.draft.time ?: e.time
+                var newDate = d
+                var newTime = e.time
+                if (shift != null && e.time != null) {
+                    val at2 = LocalDateTime.of(d, e.time).plusMinutes(shift)
+                    newDate = at2.toLocalDate(); newTime = at2.toLocalTime()
+                } else {
+                    val dest = destination ?: return Reply.NotFound(if (greek) "Για πότε να το μεταφέρω;" else "When should I move it to?")
+                    var dp = VoiceParser.parse("x " + dest, now)
+                    // "Move the dentist to 12": a bare number after "to" is a time.
+                    if (dp.draft.time == null && dp.dateImplicit) {
+                        Regex("^(?:to|until|till|για)\\s+(\\d{1,2}(?:[:.]\\d{2})?)$").find(VoiceParser.normalize(dest.trim()))?.let {
+                            dp = VoiceParser.parse("x at " + it.groupValues[1], now)
+                        }
+                    }
+                    newDate = if (dp.dateImplicit) d else dp.draft.date
+                    newTime = dp.draft.time ?: e.time
+                }
                 if (newDate == d && newTime == e.time) return Reply.NotFound(if (greek) "Για πότε να το μεταφέρω;" else "When should I move it to?")
                 if (e.isRecurring) {
                     val ask = SeriesAsk(SeriesAction.MOVE, e, d, moved = e.copy(date = newDate, time = newTime))

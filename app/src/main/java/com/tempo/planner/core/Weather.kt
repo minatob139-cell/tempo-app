@@ -198,7 +198,7 @@ object WeatherSpeech {
         "$LEAD$Q_EN (?:the |my |today'?s |tomorrow'?s )?(?:weather|forecast|weather forecast|temperature)" +
             // "Weather tomorrow", "weather for Saturday" (short, so "Weather station call at 3" stays an appointment)
             "|${LEAD}(?:the )?weather(?: forecast)?(?: (?:for|on|this|next|in|like|today|tomorrow|tonight|now|outside|the|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday|day|after))*$" +
-            "|${LEAD}(?:will|is) it (?:going to |gonna )?(?:rain|snow|be (?:hot|cold|warm|sunny|windy|rainy|nice))" +
+            "|${LEAD}(?:will|is|does) it (?:going to |gonna )?(?:rain|snow|be (?:hot|cold|warm|sunny|windy|rainy|nice|cloudy|freezing))" +
             "|${LEAD}(?:do|will|should) i (?:need|take|bring) (?:an |my |the |a )?(?:umbrella|jacket|coat)" +
             "|${LEAD}how (?:hot|cold|warm) (?:is it|will it be|is it going to be)" +
             "|${LEAD}what(?:'s| is) it like outside",
@@ -210,7 +210,10 @@ object WeatherSpeech {
             "|$LEAD(?:πωσ|τι) (?:θα )?(?:ειναι|εχει|λεει) (?:ο |τον |η )?(?:καιρ|προγνωση)" +
             "|$LEAD(?:θα )?(?:βρεξει|βρεχει|χιονισει|χιονιζει)" +
             "|$LEAD(?:χρειαζομαι|να παρω|θελω|θα χρειαστω) ομπρελα" +
-            "|${LEAD}ποσουσ βαθμουσ",
+            "|${LEAD}ποσουσ βαθμουσ" +
+            "|$LEAD(?:ενημερωσε με|πεσ μου|πειτε μου) για (?:τον )?καιρο" +
+            // «Θα κάνει κρύο αύριο;», «Κάνει ζέστη έξω;», «Θα έχει ήλιο;», «Θα φυσάει;»
+            "|$LEAD(?:θα )?(?:κανει (?:κρυο|ζεστη|ψυχρα|ζεστα)|εχει (?:ηλιο|συννεφια|αερα)|φυσαει|φυσηξει)",
     )
     private val RAIN = Regex("${B0}(rain|raining|umbrella|wet|snow|βρεξ|βρεχ|βροχ|ομπρελ|χιον)")
 

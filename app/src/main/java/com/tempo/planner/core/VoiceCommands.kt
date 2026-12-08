@@ -102,6 +102,7 @@ object VoiceCommands {
                     "The reminder has a Call button.", "Η υπενθύμιση έχει κουμπί Κλήση."),
                 Example("Text Maria that I'm running late", "Στείλε μήνυμα στη Μαρία ότι αργώ", Check.MESSAGE),
                 Example("Send Nikos a text saying I'm on my way", "Στείλε sms στον Νίκο ότι έρχομαι", Check.MESSAGE),
+                Example("Tell Maria I'm running late", "Πες στη Μαρία ότι αργώ", Check.MESSAGE),
             ),
         ),
         Group(
@@ -190,11 +191,13 @@ object VoiceCommands {
             listOf(
                 Example("Cancel the dentist tomorrow", "Ακύρωσε τον οδοντίατρο αύριο", Check.CANCEL),
                 Example("Move the gym to Friday at 6pm", "Μετέφερε το γυμναστήριο για την Παρασκευή στις 6 το απόγευμα", Check.MOVE),
+                Example("Push the dentist back an hour", "Μετέφερε τον οδοντίατρο μία ώρα αργότερα", Check.MOVE),
                 Example("Mark the bank call as done", "Τελείωσα το τηλεφώνημα στην τράπεζα", Check.DONE),
                 Example("Cancel the vitamins", "Ακύρωσε τις βιταμίνες", Check.REPEAT_SCOPE,
                     "A repeat: I ask \"Just this one, or all of them?\". Answer \"just this one\", \"this and the following\" or \"all\".",
                     "Σε επανάληψη ρωτάω «Μόνο αυτό ή όλα;». Απαντήστε «μόνο αυτό», «αυτό και τα επόμενα» ή «όλα»."),
                 Example("Cancel the vitamins tomorrow, just this once", "Ακύρωσε τις βιταμίνες αύριο, μόνο αυτή τη φορά", Check.CANCEL),
+                Example("Skip the vitamins tomorrow", "Ακύρωσε τις βιταμίνες μόνο για αύριο", Check.CANCEL),
                 Example("Cancel the vitamins from now on", "Ακύρωσε τις βιταμίνες από εδώ και πέρα", Check.CANCEL),
             ),
         ),
@@ -236,9 +239,9 @@ object VoiceCommands {
         "^(?:hey |ok |okay |vektor,? |tempo,? )?(?:" +
             "help(?: me)?(?: please)?|i need help|" +
             "what can i (?:say|ask|do)|what can you do|what do i say|what should i say|how do i use (?:you|this|vektor)|" +
-            "(?:show me |show |list |read me )?(?:the |all |your )?(?:voice )?commands|voice help|" +
+            "(?:show me |show |list |read me )?(?:the |all |your )?(?:voice )?commands|voice help|what (?:voice )?commands (?:are there|do you (?:know|understand)|can i (?:say|use))|how do i use (?:it|the app)|" +
             "βοηθεια|βοηθησε με|χρειαζομαι βοηθεια|τι μπορω να (?:πω|ρωτησω|κανω)|τι μπορεισ να κανεισ|τι να πω|" +
-            "(?:δειξε μου |πεσ μου )?(?:τισ )?(?:φωνητικεσ )?εντολεσ" +
+            "(?:δειξε μου |πεσ μου )?(?:τισ )?(?:φωνητικεσ )?εντολεσ|(?:ποιεσ|τι) (?:φωνητικεσ )?εντολεσ (?:υπαρχουν|ξερεισ|καταλαβαινεισ|μπορω να πω)|πωσ (?:σε χρησιμοποιω|το χρησιμοποιω|λειτουργεισ|δουλευεισ)" +
             ")(?: please)?[.!?;]*$",
     )
 

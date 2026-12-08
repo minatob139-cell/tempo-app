@@ -153,7 +153,11 @@ object Series {
     )
     private val CMD_THIS = Regex(
         "(?:,\\s*)?${B0}(?:just|only) (?:this|that) (?:one|time|once)|(?:this|that) (?:one|time) only|just (?:this )?once|only once|" +
-            "μονο (?:αυτη τη φορα|αυτη|αυτο|αυτον|αυτη την φορα|μια φορα)$B1",
+            "μονο (?:αυτη τη φορα|αυτη|αυτο|αυτον|αυτη την φορα|μια φορα)$B1|" +
+            // "just tomorrow", "only on Monday", "tomorrow only", «μόνο για αύριο», «αύριο μόνο»: the day stays in the command.
+            "${B0}(?:just|only)(?: for| on)? (?=(?:tomorrow|today|tonight|(?:on |this |next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))$B1)|" +
+            "(?<=(?:tomorrow|today|tonight|day)) only$B1|" +
+            "${B0}μονο(?: για)? (?=(?:αυριο|σημερα|αποψε|(?:την |τη |το )?(?:δευτερα|τριτη|τεταρτη|πεμπτη|παρασκευη|σαββατο|κυριακη))$B1)|(?<=(?:αυριο|σημερα|αποψε)) μονο$B1",
     )
     private val CMD_ALL = Regex(
         "(?:,\\s*)?${B0}(?:all of them|all (?:the )?(?:repeats|occurrences)|every one of them|the whole series|the entire series|for good|altogether|" +

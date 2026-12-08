@@ -46,6 +46,7 @@ object Lists {
     fun key(spoken: String): String {
         val n = VoiceParser.normalize(spoken).replace(Regex("[^\\p{L}\\p{N} ]"), " ").replace(Regex("\\s+"), " ").trim()
             .removePrefix("the ").removePrefix("my ").removePrefix("our ")
+            .replace(Regex("^(?:τη|την|το|τα|τον|του|τησ|των) "), "")
         if (n in SHOPPING_WORDS || n.removeSuffix("s") in SHOPPING_WORDS) return SHOPPING
         if (n in setOf("notes", "note", "σημειωσεισ", "σημειωση")) return NOTES
         return n
@@ -69,7 +70,7 @@ object Lists {
     // ------------------------------------------------------------------
     private const val LEAD = "^(?:(?:hey|ok|okay|please|vektor|tempo|can you|could you|παρακαλω|μπορεισ να)[, ]+)*"
     // «στη λίστα για ψώνια», «στη λίστα με τα ψώνια», «στη λίστα του σούπερ μάρκετ»
-    private const val EL_OF = "(?: (?:για τα|για το|για|με τα|με|των|του|τησ|τα|το))?"
+    private const val EL_OF = "(?: (?:για τα|για το|για τη|για την|για τον|για|με τα|με|των|του|τησ|τα|το|τη|την))?"
 
     private val EN_ADD = Regex("${LEAD}(?:add|put|stick|write|pop|throw|include)\\s+(.+?)\\s+(?:to|on|onto|in|into)\\s+(?:the |my |our )?(.+?)(?: list)?$")
     private val EN_NEED = Regex("${LEAD}(?:we need|we'?re out of|we are out of|we ran out of|buy|get some|i need to buy|i have to buy|we need to buy)\\s+(?!to\\s)(.+)$")
@@ -84,7 +85,8 @@ object Lists {
     private val EN_NOTE = Regex("${LEAD}(?:note|take a note|make a note|new note|write down|jot down|note down|note that|take note|add a note)(?:[:,]| that)?\\s+(.+)$")
     private val EN_NOTES_READ = Regex("${LEAD}(?:read(?: me)?|show(?: me)?|what are|open|tell me)\\s+(?:all )?(?:my |the )?notes$|${LEAD}(?:my notes|any notes)$")
 
-    private val EL_ADD = Regex("${LEAD}(?:βαλε|βαλτε|προσθεσε|προσθεστε|γραψε|γραψτε)(?: μου)?\\s+(.+?)\\s+(?:στη|στην|σε|για τη|για την)\\s+λιστα$EL_OF\\s+(.+)$")
+    private val EL_ADD = Regex("${LEAD}(?:βαλε|βαλτε|προσθεσε|προσθεστε|γραψε|γραψτε)(?: μου)?\\s+(.+?)\\s+(?:στη|στην|σε|για τη|για την)\\s+λιστα(?:$EL_OF\\s+(.+))?$")
+    private val EL_ADD_FIRST = Regex("${LEAD}(?:βαλε|βαλτε|προσθεσε|προσθεστε|γραψε|γραψτε)(?: μου)?\\s+(?:στη|στην)\\s+λιστα(?:\\s+(?:για τα|για το|για τη|για την|για|με τα|του|τησ|των)\\s+(ψωνια|σουπερ μαρκετ|σουπερμαρκετ|\\S{3,}))?\\s+(.+)$")
     private val EL_ADD_SHOP = Regex("${LEAD}(?:βαλε|βαλτε|προσθεσε|προσθεστε|γραψε)(?: μου)?\\s+(.+?)\\s+(?:στα|για τα)\\s+(ψωνια)$")
     private val EL_NEED = Regex("${LEAD}(?:χρειαζομαστε|πρεπει να αγορασω|πρεπει να παρω|να αγορασω|τελειωσε το|τελειωσε η|τελειωσαν τα|τελειωσαν οι)\\s+(.+)$")
     private val EL_READ = Regex(
@@ -92,7 +94,7 @@ object Lists {
             "|${LEAD}τι (?:εχω|εχει) (?:στη|στην) λιστα$EL_OF\\s+(.+)$",
     )
     private val EL_NEED_Q = Regex("${LEAD}τι (?:πρεπει να|να|θελω να|χρειαζεται να) (?:ψωνισω|αγορασω|παρω απο το σουπερ μαρκετ)|${LEAD}τι (?:ψωνια|χρειαζομαστε)")
-    private val EL_REMOVE = Regex("${LEAD}(?:βγαλε|βγαλτε|σβησε|σβηστε|αφαιρεσε|αφαιρεστε|διεγραψε|διαγραψε)\\s+(.+?)\\s+(?:απο|απ'|απ)\\s*(?:τη |την )?λιστα$EL_OF\\s+(.+)$")
+    private val EL_REMOVE = Regex("${LEAD}(?:βγαλε|βγαλτε|σβησε|σβηστε|αφαιρεσε|αφαιρεστε|διεγραψε|διαγραψε)\\s+(.+?)\\s+(?:απο|απ'|απ)\\s*(?:τη |την )?λιστα(?:$EL_OF\\s+(.+))?$|${LEAD}(?:βγαλε|βγαλτε|σβησε|σβηστε|αφαιρεσε|αφαιρεστε)\\s+(.+?)\\s+απο τα (ψωνια)$")
     private val EL_BOUGHT = Regex("${LEAD}(?:αγορασα|ψωνισα)\\s+(.+)$")
     private val EL_CLEAR = Regex("${LEAD}(?:αδειασε|αδειαστε|καθαρισε|καθαριστε|σβησε|σβηστε|διεγραψε)(?: ολη| ολοκληρη)?\\s+(?:τη |την )?λιστα$EL_OF\\s+(.+)$|${LEAD}(?:σβησε|διεγραψε|καθαρισε) (?:ολεσ )?τισ σημειωσεισ(?: μου)?$")
     private val EL_NOTE = Regex("${LEAD}(?:σημειωση|σημειωσε|σημειωστε|κρατα σημειωση|κρατα μια σημειωση|γραψε σημειωση|νεα σημειωση|γραψε μια σημειωση)(?:[:,]| οτι)?\\s+(.+)$")
@@ -113,14 +115,20 @@ object Lists {
         if (EN_NEED_Q.containsMatchIn(n) || EL_NEED_Q.containsMatchIn(n)) return ListCommand.Read(SHOPPING, greek)
 
         (EN_REMOVE.find(n) ?: EL_REMOVE.find(n))?.let { m ->
-            val list = listFrom(g(m, 2), n.contains("λιστα") || n.endsWith(" list")) ?: return@let
-            return ListCommand.Remove(list, items(g(m, 1)!!), greek)
+            val what = g(m, 1) ?: g(m, 3) ?: return@let
+            val list = listFrom(g(m, 2) ?: g(m, 4), n.contains("λιστα") || n.endsWith(" list")) ?: return@let
+            return ListCommand.Remove(list, items(what), greek)
         }
         (EN_CLEAR.find(n) ?: EL_CLEAR.find(n))?.let { m ->
             val spoken = first(m)
             return ListCommand.Clear(if (spoken == null) NOTES else key(spoken), greek)
         }
         (EN_READ.find(n) ?: EL_READ.find(n))?.let { m -> first(m)?.let { return ListCommand.Read(key(it), greek) } }
+        EL_ADD_FIRST.find(n)?.let { m ->
+            val list = listFrom(g(m, 1), true) ?: return@let
+            val its = items(g(m, 2)!!)
+            if (its.isNotEmpty()) return ListCommand.Add(list, its, greek)
+        }
         (EN_ADD.find(n) ?: EL_ADD.find(n) ?: EL_ADD_SHOP.find(n))?.let { m ->
             val list = listFrom(g(m, 2), n.contains("λιστα") || n.endsWith(" list")) ?: return@let
             val its = items(g(m, 1)!!)
@@ -144,7 +152,7 @@ object Lists {
 
     /** "shopping list", «ψώνια»: a list name. Without the word "list" only the shopping list is understood. */
     private fun listFrom(spoken: String?, saidList: Boolean): String? {
-        val k = key(spoken ?: return null)
+        val k = key(spoken ?: return if (saidList) SHOPPING else null)
         if (k.isBlank()) return null
         if (k == "list" || k == "λιστα") return SHOPPING
         if (!saidList && k != SHOPPING) return null

@@ -26,6 +26,8 @@ object DayRecap {
         "^(?:(?:hey|ok|okay|so) )?(?:(?:vektor|tempo) )?(?:" +
             "how (?:was|did) (?:my day|today|the day)(?: go)?(?: today)?" +
             "|how did i do today" +
+            "|what (?:did i (?:do|get done)|have i done) today" +
+            "|τι (?:εκανα|εχω κανει) σημερα" +
             "|(?:(?:give|read|tell) me )?(?:a |my |the |today'?s )?(?:day|daily|evening|end of (?:the )?day) (?:recap|review|wrap ?up)" +
             "|recap(?: my day| the day| today)?" +
             "|wrap up (?:my day|the day|today)" +

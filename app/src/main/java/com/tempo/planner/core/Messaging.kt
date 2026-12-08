@@ -30,7 +30,9 @@ object Messaging {
     private val EN = listOf(
         // "send a message to Maria …", "send Maria a text …"
         Regex("${LEAD}send (?:an? )?(?:text message|text|message|sms) to (.+)$"),
-        Regex("${LEAD}send (.+?) an? (?:text message|text|message|sms)(?:\\s+(.*))?$"),
+        Regex("${LEAD}send (.+?) an? (?:text message|text|message|sms)(?:[:,]?\\s+(.*))?$"),
+        // "tell Maria that I'm late", "tell Maria I'm late" (read back and sent only after a yes, like every message)
+        Regex("${LEAD}tell (?!(?:me|us|myself)$B1)(\\S+(?: \\S+){0,2}?)(?:\\s+(?:that|saying)\\s+|\\s*[:,]\\s*|\\s+(?=(?:i|i'm|i'll|i'd|i've|i am|i will|we|we're|we'll)$B1))(.+)$"),
         // "text Maria …", "message Maria …"
         Regex("${LEAD}(?:text|message|sms)$B1\\s+(.+)$"),
     )
@@ -41,6 +43,8 @@ object Messaging {
         Regex("${LEAD}(?:στειλε|στειλτε|στειλω)\\s+((?:στον|στην|στη|στο|σε)\\s+.+)$"),
         // «γράψε στη Μαρία …»
         Regex("${LEAD}(?:γραψε|γραψτε|γραψω)\\s+((?:στον|στην|στη|στο|σε)\\s+.+)$"),
+        // «πες στη Μαρία ότι αργώ», «ενημέρωσε τον Νίκο πως έρχομαι»: only with «ότι» / «πως», so «πες μου…» stays a question.
+        Regex("${LEAD}(?:πεσ|πειτε|ενημερωσε|ενημερωστε)\\s+((?:στον|στην|στη|στο|τον|την|τη)\\s+\\S+(?: \\S+){0,2}?\\s+(?:οτι|πωσ)\\s+.+)$"),
     )
 
     /** Where the body starts when it is said: "that", "saying", «ότι», «πως», a colon. */
@@ -55,7 +59,8 @@ object Messaging {
         val greek = Assistant.isGreek(raw)
         val m = EN.firstNotNullOfOrNull { it.find(n) } ?: EL.firstNotNullOfOrNull { it.find(n) } ?: return null
         // «Στείλε στον Νίκο το αρχείο» is not a message: without an app word, only «γράψε» counts.
-        if (m.value.let { v -> EL[1].matches(v) && !Regex("μηνυμα|μυνημα|sms|γραπτο").containsMatchIn(v) }) return null
+        // «Στείλε στον Νίκο ότι έρχομαι» or «… : έρχομαι» says what the message is, so it counts.
+        if (m.value.let { v -> EL[1].matches(v) && !Regex("μηνυμα|μυνημα|sms|γραπτο|${B0}(?:οτι|πωσ)$B1|:").containsMatchIn(v) }) return null
         // "send Maria a text saying hi": the name is group 1, the body group 2.
         val g1 = m.groups[1] ?: return null
         val g2 = if (m.groups.size > 2) m.groups[2] else null
