@@ -14,7 +14,10 @@ object VoiceCommands {
     /** What an example must do when said. Used by the test, and to decide whether "Ask" is safe to offer. */
     enum class Check(val safeToTry: Boolean = false) {
         CREATE_TIMED, CREATE_TASK, REPEAT, REMINDER, BIRTHDAY, PROMISE,
-        PROMISE_QUERY(true), GAME_PLAN(true), NEXT(true), DAY(true), WEEK(true), FREE(true),
+        PROMISE_QUERY(true), GAME_PLAN(true),
+        /** The full morning brief again (greeting, weather, game plan, headlines), any time of day. */
+        BRIEF(true),
+        NEXT(true), DAY(true), WEEK(true), FREE(true),
         STILL_OPEN(true), BIRTHDAY_QUERY(true), NEWS(true), MORE_NEWS(true),
         /** "More" / «κι άλλα»: understood as more news only right after the headlines. */
         MORE_AFTER_NEWS,
@@ -166,9 +169,10 @@ object VoiceCommands {
         ),
         Group(
             "Briefing and news", "Ενημέρωση και ειδήσεις",
-            "The game plan is your day in one go: what's first, promises due and gaps.",
-            "Το πλάνο είναι η μέρα σας με μια ματιά: τι είναι πρώτο, υποσχέσεις που λήγουν και κενά.",
+            "Missed the morning brief? Ask for it any time, or tap the Morning brief tile. The game plan is your day in one go: what's first, promises due and gaps.",
+            "Χάσατε την πρωινή ενημέρωση; Ζητήστε την όποτε θέλετε ή πατήστε το πλακίδιο Πρωινή ενημέρωση. Το πλάνο είναι η μέρα σας με μια ματιά: τι είναι πρώτο, υποσχέσεις που λήγουν και κενά.",
             listOf(
+                Example("Brief me", "Ενημέρωση", Check.BRIEF),
                 Example("What's my game plan?", "Ποιο είναι το πλάνο;", Check.GAME_PLAN),
                 Example("What's the news?", "Πες μου τις ειδήσεις", Check.NEWS),
                 Example("More news", "Κι άλλες ειδήσεις", Check.MORE_NEWS),

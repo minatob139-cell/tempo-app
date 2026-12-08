@@ -47,6 +47,7 @@ class DeckTest {
                 listOf(DeckTile.NEXT),
                 listOf(DeckTile.WEATHER, DeckTile.TIMER),
                 listOf(DeckTile.TODAY),
+                listOf(DeckTile.BRIEF),
                 listOf(DeckTile.SHOPPING, DeckTile.PROMISES),
                 listOf(DeckTile.BIRTHDAY, DeckTile.NOTES),
             ),
@@ -63,8 +64,8 @@ class DeckTest {
     @Test fun coverTakesFirstThreeThatFit() {
         assertEquals(listOf(DeckTile.NEXT, DeckTile.WEATHER, DeckTile.TIMER), Deck.coverTiles(DeckLayout.DEFAULT))
         val l = DeckLayout.DEFAULT.toggle(DeckTile.WEATHER)
-        // WEATHER hidden, TODAY too big for a quarter of the cover: SHOPPING moves up instead.
-        assertEquals(listOf(DeckTile.NEXT, DeckTile.TIMER, DeckTile.SHOPPING), Deck.coverTiles(l))
+        // WEATHER hidden, TODAY too big for a quarter of the cover: the Morning brief tile moves up instead.
+        assertEquals(listOf(DeckTile.NEXT, DeckTile.TIMER, DeckTile.BRIEF), Deck.coverTiles(l))
     }
 
     @Test fun coverNeverHasAHole() {

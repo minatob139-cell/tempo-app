@@ -35,7 +35,10 @@ class ReminderReceiver : BroadcastReceiver() {
                     return
                 }
                 if (intent.getBooleanExtra(Reminders.EXTRA_BRIEFING, false)) {
-                    Reminders.scheduleBriefing(ctx)
+                    if (intent.getBooleanExtra(Reminders.EXTRA_SNOOZED, false)) {
+                        // "Later": not needed if the brief was played in Vektor meanwhile.
+                        if (Prefs(ctx).briefingHeardAt?.toLocalDate() == LocalDate.now()) return
+                    } else Reminders.scheduleBriefing(ctx)
                     TempoWidget.refresh(ctx)
                     val newsOn = Prefs(ctx).newsEnabled
                     val weatherOn = ExtrasPrefs(ctx).weatherInBriefing && WeatherStore.spot(ctx) != null
@@ -104,6 +107,10 @@ class ReminderReceiver : BroadcastReceiver() {
                 val change = Wrap.undoMove(Repo.entries.value, before, movedTo)
                 change.upserts.forEach { Repo.upsert(ctx, it) }
                 Notifications.showWrapUndone(ctx, change.upserts.size)
+            }
+            Reminders.ACTION_BRIEF_LATER -> {
+                Reminders.briefLater(ctx)
+                androidx.core.app.NotificationManagerCompat.from(ctx).cancel(Notifications.BRIEFING_ID)
             }
             Reminders.ACTION_SNOOZE -> {
                 if (id != null) {

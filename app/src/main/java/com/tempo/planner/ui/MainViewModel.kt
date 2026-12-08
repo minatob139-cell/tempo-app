@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.tempo.planner.calls.PhoneCalls
 import com.tempo.planner.core.Assistant
+import com.tempo.planner.core.Briefing
 import com.tempo.planner.core.CallRequest
 import com.tempo.planner.core.Calling
 import com.tempo.planner.core.Contact
@@ -226,6 +227,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var briefingEnabled by mutableStateOf(prefs.briefingEnabled)
         private set
     var briefingTime by mutableStateOf(prefs.briefingTime)
+        private set
+
+    /** Last time the brief was played here; with [briefingEnabled] and [briefingTime] it gives the Brief tile's state. */
+    var briefingHeardAt by mutableStateOf(prefs.briefingHeardAt)
         private set
     var newsEnabled by mutableStateOf(prefs.newsEnabled)
         private set
@@ -481,6 +486,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             say(VoiceCommands.openSpeech(greek), greek)
             return
         }
+        if (Briefing.isBriefRequest(text)) { lastWasNews = false; briefing(); return }
         if (NewsSpeech.isNewsRequest(text) || NewsSpeech.isMoreNews(text, afterNews = lastWasNews)) { news(heard = text, speak = true); return }
         lastWasNews = false
         WeatherSpeech.parse(text, LocalDateTime.now())?.let { weather(it, heard = text); return }
@@ -1147,6 +1153,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Spoken morning game plan: meetings, the big one, free time, tasks and promises due. */
     fun briefing() {
         val now = LocalDateTime.now()
+        // Counts as heard for today: the Brief tile stops saying "missed".
+        prefs.briefingHeardAt = now
+        briefingHeardAt = now
+        // Heard here, so the brief notification has done its job.
+        runCatching { androidx.core.app.NotificationManagerCompat.from(getApplication<Application>()).cancel(com.tempo.planner.reminders.Notifications.BRIEFING_ID) }
         val plan = GamePlanner.build(entries.value, now, greekUi)
         val hello = if (greekUi) (if (now.hour < 12) "Καλημέρα." else "Γεια σας.")
         else (if (now.hour < 12) "Good morning." else "Hello.")
@@ -1253,6 +1264,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Typed text in quick add: same understanding as voice, but no speaking. */
     fun parseTyped(text: String) {
         if (VoiceCommands.isHelpRequest(text)) { form = null; openVoiceHelp(); return }
+        if (Briefing.isBriefRequest(text)) { form = null; briefing(); return }
         val r = Assistant.interpret(text, entries.value, LocalDateTime.now(), defaultReminder, taskReminderTime, smart.personalLeadDays)
         if (r is Reply.Create) form = FormState(draft = r.parse.draft, parse = r.parse)
         else { form = null; onUtterance(text) }

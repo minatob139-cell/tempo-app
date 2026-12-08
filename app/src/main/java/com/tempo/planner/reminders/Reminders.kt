@@ -31,6 +31,7 @@ object Reminders {
     const val EXTRA_SNOOZED = "snoozed"
     const val EXTRA_BRIEFING = "briefing"
     const val EXTRA_WRAP = "wrap"
+    const val ACTION_BRIEF_LATER = "com.tempo.planner.action.BRIEF_LATER"
     const val ACTION_WRAP_MOVE = "com.tempo.planner.action.WRAP_MOVE"
     const val ACTION_WRAP_UNDO = "com.tempo.planner.action.WRAP_UNDO"
     const val EXTRA_IDS = "ids"
@@ -148,6 +149,12 @@ object Reminders {
         var at = LocalDateTime.of(now.toLocalDate(), prefs.briefingTime)
         if (!at.isAfter(now)) at = at.plusDays(1)
         setAlarm(ctx, toMillis(at), i)
+    }
+
+    /** One extra brief, [com.tempo.planner.core.Briefing.LATER_MINUTES] from now ("Later" on the notification). */
+    fun briefLater(ctx: Context) {
+        val i = intent(ctx, "briefing", "later").putExtra(EXTRA_BRIEFING, true).putExtra(EXTRA_SNOOZED, true)
+        setAlarm(ctx, toMillis(com.tempo.planner.core.Briefing.laterAt(LocalDateTime.now())), i)
     }
 
     private fun setAlarm(ctx: Context, millis: Long, i: Intent, alarmClock: Boolean = false) {

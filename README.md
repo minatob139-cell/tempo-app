@@ -117,6 +117,8 @@ Vektor opens on a grid of live tiles: **Next up** (with **Running late**, **Dire
 ### Morning game plan
 At the time you choose, a notification with today's plan. Tap **Read aloud** (or say "What's my game plan?", "Brief me", «Ενημέρωσέ με») and Vektor speaks a short plan: how many meetings, the big one, your free hours, tasks, and promises due today or tomorrow. With **Weather in the briefing** on (Settings → Weather), it starts with today's weather and tells you when to take an umbrella ("Light rain from about 18:00, so take an umbrella"); the notification shows it too. With **News in the briefing** on, 3 economy and 3 world headlines follow (see *Privacy and safety*). Say "more news" / «κι άλλα» for the next 3 + 3.
 
+Missed it? The **Morning brief** tile on the home screen shows the brief time, says **Not heard yet** once it has passed, and plays the whole brief (weather, plan and headlines) when you tap it. You can also say "Brief me" / «Ενημέρωση» at any time of day. **Later** on the notification brings it back in 30 minutes (unless you have heard it in the meantime).
+
 ### Promises
 Say "I promised Maria the numbers by Thursday", "I owe the client a proposal by Monday" or «Υποσχέθηκα στη Μαρία τα νούμερα μέχρι την Πέμπτη». Vektor saves a promise due that day and reminds you the day before and on the day; with no deadline it asks "By when?". Ask "What did I promise (Maria)?" / «Τι υποσχέθηκα;», or tap **Promises** at the top of the main screen. To add one by hand, tap **+ New promise** there: what you promised, to whom (optional), the due day and the reminder time. Tap a promise to edit it in the same form.
 

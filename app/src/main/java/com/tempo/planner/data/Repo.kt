@@ -16,6 +16,7 @@ import org.json.JSONObject
 import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 /**
@@ -149,6 +150,11 @@ class Prefs(ctx: Context) {
     var briefingTime: LocalTime
         get() = runCatching { LocalTime.parse(sp.getString("briefingTime", "07:30")) }.getOrDefault(LocalTime.of(7, 30))
         set(v) = sp.edit().putString("briefingTime", v.toString()).apply()
+
+    /** When the morning brief was last played in Vektor (so the Brief tile can say "missed" or "heard"). Stays on the phone. */
+    var briefingHeardAt: LocalDateTime?
+        get() = sp.getString("briefingHeardAt", null)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
+        set(v) = sp.edit().putString("briefingHeardAt", v?.toString()).apply()
 
     /** "day", "week" or "month" — last used main-screen view. */
     var view: String
