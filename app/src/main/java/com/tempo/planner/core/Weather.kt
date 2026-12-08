@@ -41,28 +41,52 @@ data class DayForecast(
     fun hourAt(hour: Int): HourWeather? = hours.lastOrNull { it.hour <= hour } ?: hours.firstOrNull()
 }
 
+/**
+ * The weather right now as Open-Meteo reports it (its "current" block, refreshed every 15 minutes
+ * on their side). [at] is the local time the reading is for.
+ */
+data class CurrentWeather(val at: LocalDateTime, val temp: Double, val code: Int? = null, val wind: Double? = null)
+
 /** [fetchedAt] = when it was downloaded (not when it was read from the phone's cache). */
-data class Forecast(val days: List<DayForecast>, val fetchedAt: LocalDateTime) {
+data class Forecast(val days: List<DayForecast>, val fetchedAt: LocalDateTime, val current: CurrentWeather? = null) {
     fun on(d: LocalDate): DayForecast? = days.firstOrNull { it.date == d }
 
-    /** The forecast for this hour, worked out on the phone from the hourly forecast. */
-    fun now(t: LocalDateTime): HourWeather? = on(t.toLocalDate())?.hourAt(t.hour)
+    /**
+     * The weather now: the downloaded current reading while it is recent (within
+     * [WeatherFreshness.CURRENT_VALID_MIN]), otherwise this hour's forecast, worked out on the phone.
+     */
+    fun now(t: LocalDateTime): HourWeather? {
+        val c = current
+        if (c != null && kotlin.math.abs(java.time.Duration.between(c.at, t).toMinutes()) <= WeatherFreshness.CURRENT_VALID_MIN) {
+            return HourWeather(t.hour, c.temp, c.code, c.wind)
+        }
+        return on(t.toLocalDate())?.hourAt(t.hour)
+    }
 
     /** Downloaded before the hourly temperatures were asked for: worth downloading again. */
     val hasHours: Boolean get() = days.any { it.hours.isNotEmpty() }
 }
 
 /**
- * How often the forecast is downloaded: every 2 hours at most, and only while the app is open
- * (no background downloads). In between, the temperature for the current hour comes from the
- * hourly forecast already on the phone, so the tile follows the day without using the network.
+ * How often the weather is downloaded: every hour, and only while the app is on screen (no
+ * background downloads), plus whenever you tap the tile's refresh button. In between, the
+ * temperature comes from the current reading, then from the hourly forecast already on the phone.
  */
 object WeatherFreshness {
-    const val REFRESH_AFTER_MIN = 120L
+    const val REFRESH_AFTER_MIN = 60L
     /** Older than this means downloading again failed (offline): say how old it is. */
-    const val STALE_AFTER_MIN = 180L
+    const val STALE_AFTER_MIN = 120L
     /** After a failed download, wait this long before trying again while the app stays open. */
     const val RETRY_AFTER_MIN = 15L
+    /** The downloaded "current" reading is used for this long; after that, the hourly forecast. */
+    const val CURRENT_VALID_MIN = 75L
+    /** The refresh button downloads again at most this often (repeated taps reuse the reading). */
+    const val MANUAL_GAP_SEC = 30L
+
+    /** May the refresh button download again? False right after a download, so repeated taps don't hammer the service. */
+    fun manualAllowed(fetchedAt: LocalDateTime?, now: LocalDateTime): Boolean =
+        fetchedAt == null || fetchedAt.isAfter(now.plusMinutes(5)) ||
+            java.time.Duration.between(fetchedAt, now).seconds >= MANUAL_GAP_SEC
 
     private fun ageMin(fetchedAt: LocalDateTime, now: LocalDateTime) = java.time.Duration.between(fetchedAt, now).toMinutes()
 
@@ -91,7 +115,8 @@ object WeatherSource {
     fun url(lat: Double, lon: Double): String =
         "https://$HOST/v1/forecast?latitude=${rough(lat)}&longitude=${rough(lon)}" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
-            "&hourly=precipitation_probability,temperature_2m,weather_code,wind_speed_10m&timezone=auto&forecast_days=7"
+            "&hourly=precipitation_probability,temperature_2m,weather_code,wind_speed_10m" +
+            "&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto&forecast_days=7"
 
     fun isAllowed(url: String): Boolean = runCatching {
         val u = URL(url)
@@ -147,7 +172,17 @@ object WeatherParser {
                 hours = hourly[d].orEmpty().sortedBy { it.hour },
             )
         }
-        return Forecast(days, fetchedAt)
+        return Forecast(days, fetchedAt, parseCurrent(o.optJSONObject("current")))
+    }
+
+    /** The "current" block; null when missing or incomplete (older cached downloads have none). */
+    private fun parseCurrent(c: JSONObject?): CurrentWeather? {
+        if (c == null || c.isNull("temperature_2m")) return null
+        val at = runCatching { LocalDateTime.parse(c.getString("time")) }.getOrNull() ?: return null
+        val temp = c.optDouble("temperature_2m").takeIf { !it.isNaN() } ?: return null
+        val code = if (c.has("weather_code") && !c.isNull("weather_code")) c.optInt("weather_code") else null
+        val wind = if (c.has("wind_speed_10m") && !c.isNull("wind_speed_10m")) c.optDouble("wind_speed_10m").takeIf { !it.isNaN() } else null
+        return CurrentWeather(at, temp, code, wind)
     }
 }
 

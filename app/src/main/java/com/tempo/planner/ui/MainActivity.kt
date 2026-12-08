@@ -54,6 +54,8 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tempo.planner.calls.PhoneCalls
 import com.tempo.planner.data.Prefs
@@ -176,7 +178,9 @@ fun App(vm: MainViewModel = viewModel()) {
     val status = remember(statusTick) { readStatus(ctx) }
 
     DisposableEffect(Unit) { onDispose { dictation.release(); speaker.shutdown() } }
-    LaunchedEffect(Unit) { while (true) { vm.tick(); delay(20_000) } }
+    // Ticks only while the app is on screen, so the hourly weather refresh never runs in the background.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { vm.tick(); delay(20_000) } } }
     // Re-read voices on return, e.g. after downloading one in the phone's speech settings.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { statusTick++; vm.tick(); speaker.refreshVoices(); vm.refreshHeadline(); vm.onResumeExtras(); vm.refreshAppLanguage() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { speaker.stop() }
@@ -302,7 +306,7 @@ fun App(vm: MainViewModel = viewModel()) {
         if (LaunchSignals.backupNudge) {
             LaunchSignals.backupNudge = false
             delay(1500)
-            vm.message = UiMessage(vm.ui("It's been a month since your last backup.", "Πέρασε ένας μήνας από το τελευταίο αντίγραφο ασφαλείας."), vm.ui("Back up", "Αντίγραφο")) { vm.screen = Screen.SETTINGS }
+            vm.message = UiMessage(vm.ui("It's been a month since your last backup.", "Πέρασε ένας μήνας από το τελευταίο αντίγραφο ασφαλείας."), vm.ui("Back up", "Αντίγραφο")) { vm.openSettings(com.tempo.planner.core.SettingsPage.PRIVACY) }
         }
     }
     LaunchedEffect(LaunchSignals.briefing) {
@@ -330,7 +334,7 @@ fun App(vm: MainViewModel = viewModel()) {
     }
     val onOrb: () -> Unit = {
         when (ds) {
-            is Dictation.State.Listening -> dictation.finish()
+            is Dictation.State.Listening, is Dictation.State.Processing -> dictation.finish()
             else -> { dictation.dismissError(); startVoice() }
         }
     }
@@ -435,6 +439,22 @@ fun App(vm: MainViewModel = viewModel()) {
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                     containerColor = Tempo.Card,
                 ) { quickContent() }
+            }
+        }
+
+        // ---------- "+" Add sheet: choose what to add ----------
+        if (vm.addMenuOpen && form == null && quick == null) {
+            if (compact) {
+                BackHandler { vm.closeAddMenu() }
+                Surface(Modifier.fillMaxSize(), color = Tempo.Ink) {
+                    Box(Modifier.safeDrawingPadding().padding(top = 8.dp)) { AddMenuContent(compact = true, onPick = vm::addNew, onSentence = vm::addBySentence, onClose = vm::closeAddMenu) }
+                }
+            } else {
+                ModalBottomSheet(
+                    onDismissRequest = vm::closeAddMenu,
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    containerColor = Tempo.Card,
+                ) { AddMenuContent(compact = false, onPick = vm::addNew, onSentence = vm::addBySentence, onClose = vm::closeAddMenu) }
             }
         }
 

@@ -98,8 +98,8 @@ object Places {
         else "Okay. ${whenText(r, false)}, I'll remind you: ${r.text.lowercase()}."
         if (placeSet) return base
         val where = if (r.place == Place.HOME) (if (greek) "το σπίτι" else "home") else (if (greek) "τη δουλειά" else "work")
-        return base + if (greek) " Πρώτα ορίστε $where στις Ρυθμίσεις, στο Μέρη, όταν βρίσκεστε εκεί."
-        else " First set $where in Settings, under Places, while you're there."
+        return base + if (greek) " Πρώτα ορίστε $where στις Ρυθμίσεις → Λειτουργίες & μέρη, όταν βρίσκεστε εκεί."
+        else " First set $where in Settings → Modes & places, while you're there."
     }
 
     /** The geofences needed now: one per place and direction that has waiting reminders. */

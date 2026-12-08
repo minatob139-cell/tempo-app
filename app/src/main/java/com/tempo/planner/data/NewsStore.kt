@@ -2,6 +2,7 @@ package com.tempo.planner.data
 
 import android.content.Context
 import com.tempo.planner.core.Headline
+import com.tempo.planner.core.NewsChoice
 import com.tempo.planner.core.NewsFetcher
 import com.tempo.planner.core.NewsParser
 import com.tempo.planner.core.NewsPicker
@@ -13,13 +14,13 @@ import java.time.Duration
 import java.time.Instant
 
 /**
- * Headlines kept in the app's private storage: the latest pool downloaded (up to [POOL] per topic),
- * the morning briefing's 3 + 3, and which stories you've already been given (so asking again
+ * Headlines kept in the app's private storage: the latest pool downloaded (up to [POOL] per topic,
+ * only from the feeds of the topics and region chosen in Settings), the morning briefing's set
+ * (as many as chosen, shared between the topics), and which stories you've already been given (so asking again
  * brings the next ones). Holds only public headline titles and links.
  */
 object NewsStore {
     private const val POOL = 12
-    private const val PAGE = 3
     /** Older than this: not shown any more, and "already given" is forgotten. */
     private val KEEP_FOR: Duration = Duration.ofHours(18)
     /** Asking by voice re-downloads unless the last download is newer than this. */
@@ -39,6 +40,8 @@ object NewsStore {
         val briefing: List<Headline> = emptyList(),
         /** story key -> when it was given to you */
         val given: Map<String, Instant> = emptyMap(),
+        /** NewsChoice.key() the pool was downloaded for; another choice downloads again. */
+        val choiceKey: String = "",
     )
 
     /** What a voice request gets: the next headlines, or none left ([nothingNew]) / no connection ([offline]). */
@@ -55,7 +58,7 @@ object NewsStore {
                 title = title,
                 link = NewsParser.cleanLink(h.optString("l").takeIf { it.isNotBlank() }),
                 source = h.optString("s"),
-                topic = runCatching { NewsTopic.valueOf(h.getString("c")) }.getOrDefault(NewsTopic.WORLD),
+                topic = NewsTopic.parse(h.optString("c")) ?: NewsTopic.TOP,
                 published = h.optLong("p", 0L).takeIf { it > 0 }?.let { Instant.ofEpochMilli(it) },
             )
         }
@@ -81,6 +84,7 @@ object NewsStore {
             briefingAt = Instant.ofEpochMilli(o.optLong("bat")),
             briefing = headlinesFrom(o.optJSONArray("b")),
             given = given,
+            choiceKey = o.optString("k"),
         )
     }.getOrDefault(State())
 
@@ -94,7 +98,7 @@ object NewsStore {
                 JSONObject()
                     .put("at", s.fetchedAt.toEpochMilli()).put("h", toJson(s.pool))
                     .put("bat", s.briefingAt.toEpochMilli()).put("b", toJson(s.briefing))
-                    .put("g", g).toString(),
+                    .put("g", g).put("k", s.choiceKey).toString(),
             )
         }
     }
@@ -102,9 +106,11 @@ object NewsStore {
     private fun age(t: Instant) = Duration.between(t, Instant.now())
 
     /** The pool, downloaded again unless the saved one is newer than [freshFor]. Null = offline and nothing recent saved. */
-    private fun pool(ctx: Context, s: State, freshFor: Duration): Pair<State, Boolean> {
+    private fun pool(ctx: Context, s0: State, freshFor: Duration, choice: NewsChoice): Pair<State, Boolean> {
+        // Topics or region changed: the saved headlines are for other feeds, so start again.
+        val s = if (s0.choiceKey == choice.key()) s0 else s0.copy(pool = emptyList(), fetchedAt = Instant.EPOCH, briefing = emptyList(), briefingAt = Instant.EPOCH, choiceKey = choice.key())
         if (s.pool.isNotEmpty() && age(s.fetchedAt) < freshFor) return s to true
-        val fresh = runCatching { NewsFetcher.fetchHeadlines(perTopic = POOL) }.getOrDefault(emptyList())
+        val fresh = runCatching { NewsFetcher.fetchHeadlines(sources = choice.sources(), perTopic = POOL) }.getOrDefault(emptyList())
         if (fresh.isNotEmpty()) return s.copy(fetchedAt = Instant.now(), pool = fresh) to true
         val usable = s.pool.isNotEmpty() && age(s.fetchedAt) < KEEP_FOR
         return (if (usable) s else s.copy(pool = emptyList())) to false
@@ -115,18 +121,19 @@ object NewsStore {
     // ---------------- public ----------------
 
     /**
-     * The briefing's 3 + 3 (blocking, a few seconds at most; call off the main thread).
+     * The briefing's headlines, as many as chosen (blocking, a few seconds at most; call off the main thread).
      * Reuses this morning's set when recent, so the screen matches the notification.
      */
     fun briefing(ctx: Context): List<Headline> {
         if (!Prefs(ctx).newsEnabled) return emptyList()
+        val choice = Prefs(ctx).newsChoice
         val s0 = load(ctx)
-        if (s0.briefing.isNotEmpty() && age(s0.briefingAt) < BRIEFING_FRESH) return s0.briefing
-        val (s, _) = pool(ctx, s0, VOICE_FRESH)
-        val set = NewsPicker.pick(s.pool, Instant.now(), perTopic = PAGE)
+        if (s0.briefing.isNotEmpty() && age(s0.briefingAt) < BRIEFING_FRESH && s0.choiceKey == choice.key()) return s0.briefing
+        val (s, _) = pool(ctx, s0, VOICE_FRESH, choice)
+        val set = NewsPicker.pick(s.pool, Instant.now(), plan = choice.split())
         if (set.isEmpty()) {
             save(ctx, s)
-            return if (age(s0.briefingAt) < KEEP_FOR) s0.briefing else emptyList()
+            return if (age(s0.briefingAt) < KEEP_FOR && s0.choiceKey == choice.key()) s0.briefing else emptyList()
         }
         val now = Instant.now()
         save(ctx, s.copy(briefingAt = now, briefing = set, given = s.given + set.associate { NewsPicker.key(it.title) to now }))
@@ -135,11 +142,12 @@ object NewsStore {
 
     /**
      * "What's the news?" / "more news": downloads fresh headlines (unless just downloaded) and gives
-     * the next 3 + 3 you haven't been given yet today.
+     * the next ones (as many as chosen) you haven't been given yet today.
      */
     fun next(ctx: Context): Page {
-        val (s, online) = pool(ctx, load(ctx), VOICE_FRESH)
-        val set = NewsPicker.pick(s.pool, Instant.now(), perTopic = PAGE, exclude = given(s))
+        val choice = Prefs(ctx).newsChoice
+        val (s, online) = pool(ctx, load(ctx), VOICE_FRESH, choice)
+        val set = NewsPicker.pick(s.pool, Instant.now(), plan = choice.split(), exclude = given(s))
         val now = Instant.now()
         save(ctx, s.copy(given = s.given + set.associate { NewsPicker.key(it.title) to now }))
         return Page(set, nothingNew = set.isEmpty() && s.pool.isNotEmpty(), offline = !online && set.isEmpty())
@@ -152,10 +160,11 @@ object NewsStore {
      */
     fun top(ctx: Context): Headline? {
         if (!Prefs(ctx).newsEnabled) return null
+        val choice = Prefs(ctx).newsChoice
         val s0 = load(ctx)
-        val (s, _) = pool(ctx, s0, HEADLINE_FRESH)
-        if (s.fetchedAt != s0.fetchedAt || s.pool != s0.pool) save(ctx, s)
-        return NewsPicker.pick(s.pool, Instant.now(), perTopic = 1).firstOrNull()
+        val (s, _) = pool(ctx, s0, HEADLINE_FRESH, choice)
+        if (s != s0) save(ctx, s)
+        return NewsPicker.pick(s.pool, Instant.now(), plan = choice.split(choice.topics.size)).firstOrNull()
     }
 
     fun clear(ctx: Context) {

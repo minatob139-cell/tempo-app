@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -47,6 +49,12 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.draw.rotate
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.draw.drawBehind
@@ -59,11 +67,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -165,11 +175,15 @@ private fun DeckHomeBody(vm: MainViewModel, data: DeckData, orbState: OrbState, 
                 }
                 LangToggle(vm.language, vm::changeLanguage)
                 IconButton(onClick = { vm.openCalendar() }) { Icon(Icons.Filled.DateRange, tr("Calendar: day, week, month", "Ημερολόγιο: ημέρα, εβδομάδα, μήνας"), tint = Tempo.Muted) }
-                IconButton(onClick = { vm.screen = Screen.SETTINGS }) { Icon(Icons.Filled.Settings, tr("Settings", "Ρυθμίσεις"), tint = Tempo.Muted) }
+                IconButton(onClick = { vm.openSettings() }) { Icon(Icons.Filled.Settings, tr("Settings", "Ρυθμίσεις"), tint = Tempo.Muted) }
             }
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // An empty Birthday tile is left out rather than shown as an empty box.
-                val shown = vm.deckLayout.visible.filter { !(Deck.hideWhenEmpty(it) && data.birthday == null) }
+                // Tiles with nothing to show are left out rather than shown as empty boxes.
+                val empty = Deck.emptyTiles(
+                    vm.hideEmptyTiles, timersRunning = Deck.active(vm.timers, System.currentTimeMillis()).size,
+                    shopping = data.shopping.size, notes = data.notes.size, openPromises = data.promises.size, birthdaySoon = data.birthday != null,
+                )
+                val shown = vm.deckLayout.visible.filter { it !in empty }
                 Deck.rows(shown).forEach { row ->
                     if (row.size == 2) {
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -190,20 +204,34 @@ private fun DeckHomeBody(vm: MainViewModel, data: DeckData, orbState: OrbState, 
             // Room so the last tile scrolls clear of the dock.
             Spacer(Modifier.height(120.dp))
         }
-        // Dock: type anything, or talk.
+        // Dock: add by hand, type anything, or talk.
         Row(
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)
-                .fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(36.dp)).background(Tempo.Card)
-                .border(1.dp, Tempo.Line, RoundedCornerShape(36.dp)),
+            // A soft fade behind the dock, so tiles scrolling under it don't show between the buttons.
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .background(Brush.verticalGradient(0f to Color.Transparent, 0.35f to Tempo.Ink.copy(alpha = 0.92f), 1f to Tempo.Ink))
+                .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(
-                Modifier.weight(1f).heightIn(min = 72.dp).clickable { vm.openQuickAdd() }.padding(start = 22.dp, end = 8.dp),
-                contentAlignment = Alignment.CenterStart,
+                Modifier.size(64.dp).clip(CircleShape).background(Tempo.Card).border(1.dp, Tempo.Line, CircleShape)
+                    .clickable(onClickLabel = tr("Add", "Προσθήκη")) { vm.openAddMenu() }
+                    .semantics { contentDescription = tr("Add: appointment, task, promise, birthday, shopping or note", "Προσθήκη: ραντεβού, εργασία, υπόσχεση, γενέθλια, ψώνια ή σημείωση") },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.Add, null, tint = Tempo.Paper, modifier = Modifier.size(28.dp)) }
+            Row(
+                Modifier.weight(1f).heightIn(min = 72.dp).clip(RoundedCornerShape(36.dp)).background(Tempo.Card)
+                    .border(1.dp, Tempo.Line, RoundedCornerShape(36.dp)),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(tr("Ask or tell Vektor…", "Ρωτήστε ή πείτε στο Vektor…"), color = Tempo.Muted, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Box(
+                    Modifier.weight(1f).heightIn(min = 72.dp).clickable { vm.openQuickAdd() }.padding(start = 22.dp, end = 8.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(tr("Ask or tell Vektor…", "Ρωτήστε ή πείτε στο Vektor…"), color = Tempo.Muted, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                AssistantOrb(size = 60.dp, state = orbState, level = 0f, onClick = onOrb, modifier = Modifier.padding(end = 6.dp))
             }
-            AssistantOrb(size = 60.dp, state = orbState, level = 0f, onClick = onOrb, modifier = Modifier.padding(end = 6.dp))
         }
     }
 }
@@ -228,9 +256,9 @@ private fun DeckCoverBody(vm: MainViewModel, data: DeckData, orbState: OrbState,
                     data.now.format(HHMM) + "  ·  " + data.now.format(COVER_DATE), color = Tempo.Paper, fontFamily = FontFamily.Monospace,
                     style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 6.dp),
                 )
-                IconButton(onClick = vm::newManual, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.Add, tr("Type an entry", "Πληκτρολόγηση καταχώρισης"), tint = Tempo.Muted) }
+                IconButton(onClick = vm::openAddMenu, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.Add, tr("Add", "Προσθήκη"), tint = Tempo.Muted) }
                 IconButton(onClick = { vm.screen = Screen.TODAY_LIST }, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.List, tr("Today's list", "Η λίστα της ημέρας"), tint = Tempo.Muted) }
-                IconButton(onClick = { vm.screen = Screen.SETTINGS }, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.Settings, tr("Settings", "Ρυθμίσεις"), tint = Tempo.Muted) }
+                IconButton(onClick = { vm.openSettings() }, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.Settings, tr("Settings", "Ρυθμίσεις"), tint = Tempo.Muted) }
             }
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DeckTileView(tiles[0], vm, data, compact = true, Modifier.weight(1f).fillMaxHeight())
@@ -292,7 +320,9 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
                 TileSmall(day + at.format(HHMM) + (e.location?.let { " · $it" } ?: ""))
                 if (!compact) {
                     val soon = Duration.between(d.now, at).toMinutes() <= 180
-                    val person = Deck.personOf(e.title)
+                    // Call only when the name in the title matches someone in the phone's contacts.
+                    val named = Deck.personOf(e.title)
+                    val person by produceState<String?>(null, named) { value = named?.takeIf { vm.hasContact(it) } }
                     if (soon || e.location != null || person != null) {
                         FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (soon) TileButton(tr("Running late", "Αργώ"), primary = true) { vm.runningLate(e) }
@@ -305,14 +335,19 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
         }
         DeckTile.WEATHER -> {
             val f = vm.forecast?.on(today)
-            val sky = if (f != null && vm.weatherInBriefing) TileMotion.weatherScene(f, d.now.hour) else null
+            val nowWeather = vm.forecast?.now(d.now)
+            val sky = if (f != null && vm.weatherInBriefing) TileMotion.weatherScene(f, d.now.hour, nowWeather) else null
             Tile(modifier, onClick = vm::weatherToday, scene = sky?.let { k -> fun DrawScope.(t: Float) { weatherScene(k, t, compact) } }) {
-                TileLabel(tr("WEATHER", "ΚΑΙΡΟΣ"))
+                // The refresh button sits right after the label, clear of the sky drawn in the top-right corner.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TileLabel(tr("WEATHER", "ΚΑΙΡΟΣ"))
+                    if (vm.weatherInBriefing) { Spacer(Modifier.width(6.dp)); WeatherRefreshButton(vm.forecastLoading, vm::refreshWeatherNow) }
+                }
                 when {
                     !vm.weatherInBriefing -> { TileBig(tr("Off", "Ανενεργό")); TileSmall(tr("Tap to turn on", "Πατήστε για ενεργοποίηση")) }
                     f == null -> TileSmall(tr("Tap to hear today's weather", "Πατήστε για τον σημερινό καιρό"), maxLines = 3)
                     else -> {
-                        val (big, small) = Deck.weatherTile(f, d.now.hour, UiLang.greek)
+                        val (big, small) = Deck.weatherTile(f, d.now.hour, UiLang.greek, nowWeather)
                         TileBig(big); TileSmall(small)
                         // Only when downloading again has failed for a while (offline): say how old it is.
                         vm.forecast?.let { WeatherFreshness.ageLabel(it.fetchedAt, d.now, UiLang.greek) }?.let { TileSmall(it) }
@@ -441,6 +476,27 @@ private fun TimerTile(vm: MainViewModel, compact: Boolean, modifier: Modifier) {
     }
 }
 
+/**
+ * Small refresh button in the weather tile's label row: downloads the weather now. It turns while
+ * downloading. The touch area is 40 dp (the icon itself stays small so the label keeps its room).
+ */
+@Composable
+private fun WeatherRefreshButton(loading: Boolean, onClick: () -> Unit) {
+    val turn = if (loading) {
+        val spin = rememberInfiniteTransition(label = "weatherRefresh")
+        spin.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "turn").value
+    } else 0f
+    // Takes only a label's height in the row; the 40 dp touch area overflows it (the row keeps its height).
+    Box(Modifier.size(width = 18.dp, height = 14.dp), contentAlignment = Alignment.Center) {
+        IconButton(onClick = onClick, enabled = !loading, modifier = Modifier.requiredSize(40.dp)) {
+            Icon(
+                Icons.Filled.Refresh, contentDescription = tr("Update weather now", "Ενημέρωση καιρού τώρα"),
+                tint = if (loading) Tempo.Orange else Tempo.Muted, modifier = Modifier.size(16.dp).rotate(turn),
+            )
+        }
+    }
+}
+
 // ---------- building blocks ----------
 @Composable
 private fun Tile(
@@ -565,27 +621,18 @@ fun DeckSettings(vm: MainViewModel) {
                     )
                 }
                 if (vm.deckHome) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().clickable { vm.changeAnimatedTiles(!vm.animatedTiles) }.padding(vertical = 6.dp),
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(tr("Animated tiles", "Κινούμενα πλακίδια"), style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                tr(
-                                    "A quiet motion on each tile: the sky on Weather, a draining ring on Timer, a cake before a birthday. " +
-                                        "Only while Vektor is on screen; also off when Android's “Remove animations” is on.",
-                                    "Μια ήρεμη κίνηση σε κάθε πλακίδιο: ο ουρανός στον Καιρό, ένας δακτύλιος που αδειάζει στο Χρονόμετρο, μια τούρτα πριν από γενέθλια. " +
-                                        "Μόνο όσο το Vektor είναι στην οθόνη· σβήνει επίσης όταν είναι ενεργό το «Κατάργηση κινούμενων εικόνων» του Android.",
-                                ),
-                                style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted,
-                            )
-                        }
-                        Switch(
-                            checked = vm.animatedTiles, onCheckedChange = vm::changeAnimatedTiles,
-                            colors = SwitchDefaults.colors(checkedTrackColor = Tempo.Orange, checkedThumbColor = Tempo.OnAccent),
-                        )
-                    }
+                    HorizontalDivider(color = Tempo.Line, modifier = Modifier.padding(vertical = 4.dp))
+                    DeckSwitch(
+                        tr("Hide empty tiles", "Απόκρυψη άδειων πλακιδίων"),
+                        tr("No timer running, nothing to buy, no notes or promises: those tiles step aside until there is something to show.", "Χωρίς χρονόμετρο, ψώνια, σημειώσεις ή υποσχέσεις: αυτά τα πλακίδια κρύβονται μέχρι να έχουν κάτι να δείξουν."),
+                        vm.hideEmptyTiles, vm::changeHideEmptyTiles,
+                    )
+                    HorizontalDivider(color = Tempo.Line, modifier = Modifier.padding(vertical = 4.dp))
+                    DeckSwitch(
+                        tr("Animated tiles", "Κινούμενα πλακίδια"),
+                        tr("A quiet motion on each tile, only while Vektor is on screen.", "Μια ήρεμη κίνηση σε κάθε πλακίδιο, μόνο όσο το Vektor είναι στην οθόνη."),
+                        vm.animatedTiles, vm::changeAnimatedTiles,
+                    )
                     HorizontalDivider(color = Tempo.Line, modifier = Modifier.padding(vertical = 4.dp))
                     Text(tr("Tiles: tick to show, arrows to reorder. The first three that fit go on the cover screen.", "Πλακίδια: τσεκάρετε για εμφάνιση, βέλη για σειρά. Τα τρία πρώτα που χωράνε μπαίνουν στην εξωτερική οθόνη."), style = MaterialTheme.typography.bodySmall, color = Tempo.Muted)
                     val layout = vm.deckLayout
@@ -612,6 +659,23 @@ fun DeckSettings(vm: MainViewModel) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DeckSwitch(title: String, sub: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 6.dp),
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(sub, style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted)
+        }
+        Switch(
+            checked = checked, onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(checkedTrackColor = Tempo.Orange, checkedThumbColor = Tempo.OnAccent),
+        )
     }
 }
 

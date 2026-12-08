@@ -93,6 +93,11 @@ class ExtrasPrefs(ctx: Context) {
         get() = sp.getBoolean("animatedTiles", true)
         set(v) = sp.edit().putBoolean("animatedTiles", v).apply()
 
+    /** Leave out Deck tiles with nothing to show (idle timer, empty lists, no promises). On by default. */
+    var hideEmptyTiles: Boolean
+        get() = sp.getBoolean("hideEmptyTiles", true)
+        set(v) = sp.edit().putBoolean("hideEmptyTiles", v).apply()
+
     /** Which Deck tiles show and in which order (see core/DeckLayout). */
     var deckLayout: String?
         get() = sp.getString("deckLayout", null)
@@ -189,8 +194,11 @@ object WeatherStore {
         if (old != null && (old.lat != rough.lat || old.lon != rough.lon)) p.weatherCacheAt = 0L // moved: fetch again
     }
 
-    /** Today's and the next days' forecast, or null without a position or internet. Call off the main thread. */
-    fun forecast(ctx: Context, now: LocalDateTime = LocalDateTime.now()): Forecast? {
+    /**
+     * Today's and the next days' forecast, or null without a position or internet. Call off the main thread.
+     * [force] (the tile's refresh button) downloads again even when the saved one is still fresh.
+     */
+    fun forecast(ctx: Context, now: LocalDateTime = LocalDateTime.now(), force: Boolean = false): Forecast? {
         val p = ExtrasPrefs(ctx)
         val at = spot(ctx) ?: return null
         val cached = p.weatherCache
@@ -199,7 +207,7 @@ object WeatherStore {
         val fresh = age in 0 until MAX_AGE_MS
         val old = cached?.let { c -> runCatching { WeatherParser.parse(c, cachedAt) }.getOrNull() }
         // An older download without the hourly temperatures is fetched again once.
-        if (old != null && fresh && old.hasHours) return old
+        if (!force && old != null && fresh && old.hasHours) return old
         val json = WeatherFetcher.download(WeatherSource.url(at.lat, at.lon))
         if (json != null) {
             val f = runCatching { WeatherParser.parse(json, now) }.getOrNull()

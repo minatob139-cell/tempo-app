@@ -142,8 +142,8 @@ object VoiceCommands {
         ),
         Group(
             "Place reminders", "Υπενθυμίσεις τοποθεσίας",
-            "Set home and work once in Settings → Places. The phone notices when you arrive or leave; your location stays on the phone.",
-            "Ορίστε σπίτι και δουλειά μία φορά στις Ρυθμίσεις → Μέρη. Το τηλέφωνο καταλαβαίνει πότε φτάνετε ή φεύγετε· η τοποθεσία σας μένει στο τηλέφωνο.",
+            "Set home and work once in Settings → Modes & places. The phone notices when you arrive or leave; your location stays on the phone.",
+            "Ορίστε σπίτι και δουλειά μία φορά στις Ρυθμίσεις → Λειτουργίες & μέρη. Το τηλέφωνο καταλαβαίνει πότε φτάνετε ή φεύγετε· η τοποθεσία σας μένει στο τηλέφωνο.",
             listOf(
                 Example("Remind me to call mum when I get home", "Θύμισέ μου να πάρω τη μαμά όταν φτάσω σπίτι", Check.PLACE),
                 Example("When I leave work, remind me to buy bread", "Όταν φύγω από τη δουλειά θύμισέ μου να πάρω ψωμί", Check.PLACE),

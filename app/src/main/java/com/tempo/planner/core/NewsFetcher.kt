@@ -20,16 +20,17 @@ object NewsFetcher {
     private const val CONNECT_TIMEOUT_MS = 5_000
     private const val READ_TIMEOUT_MS = 6_000
     private const val MAX_REDIRECTS = 3
-    const val USER_AGENT = "Tempo/0.3 (personal briefing; headlines only)"
+    const val USER_AGENT = "Tempo/0.3 (personal briefing; headlines only)" // unchanged: same request for every user
 
-    /** Fetches all feeds in parallel and returns up to [perTopic] picked headlines per topic (empty if nothing arrived in time). */
+    /** Fetches the feeds in parallel and returns up to [perTopic] picked headlines per topic (empty if nothing arrived in time). */
     fun fetchHeadlines(
         sources: List<NewsSource> = NewsSources.all,
         deadlineMs: Long = 9_000,
         perTopic: Int = 3,
         loader: (String) -> ByteArray? = NewsFetcher::download,
     ): List<Headline> {
-        val pool = Executors.newFixedThreadPool(minOf(5, sources.size.coerceAtLeast(1)))
+        if (sources.isEmpty()) return emptyList()
+        val pool = Executors.newFixedThreadPool(minOf(6, sources.size))
         try {
             val futures = sources.map { src -> pool.submit(Callable { loader(src.url)?.let { NewsParser.parse(it, src) } ?: emptyList() }) }
             val end = System.currentTimeMillis() + deadlineMs

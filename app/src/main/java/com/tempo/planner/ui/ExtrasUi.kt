@@ -51,6 +51,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -194,6 +196,7 @@ fun ListsScreen(vm: MainViewModel, compact: Boolean) {
     val tabs = Lists.keys(items) + PLACES_TAB
     val open = vm.openList.takeIf { it in tabs } ?: Lists.SHOPPING
     var draft by remember(open) { mutableStateOf("") }
+    val inputFocus = remember { FocusRequester() }
     val pad = if (compact) 12.dp else 20.dp
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
@@ -226,7 +229,7 @@ fun ListsScreen(vm: MainViewModel, compact: Boolean) {
                 if (places.isNotEmpty() && FenceStatus.canRetry(fence)) {
                     TextButton(onClick = { vm.retryPlaceReminders() }, modifier = Modifier.padding(horizontal = pad)) { Text(tr("Try again", "Δοκιμάστε ξανά")) }
                 }
-                EmptyHint(tr("Each reminder shows once, then goes away. Set home and work in Settings → Places.", "Κάθε υπενθύμιση εμφανίζεται μία φορά και μετά φεύγει. Ορίστε σπίτι και δουλειά στις Ρυθμίσεις → Μέρη."), Modifier.padding(top = 12.dp))
+                EmptyHint(tr("Each reminder shows once, then goes away. Set home and work in Settings → Modes & places.", "Κάθε υπενθύμιση εμφανίζεται μία φορά και μετά φεύγει. Ορίστε σπίτι και δουλειά στις Ρυθμίσεις → Λειτουργίες & μέρη."), Modifier.padding(top = 12.dp))
             } else {
                 val isNotes = open == Lists.NOTES
                 Row(Modifier.fillMaxWidth().padding(horizontal = pad, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -235,8 +238,10 @@ fun ListsScreen(vm: MainViewModel, compact: Boolean) {
                         placeholder = { Text(if (isNotes) tr("New note", "Νέα σημείωση") else tr("Add to ", "Προσθήκη σε: ") + Lists.name(open, UiLang.greek).lowercase()) },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { vm.addListItems(open, draft); draft = "" }),
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).focusRequester(inputFocus),
                     )
+                    // Opened from the "+" sheet: straight into typing.
+                    if (vm.listFocus) LaunchedEffect(open) { runCatching { inputFocus.requestFocus() }; vm.listFocus = false }
                     TextButton(onClick = { vm.addListItems(open, draft); draft = "" }, enabled = draft.isNotBlank()) { Text(tr("Add", "Προσθήκη")) }
                 }
                 val shown = items.filter { it.list == open }.let { if (isNotes) it.sortedByDescending { n -> n.createdAt } else it }
@@ -278,25 +283,29 @@ private fun ItemRow(text: String, sub: String?, onRemove: () -> Unit) {
 // =====================================================================
 // Settings: weather, places, birthdays from contacts
 // =====================================================================
+/** The cards of [ExtrasSettings], so each Settings page shows only its own. */
+enum class ExtrasPart { WEATHER, PLACES, CONTACT_BIRTHDAYS }
+
 @Composable
-fun ExtrasSettings(vm: MainViewModel, compact: Boolean) {
+fun ExtrasSettings(vm: MainViewModel, compact: Boolean, parts: Set<ExtrasPart> = ExtrasPart.values().toSet(), contactsTitled: Boolean = true) {
     val ctx = LocalContext.current
-    XCard(tr("Weather", "Καιρός")) {
+    if (ExtrasPart.WEATHER in parts) XCard(tr("Weather", "Καιρός")) {
         XSwitch(
             tr("Weather in the briefing", "Καιρός στην ενημέρωση"), tr("Today's weather with your morning briefing, and whether to take an umbrella. Ask any time: “What's the weather tomorrow?”", "Ο σημερινός καιρός με την πρωινή ενημέρωση και αν χρειάζεστε ομπρέλα. Ρωτήστε όποτε θέλετε: «Τι καιρό θα κάνει αύριο;»"),
             vm.weatherInBriefing, vm::changeWeatherInBriefing,
         )
         XDivider()
-        XHint(
+        MoreInfo(
+            tr("Privacy: what is sent", "Απόρρητο: τι στέλνεται"),
             tr(
-                "Privacy: only a rough position (about 10 km) is sent to Open-Meteo, a free weather service, over a secure connection. " +
+                "Only a rough position (about 10 km) is sent to Open-Meteo, a free weather service, over a secure connection. " +
                     "No account, nothing else about you. The position is read from the phone when you open Vektor.",
-                "Απόρρητο: μόνο μια κατά προσέγγιση θέση (περίπου 10 χλμ.) στέλνεται στο Open-Meteo, μια δωρεάν υπηρεσία καιρού, μέσω ασφαλούς σύνδεσης. " +
+                "Μόνο μια κατά προσέγγιση θέση (περίπου 10 χλμ.) στέλνεται στο Open-Meteo, μια δωρεάν υπηρεσία καιρού, μέσω ασφαλούς σύνδεσης. " +
                     "Χωρίς λογαριασμό, τίποτα άλλο για εσάς. Η θέση διαβάζεται από το τηλέφωνο όταν ανοίγετε το Vektor.",
             ),
         )
     }
-    XCard(tr("Places", "Μέρη")) {
+    if (ExtrasPart.PLACES in parts) XCard(tr("Places", "Μέρη")) {
         // Read again when home/work change.
         @Suppress("UNUSED_VARIABLE") val v = vm.placesVersion
         Place.values().forEach { p ->
@@ -304,7 +313,8 @@ fun ExtrasSettings(vm: MainViewModel, compact: Boolean) {
             PlaceRow(Places.placeName(p, UiLang.greek), isSet = pt != null, onClear = { vm.clearPlace(p) }, onHere = { vm.setPlaceHere(p) })
         }
         XDivider()
-        XHint(
+        MoreInfo(
+            tr("How place reminders work", "Πώς λειτουργούν οι υπενθυμίσεις τοποθεσίας"),
             tr(
                 "For “remind me … when I get home” or “when I leave work”. Tap “I'm here” while you're at that place. " +
                     "The phone itself notices when you arrive or leave; the position stays on the phone and is only used while a place reminder is waiting.",
@@ -337,8 +347,8 @@ fun ExtrasSettings(vm: MainViewModel, compact: Boolean) {
         if (now) contactsBlocked = false
         onPauseOrDispose { }
     }
-    ContactBirthdaysCard(
-        vm, allowed = contactsAllowed, blocked = contactsBlocked,
+    if (ExtrasPart.CONTACT_BIRTHDAYS in parts) ContactBirthdaysCard(
+        vm, allowed = contactsAllowed, blocked = contactsBlocked, titled = contactsTitled,
         onAllow = { contactsLauncher.launch(Manifest.permission.READ_CONTACTS) },
         onOpenSettings = {
             runCatching {
@@ -349,7 +359,7 @@ fun ExtrasSettings(vm: MainViewModel, compact: Boolean) {
             }
         },
     )
-    LaunchedEffect(Unit) { if (ContactBirthdaySync.canRead(ctx)) vm.syncBirthdays() }
+    LaunchedEffect(Unit) { if (ExtrasPart.CONTACT_BIRTHDAYS in parts && ContactBirthdaySync.canRead(ctx)) vm.syncBirthdays() }
 }
 
 private tailrec fun android.content.Context.activity(): android.app.Activity? = when (this) {
@@ -374,8 +384,8 @@ internal fun PlaceRow(name: String, isSet: Boolean, onClear: () -> Unit, onHere:
 
 /** The tr("Birthdays from contacts", "Γενέθλια από τις επαφές") card. [allowed]: contacts permission granted; [blocked]: Android no longer shows the dialog. */
 @Composable
-internal fun ContactBirthdaysCard(vm: MainViewModel, allowed: Boolean, blocked: Boolean, onAllow: () -> Unit, onOpenSettings: () -> Unit) {
-    XCard(tr("Birthdays from contacts", "Γενέθλια από τις επαφές")) {
+internal fun ContactBirthdaysCard(vm: MainViewModel, allowed: Boolean, blocked: Boolean, onAllow: () -> Unit, onOpenSettings: () -> Unit, titled: Boolean = true) {
+    XCard(if (titled) tr("Birthdays from contacts", "Γενέθλια από τις επαφές") else null) {
         XSwitch(
             tr("Add contacts' birthdays", "Προσθήκη γενεθλίων επαφών"), tr("Birthdays saved in your contacts appear as yearly birthdays, with the early reminder. Kept up to date.", "Τα γενέθλια που υπάρχουν στις επαφές σας εμφανίζονται ως ετήσια γενέθλια, με πρώιμη υπενθύμιση. Ενημερώνονται αυτόματα."),
             vm.contactBirthdays, vm::changeContactBirthdays,
@@ -405,9 +415,9 @@ internal fun ContactBirthdaysCard(vm: MainViewModel, allowed: Boolean, blocked: 
 }
 
 @Composable
-private fun XCard(title: String, content: @Composable () -> Unit) {
+private fun XCard(title: String?, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title.caps(), style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan, modifier = Modifier.padding(start = 4.dp))
+        if (title != null) Text(title.caps(), style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan, modifier = Modifier.padding(start = 4.dp))
         PremiumCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
         }

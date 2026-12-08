@@ -72,8 +72,11 @@ import java.time.LocalTime
 
 private enum class TimePick { WRAP, NIGHT_START, NIGHT_END }
 
+/** The cards of [SmartModesSettings], so each Settings page shows only its own. */
+enum class SmartPart { WRAP, QUIET, CAR, BIRTHDAYS }
+
 @Composable
-fun SmartModesSettings(compact: Boolean) {
+fun SmartModesSettings(compact: Boolean, parts: Set<SmartPart> = SmartPart.values().toSet()) {
     val ctx = LocalContext.current
     val p = remember { SmartPrefs(ctx) }
     var wrap by remember { mutableStateOf(p.wrapEnabled) }
@@ -94,7 +97,7 @@ fun SmartModesSettings(compact: Boolean) {
         if (ok) { car = true; p.carEnabled = true; pickCar = true }
     }
 
-    SmartCard(tr("End-of-day wrap", "Κλείσιμο ημέρας")) {
+    if (SmartPart.WRAP in parts) SmartCard(tr("End-of-day wrap", "Κλείσιμο ημέρας")) {
         SmartSwitch(
             tr("What's still open?", "Τι έμεινε ανοιχτό;"), tr("In the evening Vektor lists unfinished tasks. Move them all to tomorrow with one tap, or say “move everything to tomorrow”.", "Το βράδυ το Vektor δείχνει τις εργασίες που δεν ολοκληρώθηκαν. Μεταφέρετέ τες όλες για αύριο με ένα πάτημα ή πείτε «μετάφερέ τα όλα για αύριο»."),
             wrap,
@@ -106,7 +109,7 @@ fun SmartModesSettings(compact: Boolean) {
         }
     }
 
-    SmartCard(tr("Quiet mode", "Αθόρυβη λειτουργία")) {
+    if (SmartPart.QUIET in parts) SmartCard(tr("Quiet mode", "Αθόρυβη λειτουργία")) {
         SmartSwitch(tr("Silent during appointments", "Σίγαση κατά τη διάρκεια ραντεβού"), tr("Reminders still arrive, without sound or vibration, while another appointment is on (counted as 1 hour).", "Οι υπενθυμίσεις έρχονται κανονικά, χωρίς ήχο ή δόνηση, όσο διαρκεί άλλο ραντεβού (υπολογίζεται 1 ώρα)."), qAppt) {
             qAppt = it; p.quietInAppointments = it
         }
@@ -126,7 +129,7 @@ fun SmartModesSettings(compact: Boolean) {
         }
     }
 
-    SmartCard(tr("Car mode", "Λειτουργία αυτοκινήτου")) {
+    if (SmartPart.CAR in parts) SmartCard(tr("Car mode", "Λειτουργία αυτοκινήτου")) {
         SmartSwitch(tr("Offer to read my plan in the car", "Πρόταση ανάγνωσης του προγράμματος στο αυτοκίνητο"), tr("When the phone connects to your car's Bluetooth, Vektor asks if you want to hear the day's plan.", "Όταν το τηλέφωνο συνδέεται στο Bluetooth του αυτοκινήτου, το Vektor ρωτά αν θέλετε να ακούσετε το πρόγραμμα της ημέρας."), car) { on ->
             if (on && !CarReceiver.hasPermission(ctx)) {
                 if (Build.VERSION.SDK_INT >= 31) btLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
@@ -149,7 +152,7 @@ fun SmartModesSettings(compact: Boolean) {
         }
     }
 
-    SmartCard(tr("Birthdays & personal dates", "Γενέθλια & προσωπικές ημερομηνίες")) {
+    if (SmartPart.BIRTHDAYS in parts) SmartCard(tr("Birthdays & personal dates", "Γενέθλια & προσωπικές ημερομηνίες")) {
         Text(tr("Remind me before", "Υπενθύμιση πριν"), style = MaterialTheme.typography.bodyLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf(0 to tr("Only on the day", "Μόνο την ίδια μέρα"), 1 to tr("1 day", "1 μέρα"), 3 to tr("3 days", "3 μέρες"), 7 to tr("1 week", "1 εβδομάδα")).forEach { (d, l) ->

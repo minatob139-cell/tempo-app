@@ -18,6 +18,8 @@ import com.tempo.planner.calls.PhoneCalls
 import com.tempo.planner.core.Assistant
 import com.tempo.planner.core.Briefing
 import com.tempo.planner.core.CallRequest
+import com.tempo.planner.core.AddKind
+import com.tempo.planner.core.AddMenu
 import com.tempo.planner.core.Calling
 import com.tempo.planner.core.Contact
 import com.tempo.planner.core.ContactMatch
@@ -33,6 +35,8 @@ import com.tempo.planner.core.Deck
 import com.tempo.planner.core.DeckLayout
 import com.tempo.planner.core.Entry
 import com.tempo.planner.core.Forecast
+import com.tempo.planner.core.NewsChoice
+import com.tempo.planner.core.NewsTopic
 import com.tempo.planner.core.RunningTimer
 import com.tempo.planner.core.Headline
 import com.tempo.planner.core.QuickAdd
@@ -51,6 +55,8 @@ import com.tempo.planner.core.Voices
 import com.tempo.planner.data.NewsStore
 import com.tempo.planner.data.Prefs
 import com.tempo.planner.data.Repo
+import com.tempo.planner.core.SettingsMenu
+import com.tempo.planner.core.SettingsPage
 import com.tempo.planner.data.SmartPrefs
 import com.tempo.planner.core.Wrap
 import com.tempo.planner.core.Clock
@@ -97,6 +103,8 @@ data class FormState(
     val occurrence: LocalDate? = null,
     /** clarification index -> chosen option label */
     val answered: Map<Int, String> = emptyMap(),
+    /** Heading of a new entry picked from the Add sheet ("New appointment"); null = the usual one. */
+    val heading: String? = null,
 ) {
     val pendingQuestions: Int get() = (parse?.clarifications?.size ?: 0) - answered.size
     val canSave: Boolean get() = pendingQuestions <= 0 && draft.title.isNotBlank()
@@ -233,6 +241,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var newsSpeak by mutableStateOf(prefs.newsSpeak)
         private set
+    /** Topics, region and number of headlines (Settings → News in the briefing). */
+    var newsChoice by mutableStateOf(prefs.newsChoice)
+        private set
     var voice by mutableStateOf(prefs.voiceSettings)
         private set
 
@@ -325,6 +336,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!b) NewsStore.clear(getApplication())
         refreshHeadline()
     }
+    /**
+     * New topics, region or count. The saved headlines are dropped, so the next briefing or "what's
+     * the news?" downloads from the newly chosen feeds only.
+     */
+    fun changeNewsChoice(c: NewsChoice) {
+        if (c.topics.isEmpty() || c == newsChoice) return
+        newsChoice = c; prefs.newsChoice = c
+        NewsStore.clear(getApplication())
+        refreshHeadline()
+    }
+
+    /** Topic chip tapped: adds or removes it (the last topic stays, so there is always one). */
+    fun toggleNewsTopic(t: NewsTopic) = changeNewsChoice(newsChoice.toggle(t))
+
     /** Top headline for the Day view (News on only). */
     var headline by mutableStateOf<Headline?>(null)
         internal set
@@ -344,7 +369,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val n = LocalDateTime.now()
         if (n.toLocalDate() != now.toLocalDate() && selectedDate == now.toLocalDate()) selectedDate = n.toLocalDate()
         now = n
-        // Keep the weather tile current while the app stays open (no background downloads).
+        // Keep the weather tile current while the app is on screen: every hour (no background downloads;
+        // the activity only ticks while it is started).
         val f = forecast
         if (weatherInBriefing && (f == null || WeatherFreshness.due(f.fetchedAt, n)) &&
             System.currentTimeMillis() - forecastTriedAt >= WeatherFreshness.RETRY_AFTER_MIN * 60_000L
@@ -590,7 +616,61 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Back from any secondary screen. */
-    fun back() { screen = if (screen == Screen.VOICE_HELP) helpReturn else Screen.HOME }
+    fun back() {
+        if (screen == Screen.SETTINGS) {
+            SettingsMenu.back(settingsPage)?.let { settingsPage = it; return }
+        }
+        screen = if (screen == Screen.VOICE_HELP) helpReturn else Screen.HOME
+        if (screen != Screen.SETTINGS) settingsPage = SettingsPage.MENU
+    }
+
+    /** Which Settings page is open: the menu of groups, or one group. */
+    var settingsPage by mutableStateOf(SettingsPage.MENU)
+
+    fun openSettings(page: SettingsPage = SettingsPage.MENU) { settingsPage = page; screen = Screen.SETTINGS }
+
+    // =====================================================================
+    // "+" Add sheet
+    // =====================================================================
+    var addMenuOpen by mutableStateOf(false)
+
+    fun openAddMenu() { convo = null; addMenuOpen = true }
+    fun closeAddMenu() { addMenuOpen = false }
+
+    /** From the Add sheet: the form set up for [kind], or the list for shopping and notes. */
+    fun addNew(kind: AddKind) {
+        addMenuOpen = false
+        convo = null
+        AddMenu.list(kind)?.let { list -> listFocus = true; openLists(list); return }
+        val d = AddMenu.draft(kind, LocalDate.now(), LocalDateTime.now(), defaultReminder, taskReminderTime, smart.personalLeadDays) ?: return
+        form = FormState(draft = d, heading = kind.heading(uiGreek))
+    }
+
+    /** The Add sheet's "type a sentence" link: Quick add. */
+    fun addBySentence() { addMenuOpen = false; openQuickAdd() }
+
+    /** Put the cursor in the list's input once, when the list was opened from the Add sheet. */
+    var listFocus by mutableStateOf(false)
+
+    // =====================================================================
+    // Contacts check for the Call button on Next up
+    // =====================================================================
+    private val contactChecks = java.util.concurrent.ConcurrentHashMap<String, Pair<Boolean, Long>>()
+
+    /**
+     * Whether [name] matches someone in the phone's contacts. False without contacts access.
+     * Read off the main thread and kept for 10 minutes; nothing leaves the phone.
+     */
+    suspend fun hasContact(name: String): Boolean {
+        val now = System.currentTimeMillis()
+        contactChecks[name]?.let { (ok, at) -> if (now - at < 10 * 60_000L) return ok }
+        val ctx = getApplication<Application>()
+        val ok = withContext(Dispatchers.IO) {
+            runCatching { PhoneCalls.canReadContacts(ctx) && Calling.find(name, PhoneCalls.contacts(ctx)) != ContactMatch.None }.getOrDefault(false)
+        }
+        contactChecks[name] = ok to now
+        return ok
+    }
 
     // =====================================================================
     // Deck home
@@ -601,6 +681,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var animatedTiles by mutableStateOf(extras.animatedTiles)
         private set
     fun changeAnimatedTiles(b: Boolean) { animatedTiles = b; extras.animatedTiles = b }
+
+    /** Settings → Home screen → Hide empty tiles. */
+    var hideEmptyTiles by mutableStateOf(extras.hideEmptyTiles)
+        private set
+    fun changeHideEmptyTiles(b: Boolean) { hideEmptyTiles = b; extras.hideEmptyTiles = b }
 
     fun changeDeckLayout(l: DeckLayout) { deckLayout = l; extras.deckLayout = l.encode() }
 
@@ -635,27 +720,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var forecastTriedAt = 0L
-    private var forecastLoading = false
+    /** True while the weather is being downloaded (the refresh button spins). */
+    var forecastLoading by mutableStateOf(false)
+        private set
 
     /**
-     * Loads today's forecast for the weather tile: from the phone when it's under 2 hours old, else
+     * Loads today's forecast for the weather tile: from the phone when it's under an hour old, else
      * downloaded again (online only while Weather is on). Offline, the last forecast stays on the tile.
+     * [force] = the refresh button: download now, and say so if it fails.
      */
-    fun refreshForecast() {
+    fun refreshForecast(force: Boolean = false) {
         val ctx = getApplication<Application>()
         if (!weatherInBriefing || WeatherStore.spot(ctx) == null) { forecast = null; return }
         if (forecastLoading) return
         forecastLoading = true
         forecastTriedAt = System.currentTimeMillis()
+        if (force) WeatherStore.refreshSpot(ctx)
         viewModelScope.launch {
             try {
-                val f = withContext(Dispatchers.IO) { runCatching { WeatherStore.forecast(ctx) }.getOrNull() }
+                val started = LocalDateTime.now().minusSeconds(2)
+                val f = withContext(Dispatchers.IO) { runCatching { WeatherStore.forecast(ctx, force = force) }.getOrNull() }
                 // Keep what's on the tile when the download fails and nothing is cached.
                 if (f != null || forecast?.on(LocalDate.now()) == null) forecast = f
+                if (force && (f == null || f.fetchedAt.isBefore(started))) {
+                    message = UiMessage(ui("Couldn't update the weather. Check your connection.", "Δεν έγινε ενημέρωση του καιρού. Ελέγξτε τη σύνδεση."))
+                }
             } finally {
                 forecastLoading = false
             }
         }
+    }
+
+    /** The weather tile's refresh button: today's weather downloaded now (repeated taps within 30 s reuse it). */
+    fun refreshWeatherNow() {
+        if (!weatherInBriefing) { changeWeatherInBriefing(true); refreshForecast(); return }
+        if (!WeatherFreshness.manualAllowed(forecast?.fetchedAt, LocalDateTime.now())) return
+        refreshForecast(force = true)
     }
 
     /** Tap on the weather tile: today's weather out loud. */
@@ -866,7 +966,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val t = Places.savedSpeech(r, greek, placeSet)
         convo = Convo(heard = heard, reply = t)
         message = if (placeSet) UiMessage(ui("Place reminder saved", "Η υπενθύμιση τοποθεσίας αποθηκεύτηκε"), undoLabel) { Extras.setPlaceReminders(ctx, before) }
-        else UiMessage(ui("Set ${Places.placeName(r.place, false).lowercase()} in Settings", "Ορίστε το μέρος (${Places.placeName(r.place, true).lowercase()}) στις Ρυθμίσεις"), ui("Settings", "Ρυθμίσεις")) { screen = Screen.SETTINGS }
+        else UiMessage(ui("Set ${Places.placeName(r.place, false).lowercase()} in Settings", "Ορίστε το μέρος (${Places.placeName(r.place, true).lowercase()}) στις Ρυθμίσεις"), ui("Settings", "Ρυθμίσεις")) { openSettings(SettingsPage.MODES) }
         say(t, greek)
         if (!Geofences.canWatch(ctx)) extraEffect = ExtraEffect.NeedLocation(places = true)
     }
@@ -1181,7 +1281,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Headlines on their own: from the headlines notification, "what's the news?" or "more news".
-     * Each time gives the next 3 + 3 you haven't heard yet (downloaded fresh), and says when there are none.
+     * Each time gives the next headlines (as many as chosen) you haven't heard yet (downloaded fresh), and says when there are none.
      */
     fun news(heard: String = "", speak: Boolean = newsSpeak) {
         val greek = greekUi
@@ -1212,7 +1312,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val news = page?.headlines.orEmpty()
             convo = Convo(heard = heard, reply = reply, news = news)
             lastWasNews = news.isNotEmpty() || page?.nothingNew == true
-            val newsTalk = if (speak) NewsSpeech.speech(news, greek).removePrefix("Here are the headlines. ") else ""
+            val newsTalk = if (speak) NewsSpeech.speech(news, greek).removePrefix("Here are the headlines. ").removePrefix("Οι τίτλοι ειδήσεων. ") else ""
             effect = SpeakEffect(listOf(reply, newsTalk).filter { it.isNotBlank() }.joinToString(" "), greek, listenAfter = false)
         }
     }
@@ -1221,7 +1321,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var lastWasNews = false
 
     /**
-     * The briefing: [base] (your day) plus this morning's 3 + 3 headlines, downloaded if needed
+     * The briefing: [base] (your day) plus this morning's headlines, downloaded if needed
      * (a few seconds at most). If that fails, the rest still works.
      */
     private fun withNews(heard: String, base: String, answer: Reply.Answer?, speakNews: Boolean) {

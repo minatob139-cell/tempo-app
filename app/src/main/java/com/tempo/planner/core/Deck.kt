@@ -166,12 +166,12 @@ object Deck {
 
     // ---------- weather ----------
     /**
-     * Big and small line for the weather tile. With the hourly forecast: the temperature for this
-     * hour and the day's range, ("12°", "Cloudy · 9–15°") or ("12°", "Rain from 18:00"). Without it
+     * Big and small line for the weather tile. [now] is the current reading (Forecast.now); without it
+     * the hourly forecast is used. With either: the temperature now and the day's range, ("12°", "Cloudy · 9–15°") or ("12°", "Rain from 18:00"). Without it
      * (an older download): the day's high, ("14°", "Rain from 18:00") or ("21°", "Sunny").
      */
-    fun weatherTile(d: DayForecast, nowHour: Int, greek: Boolean = false): Pair<String, String> {
-        val hour = d.hourAt(nowHour)
+    fun weatherTile(d: DayForecast, nowHour: Int, greek: Boolean = false, now: HourWeather? = null): Pair<String, String> {
+        val hour = now ?: d.hourAt(nowHour)
         val big = "${Math.round(hour?.temp ?: d.max)}°"
         val rain = WeatherSpeech.rainFrom(d, nowHour)
         val small = when {
@@ -204,6 +204,28 @@ object Deck {
 
     /** Tiles with nothing to show that the Deck leaves out instead of showing an empty box. */
     fun hideWhenEmpty(t: DeckTile): Boolean = t == DeckTile.BIRTHDAY
+
+    /**
+     * The tiles to leave out today because they have nothing to show. An empty Birthday tile always
+     * goes; with [hideEmpty] (Settings → Home screen, on by default) so do an idle Timer, an empty
+     * Shopping list, no notes and no open promises. They come back by themselves once there is something.
+     * Next up, Weather and Today always stay: they are the day at a glance.
+     */
+    fun emptyTiles(
+        hideEmpty: Boolean,
+        timersRunning: Int,
+        shopping: Int,
+        notes: Int,
+        openPromises: Int,
+        birthdaySoon: Boolean,
+    ): Set<DeckTile> = buildSet {
+        if (!birthdaySoon) add(DeckTile.BIRTHDAY)
+        if (!hideEmpty) return@buildSet
+        if (timersRunning == 0) add(DeckTile.TIMER)
+        if (shopping == 0) add(DeckTile.SHOPPING)
+        if (notes == 0) add(DeckTile.NOTES)
+        if (openPromises == 0) add(DeckTile.PROMISES)
+    }
 
     /** "3 open", "All done", "Nothing planned" for the Today tile (appointments and tasks together). */
     fun leftText(left: Int, total: Int, greek: Boolean = false): String = when {
