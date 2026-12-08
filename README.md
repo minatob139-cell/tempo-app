@@ -1,6 +1,6 @@
 # Vektor: personal voice scheduler for the Galaxy Z Flip6
 
-Version 0.6.3 · Kotlin + Jetpack Compose · Android 8.0+ (made for Android 14–16 / One UI 6.1–8)
+Version 0.7.0 · Kotlin + Jetpack Compose · Android 8.0+ (made for Android 14–16 / One UI 6.1–8)
 
 Vektor (called Tempo until v0.2) is a private, voice-first planner. You talk to it in English or Greek, it writes the appointment or task, reminds you on time and reads your day back to you. It keeps its **own schedule on the phone** (no Google, Outlook or Samsung Calendar sync, no account) and is built for one person's daily use, not for sale.
 
@@ -15,6 +15,10 @@ The app's internal id stays `com.tempo.planner`, so every new version installs o
   <img src="docs/screenshots/promise.png" alt="New promise form" width="200">
   <img src="docs/screenshots/alert-sounds.png" alt="Settings: a sound for each kind of alert" width="200">
 </p>
+<p>
+  <img src="docs/screenshots/deck-greek.png" alt="The Deck with the app language set to Greek" width="240">
+  <img src="docs/screenshots/language.png" alt="Settings: app language and listening language" width="240">
+</p>
 
 ---
 
@@ -27,6 +31,10 @@ Every change that reaches the `main` branch is built automatically by GitHub Act
 3. To update later, do the same with the newer release. It installs over the current app; your schedule and settings stay.
 
 Updates install over each other only because every release is signed with the same permanent key. Never uninstall to "fix" an update: uninstalling deletes the schedule. Make a backup first (Settings → Backup & privacy).
+
+### New in 0.7.0
+- **App language** (Settings → Language): every screen, button, notification and the widget in **English** or **Ελληνικά**, or following the phone's language. Separate from the **Listening language**, so you can read Vektor in Greek and talk to it in English, or the other way round.
+- **Morning brief tile:** missed the brief? Tap the tile on the home screen to hear it (weather, plan and headlines), or say "Brief me" / «Ενημέρωση» any time. **Later** on the notification brings it back in 30 minutes.
 
 ### New in 0.6.4
 - **Messages are SMS only.** WhatsApp and Viber drafts are gone, so a message's number and text can never reach a chat app's web page.
