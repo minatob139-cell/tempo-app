@@ -316,9 +316,10 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
             val sky = if (f != null && vm.weatherInBriefing) TileMotion.weatherScene(f, d.now.hour, nowWeather) else null
             Tile(modifier, onClick = vm::weatherToday, scene = sky?.let { k -> fun DrawScope.(t: Float) { weatherScene(k, t, compact) } }) {
                 // The refresh button sits right after the label, clear of the sky drawn in the top-right corner.
+                // Not on the small cover screen, where the label already reaches the sky (it still updates hourly).
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TileLabel(tr("WEATHER", "ΚΑΙΡΟΣ"))
-                    if (vm.weatherInBriefing) { Spacer(Modifier.width(6.dp)); WeatherRefreshButton(vm.forecastLoading, vm::refreshWeatherNow) }
+                    if (vm.weatherInBriefing && !compact) { Spacer(Modifier.width(6.dp)); WeatherRefreshButton(vm.forecastLoading, vm::refreshWeatherNow) }
                 }
                 when {
                     !vm.weatherInBriefing -> { TileBig(tr("Off", "Ανενεργό")); TileSmall(tr("Tap to turn on", "Πατήστε για ενεργοποίηση")) }
