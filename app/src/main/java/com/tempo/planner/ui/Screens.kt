@@ -106,13 +106,13 @@ import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
-private val LONG_DATE = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)
-private val SHORT_DATE = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+private val LONG_DATE get() = DateTimeFormatter.ofPattern("EEEE, d MMMM", uiLocale())
+private val SHORT_DATE get() = DateTimeFormatter.ofPattern("EEE d MMM", uiLocale())
 
 private fun greeting(hour: Int) = when (hour) {
-    in 5..11 -> "Good morning"
-    in 12..17 -> "Good afternoon"
-    else -> "Good evening"
+    in 5..11 -> tr("Good morning", "Καλημέρα")
+    in 12..17 -> tr("Good afternoon", "Καλό απόγευμα")
+    else -> tr("Good evening", "Καλησπέρα")
 }
 
 private fun langName(l: String) = if (l == "el") "Ελληνικά" else "English"
@@ -145,7 +145,7 @@ fun HomeFull(vm: MainViewModel, entries: List<Entry>, snackbar: SnackbarHostStat
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     FilledTonalButton(onClick = { vm.openQuickAdd() }, modifier = Modifier.height(46.dp)) {
-                        Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Add")
+                        Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Add", "Προσθήκη"))
                     }
                     Spacer(Modifier.weight(1f))
                     LangToggle(vm.language, vm::changeLanguage)
@@ -159,14 +159,14 @@ fun HomeFull(vm: MainViewModel, entries: List<Entry>, snackbar: SnackbarHostStat
         ) {
             Row(Modifier.fillMaxWidth().padding(start = if (vm.screen == Screen.CALENDAR) 4.dp else 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (vm.screen == Screen.CALENDAR) {
-                    IconButton(onClick = { vm.back() }) { Icon(Icons.Filled.ArrowBack, "Back to home", tint = Tempo.Paper) }
+                    IconButton(onClick = { vm.back() }) { Icon(Icons.Filled.ArrowBack, tr("Back to home", "Πίσω στην αρχική"), tint = Tempo.Paper) }
                 }
                 Column(Modifier.weight(1f)) {
                     Text(greeting(vm.now.hour), style = MaterialTheme.typography.labelLarge, color = Tempo.Cyan)
                     Text(today.format(LONG_DATE), style = MaterialTheme.typography.headlineMedium, color = Color.White)
                 }
-                IconButton(onClick = { vm.openLists() }) { Icon(Icons.Filled.List, "Lists and notes", tint = Tempo.Muted) }
-                IconButton(onClick = { vm.screen = Screen.SETTINGS }) { Icon(Icons.Filled.Settings, "Settings", tint = Tempo.Muted) }
+                IconButton(onClick = { vm.openLists() }) { Icon(Icons.Filled.List, tr("Lists and notes", "Λίστες και σημειώσεις"), tint = Tempo.Muted) }
+                IconButton(onClick = { vm.screen = Screen.SETTINGS }) { Icon(Icons.Filled.Settings, tr("Settings", "Ρυθμίσεις"), tint = Tempo.Muted) }
             }
             // Promises sits beside Day / Week / Month (with how many are open), so the greeting
             // and date above keep the full width. With very large text it moves to its own line
@@ -238,8 +238,8 @@ fun DayView(vm: MainViewModel, entries: List<Entry>, today: LocalDate, compact: 
         if (emptyDay) {
             EmptyDayCard(isToday = day == today, greek = vm.language == "el", modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp)) { vm.openQuickAdd(it) }
         } else {
-        SectionHeader("Schedule", agenda.timed.size)
-        if (agenda.timed.isEmpty()) EmptyHint("No appointments. Try “Meeting with the sales team at 11”.")
+        SectionHeader(tr("Schedule", "Πρόγραμμα"), agenda.timed.size)
+        if (agenda.timed.isEmpty()) EmptyHint(tr("No appointments. Try “Meeting with the sales team at 11”.", "Κανένα ραντεβού. Δοκιμάστε «Συνάντηση με την ομάδα πωλήσεων στις 11»."))
         var timedOpen by rememberSaveable(day) { mutableStateOf(false) }
         val timed = Folding.fold(agenda.timed, Folding.LIST, timedOpen, Folding.focusIndex(agenda.timed, day, vm.now))
         FoldTop(timed) { timedOpen = true }
@@ -253,11 +253,11 @@ fun DayView(vm: MainViewModel, entries: List<Entry>, today: LocalDate, compact: 
         }
         FoldBottom(timed, timedOpen, canFold = agenda.timed.size > Folding.LIST + 1) { timedOpen = !timedOpen }
         if (promisesDue.isNotEmpty()) {
-            SectionHeader("Promises due", promisesDue.size)
+            SectionHeader(tr("Promises due", "Υποσχέσεις που λήγουν"), promisesDue.size)
             promisesDue.forEach { e ->
                 val due = when {
-                    e.date.isBefore(today) -> "Overdue since ${dayLabel(e.date, today)}"
-                    else -> "Due ${dayLabel(e.date, today)}" + (e.promisedTo?.let { " · to $it" } ?: "")
+                    e.date.isBefore(today) -> tr("Overdue since ", "Εκπρόθεσμη από ") + dayLabel(e.date, today)
+                    else -> tr("Due ", "Προθεσμία: ") + dayLabel(e.date, today) + (e.promisedTo?.let { tr(" · to $it", " · σε: $it") } ?: "")
                 }
                 SwipeActions(
                     onDone = { vm.setDone(e, e.date, true) }, onDelete = { vm.swipeDelete(e, e.date) },
@@ -269,18 +269,18 @@ fun DayView(vm: MainViewModel, entries: List<Entry>, today: LocalDate, compact: 
         }
         val carriedList = agenda.carriedOver.filter { it.id !in dueIds }
         if (carriedList.isNotEmpty()) {
-            SectionHeader("Carried over", carriedList.size)
+            SectionHeader(tr("Carried over", "Από προηγούμενες μέρες"), carriedList.size)
             var carriedOpen by rememberSaveable(day) { mutableStateOf(false) }
             val carried = Folding.fold(carriedList, Folding.WEEK_CARD, carriedOpen)
             carried.visible.forEach { e ->
                 SwipeActions(onDone = { vm.setDone(e, e.date, true) }, onDelete = { vm.swipeDelete(e, e.date) }, onSwiped = vm::swipeUsed) {
                     TaskRow(
                         e, e.date, compact, onToggle = { vm.setDone(e, e.date, it) }, onClick = { vm.edit(e, e.date) },
-                        subtitle = "from " + dayLabel(e.date, today),
+                        subtitle = tr("from ", "από ") + dayLabel(e.date, today),
                         trailing = {
                             Row(Modifier.padding(start = 46.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AssistChip(onClick = { vm.moveTo(e, today) }, label = { Text("Today") })
-                                AssistChip(onClick = { vm.moveTo(e, today.plusDays(1)) }, label = { Text("Tomorrow") })
+                                AssistChip(onClick = { vm.moveTo(e, today) }, label = { Text(tr("Today", "Σήμερα")) })
+                                AssistChip(onClick = { vm.moveTo(e, today.plusDays(1)) }, label = { Text(tr("Tomorrow", "Αύριο")) })
                             }
                         },
                     )
@@ -289,8 +289,8 @@ fun DayView(vm: MainViewModel, entries: List<Entry>, today: LocalDate, compact: 
             FoldBottom(carried, carriedOpen, canFold = carriedList.size > Folding.WEEK_CARD + 1) { carriedOpen = !carriedOpen }
         }
         val taskList = agenda.tasks.filter { it.id !in dueIds }
-        SectionHeader("Tasks", taskList.count { !it.isDoneOn(day) })
-        if (taskList.isEmpty()) EmptyHint("No tasks. Try “Add a task to follow up with the partner on Friday”.")
+        SectionHeader(tr("Tasks", "Εργασίες"), taskList.count { !it.isDoneOn(day) })
+        if (taskList.isEmpty()) EmptyHint(tr("No tasks. Try “Add a task to follow up with the partner on Friday”.", "Καμία εργασία. Δοκιμάστε «Πρόσθεσε εργασία να επικοινωνήσω με τον συνεργάτη την Παρασκευή»."))
         var tasksOpen by rememberSaveable(day) { mutableStateOf(false) }
         // Open tasks are listed first, so the window starts at the top.
         val tasks = Folding.fold(taskList, Folding.LIST, tasksOpen)
@@ -308,7 +308,7 @@ fun DayView(vm: MainViewModel, entries: List<Entry>, today: LocalDate, compact: 
         if (!compact && day == today && headline != null) {
             HeadlineCard(headline, Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp))
         }
-        if (!compact && !emptyDay && vm.showSwipeHint) EmptyHint("Swipe right to complete · swipe left for Tomorrow and Delete", Modifier.padding(top = 12.dp))
+        if (!compact && !emptyDay && vm.showSwipeHint) EmptyHint(tr("Swipe right to complete · swipe left for Tomorrow and Delete", "Σύρετε δεξιά για ολοκλήρωση · αριστερά για Αύριο και Διαγραφή"), Modifier.padding(top = 12.dp))
     }
 }
 
@@ -318,16 +318,16 @@ fun WeekView(vm: MainViewModel, entries: List<Entry>, today: LocalDate) {
     val end = start.plusDays(6)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { start = start.minusWeeks(1) }) { Icon(Icons.Filled.KeyboardArrowLeft, "Previous week") }
+            IconButton(onClick = { start = start.minusWeeks(1) }) { Icon(Icons.Filled.KeyboardArrowLeft, tr("Previous week", "Προηγούμενη εβδομάδα")) }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("${start.dayOfMonth} ${start.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} – ${end.dayOfMonth} ${end.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)}", style = MaterialTheme.typography.titleMedium)
+                Text("${start.dayOfMonth} ${start.month.getDisplayName(TextStyle.SHORT, uiLocale())} – ${end.dayOfMonth} ${end.month.getDisplayName(TextStyle.SHORT, uiLocale())}", style = MaterialTheme.typography.titleMedium)
                 val thisWeek = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
                 Text(
-                    when (start) { thisWeek -> "This week"; thisWeek.plusWeeks(1) -> "Next week"; thisWeek.minusWeeks(1) -> "Last week"; else -> "Week ${start.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)}" },
+                    when (start) { thisWeek -> tr("This week", "Αυτή την εβδομάδα"); thisWeek.plusWeeks(1) -> tr("Next week", "Επόμενη εβδομάδα"); thisWeek.minusWeeks(1) -> tr("Last week", "Προηγούμενη εβδομάδα"); else -> tr("Week ", "Εβδομάδα ") + start.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR) },
                     style = MaterialTheme.typography.labelMedium, color = Tempo.Muted,
                 )
             }
-            IconButton(onClick = { start = start.plusWeeks(1) }) { Icon(Icons.Filled.KeyboardArrowRight, "Next week") }
+            IconButton(onClick = { start = start.plusWeeks(1) }) { Icon(Icons.Filled.KeyboardArrowRight, tr("Next week", "Επόμενη εβδομάδα")) }
         }
         // One row per day: a one-line summary over a mini day strip, all strips on the same hours.
         val days = remember(entries, start, today, vm.now) {
@@ -352,7 +352,7 @@ fun WeekView(vm: MainViewModel, entries: List<Entry>, today: LocalDate) {
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.widthIn(min = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).uppercase(), style = MaterialTheme.typography.labelSmall,
+                            d.dayOfWeek.getDisplayName(TextStyle.SHORT, uiLocale()).caps(), style = MaterialTheme.typography.labelSmall,
                             color = if (isToday) Tempo.Orange else Tempo.Muted, maxLines = 1, softWrap = false,
                         )
                         Text("${d.dayOfMonth}", style = MaterialTheme.typography.titleLarge, color = if (isToday) Tempo.Orange else Color.White, maxLines = 1)
@@ -369,7 +369,7 @@ fun WeekView(vm: MainViewModel, entries: List<Entry>, today: LocalDate) {
             }
         }
         Text(
-            "Tap a day to open it.", style = MaterialTheme.typography.labelMedium, color = Tempo.Muted,
+            tr("Tap a day to open it.", "Πατήστε μια μέρα για να την ανοίξετε."), style = MaterialTheme.typography.labelMedium, color = Tempo.Muted,
             modifier = Modifier.padding(start = 4.dp, top = 8.dp),
         )
     }
@@ -381,16 +381,16 @@ fun MonthView(vm: MainViewModel, entries: List<Entry>, today: LocalDate) {
     val sel = vm.selectedDate
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.Filled.KeyboardArrowLeft, "Previous month") }
+            IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.Filled.KeyboardArrowLeft, tr("Previous month", "Προηγούμενος μήνας")) }
             Text(
-                month.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " " + month.year,
+                month.month.getDisplayName(TextStyle.FULL_STANDALONE, uiLocale()).replaceFirstChar { it.titlecase() } + " " + month.year,
                 style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = { month = month.plusMonths(1) }) { Icon(Icons.Filled.KeyboardArrowRight, "Next month") }
+            IconButton(onClick = { month = month.plusMonths(1) }) { Icon(Icons.Filled.KeyboardArrowRight, tr("Next month", "Επόμενος μήνας")) }
         }
         Row(Modifier.fillMaxWidth()) {
             DayOfWeek.values().forEach {
-                Text(it.getDisplayName(TextStyle.NARROW, Locale.ENGLISH), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                Text(it.getDisplayName(TextStyle.NARROW, uiLocale()), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
             }
         }
         val first = month.atDay(1)
@@ -432,7 +432,7 @@ fun MonthView(vm: MainViewModel, entries: List<Entry>, today: LocalDate) {
         val items = a.timed + a.tasks
         SectionHeader(dayLabel(sel, today), items.size, Modifier.padding(start = 0.dp))
         if (items.isEmpty()) {
-            EmptyHint("Nothing planned.", Modifier.padding(start = 0.dp))
+            EmptyHint(tr("Nothing planned.", "Τίποτα στο πρόγραμμα."), Modifier.padding(start = 0.dp))
         } else {
             var open by rememberSaveable(sel) { mutableStateOf(false) }
             val fold = Folding.fold(items, Folding.LIST, open, Folding.focusIndex(items, sel, vm.now))
@@ -470,7 +470,7 @@ fun HomeCover(vm: MainViewModel, entries: List<Entry>, orbState: OrbState, onOrb
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
                 LangToggle(vm.language, vm::changeLanguage, compact = true)
-                IconButton(onClick = { vm.screen = Screen.SETTINGS }, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.Settings, "Settings", tint = Tempo.Muted) }
+                IconButton(onClick = { vm.screen = Screen.SETTINGS }, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.Settings, tr("Settings", "Ρυθμίσεις"), tint = Tempo.Muted) }
             }
             Spacer(Modifier.height(4.dp))
             Column(
@@ -486,7 +486,7 @@ fun HomeCover(vm: MainViewModel, entries: List<Entry>, orbState: OrbState, onOrb
                     modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                 ) {
                     Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp))
-                    Text("Type", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(tr("Type", "Πληκτρολόγηση"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 AssistantOrb(size = orbSize, state = orbState, level = 0f, onClick = onOrb)
                 FilledTonalButton(
@@ -497,8 +497,8 @@ fun HomeCover(vm: MainViewModel, entries: List<Entry>, orbState: OrbState, onOrb
                     // With large phone fonts "Today · 9" no longer fits next to the mic: show just the count.
                     val big = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f
                     Text(
-                        if (big) "$openToday" else "Today · $openToday", maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.semantics { contentDescription = "Today, $openToday open" },
+                        if (big) "$openToday" else tr("Today · ", "Σήμερα · ") + openToday, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { contentDescription = tr("Today, $openToday open", "Σήμερα, $openToday ανοιχτά") },
                     )
                 }
             }
@@ -512,12 +512,12 @@ fun CoverToday(vm: MainViewModel, entries: List<Entry>) {
     val today = vm.now.toLocalDate()
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
-            IconButton(onClick = { vm.screen = Screen.HOME }, modifier = Modifier.size(48.dp)) { Icon(Icons.Filled.ArrowBack, "Back") }
-            Text("Today", style = MaterialTheme.typography.titleLarge)
+            IconButton(onClick = { vm.screen = Screen.HOME }, modifier = Modifier.size(48.dp)) { Icon(Icons.Filled.ArrowBack, tr("Back", "Πίσω")) }
+            Text(tr("Today", "Σήμερα"), style = MaterialTheme.typography.titleLarge)
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             val agenda = Schedule.agenda(entries, today, today)
-            if (agenda.isEmpty) EmptyHint("Nothing for today.")
+            if (agenda.isEmpty) EmptyHint(tr("Nothing for today.", "Τίποτα για σήμερα."))
             var timedOpen by rememberSaveable(today) { mutableStateOf(false) }
             val timed = Folding.fold(agenda.timed, Folding.LIST, timedOpen, Folding.focusIndex(agenda.timed, today, vm.now))
             FoldTop(timed) { timedOpen = true }
@@ -571,7 +571,7 @@ fun AssistantOverlay(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("VEKTOR", style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan, modifier = Modifier.weight(1f))
-                TextButton(onClick = onClose) { Text("Close") }
+                TextButton(onClick = onClose) { Text(tr("Close", "Κλείσιμο")) }
             }
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -592,14 +592,14 @@ fun AssistantOverlay(
                 convo?.answer?.takeIf { it.lines.isNotEmpty() && dictation !is Dictation.State.Listening }?.let { a ->
                     PremiumCard(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(vertical = 6.dp)) {
-                            Text(a.title.uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
+                            Text(a.title.caps(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
                             a.lines.forEach { l ->
                                 Row(
                                     Modifier.fillMaxWidth().clickable { onOpenEntry(l.entryId, l.date) }.padding(horizontal = 14.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        (if (a.lines.any { it.date != l.date }) l.date.format(DateTimeFormatter.ofPattern("EEE ", Locale.ENGLISH)) else "") + (l.time?.format(HHMM) ?: "Task"),
+                                        (if (a.lines.any { it.date != l.date }) l.date.format(DateTimeFormatter.ofPattern("EEE ", uiLocale())) else "") + (l.time?.format(HHMM) ?: tr("Task", "Εργασία")),
                                         style = MaterialTheme.typography.labelLarge, color = if (l.time != null) Tempo.Cyan else Tempo.Muted, maxLines = 1, softWrap = false,
                                         modifier = Modifier.widthIn(min = if (compact) 70.dp else 84.dp).padding(end = 6.dp),
                                     )
@@ -640,9 +640,9 @@ fun AssistantOverlay(
                 convo?.takeIf { it.items.isNotEmpty() && dictation !is Dictation.State.Listening }?.let { c ->
                     PremiumCard(onClick = onOpenLists, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text((c.itemsTitle ?: "List").uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted)
+                            Text((c.itemsTitle ?: tr("List", "Λίστα")).caps(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted)
                             c.items.take(15).forEach { Text("•  $it", style = MaterialTheme.typography.bodyLarge, maxLines = 3, overflow = TextOverflow.Ellipsis) }
-                            if (c.items.size > 15) Text("+${c.items.size - 15} more", style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
+                            if (c.items.size > 15) Text("+${c.items.size - 15} " + tr("more", "ακόμα"), style = MaterialTheme.typography.labelMedium, color = Tempo.Muted)
                         }
                     }
                 }
@@ -652,31 +652,31 @@ fun AssistantOverlay(
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             val via = "SMS"
                             Text(
-                                (if (language == "el") "ΠΡΟΣ " else "TO ") + m.contact.name.uppercase() + " · " + via,
+                                tr("TO ", "ΠΡΟΣ ") + m.contact.name.caps() + " · " + via,
                                 style = MaterialTheme.typography.labelSmall, color = Tempo.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             )
                             Text(m.body, style = MaterialTheme.typography.bodyLarge)
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(onClick = { onSend(m) }, modifier = Modifier.heightIn(min = 48.dp)) {
                                     Text(
-                                        if (language == "el") "Αποστολή" else "Send",
+                                        tr("Send", "Αποστολή"),
                                         maxLines = 1,
                                     )
                                 }
                                 OutlinedButton(onClick = onCancelMessage, modifier = Modifier.heightIn(min = 48.dp)) {
-                                    Text(if (language == "el") "Άκυρο" else "Cancel", maxLines = 1)
+                                    Text(tr("Cancel", "Άκυρο"), maxLines = 1)
                                 }
                             }
                         }
                     }
                 }
-                if (convo != null && dictation !is Dictation.State.Listening) NewsCard(convo.news, convo.newsLoading, language == "el")
+                if (convo != null && dictation !is Dictation.State.Listening) NewsCard(convo.news, convo.newsLoading, UiLang.greek)
             }
             val status = when (orbState) {
-                OrbState.LISTENING -> "Listening · ${langName(language)}"
-                OrbState.THINKING -> "Thinking…"
-                OrbState.SPEAKING -> "Speaking"
-                OrbState.IDLE -> "Tap to talk"
+                OrbState.LISTENING -> tr("Listening · ", "Ακούω · ") + langName(language)
+                OrbState.THINKING -> tr("Thinking…", "Σκέφτομαι…")
+                OrbState.SPEAKING -> tr("Speaking", "Μιλάω")
+                OrbState.IDLE -> tr("Tap to talk", "Πατήστε για να μιλήσετε")
             }
             val orbLevel = (dictation as? Dictation.State.Listening)?.level ?: 0f
             if (compact) {
@@ -692,10 +692,10 @@ fun AssistantOverlay(
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (dictation is Dictation.State.Failed) {
-                    OutlinedButton(onClick = onType, modifier = Modifier.heightIn(min = 50.dp)) { Text("Type instead") }
-                    if (dictation.canUseSystemDialog) OutlinedButton(onClick = onSystemDialog, modifier = Modifier.heightIn(min = 50.dp)) { Text("System voice") }
+                    OutlinedButton(onClick = onType, modifier = Modifier.heightIn(min = 50.dp)) { Text(tr("Type instead", "Πληκτρολόγηση")) }
+                    if (dictation.canUseSystemDialog) OutlinedButton(onClick = onSystemDialog, modifier = Modifier.heightIn(min = 50.dp)) { Text(tr("System voice", "Φωνή συστήματος")) }
                 } else if (onUndo != null) {
-                    OutlinedButton(onClick = onUndo, modifier = Modifier.height(50.dp)) { Text("Undo") }
+                    OutlinedButton(onClick = onUndo, modifier = Modifier.height(50.dp)) { Text(tr("Undo", "Αναίρεση")) }
                     Button(onClick = onClose, modifier = Modifier.height(50.dp)) { Text("OK") }
                 }
             }
@@ -729,9 +729,9 @@ fun VoiceBar(orbState: OrbState, partial: String, level: Float, onOrb: () -> Uni
             AssistantOrb(size = 30.dp, state = orbState, level = level, onClick = onOrb)
             Text(
                 when (orbState) {
-                    OrbState.LISTENING -> partial.ifBlank { "Listening… just say your answer" }
-                    OrbState.SPEAKING -> "Speaking…"
-                    else -> "Thinking…"
+                    OrbState.LISTENING -> partial.ifBlank { tr("Listening… just say your answer", "Ακούω… πείτε απλώς την απάντησή σας") }
+                    OrbState.SPEAKING -> tr("Speaking…", "Μιλάω…")
+                    else -> tr("Thinking…", "Σκέφτομαι…")
                 },
                 style = MaterialTheme.typography.bodyMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )

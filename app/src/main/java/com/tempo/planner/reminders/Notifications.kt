@@ -53,8 +53,9 @@ object Notifications {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(QUIET_CHANNEL) != null) return
         nm.createNotificationChannel(
-            NotificationChannel(QUIET_CHANNEL, "Quiet reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Reminders during appointments or at night (quiet mode): no sound or vibration"
+            NotificationChannel(QUIET_CHANNEL, if (greek(ctx)) "Αθόρυβες υπενθυμίσεις" else "Quiet reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = if (greek(ctx)) "Υπενθυμίσεις κατά τη διάρκεια ραντεβού ή τη νύχτα (αθόρυβη λειτουργία): χωρίς ήχο ή δόνηση"
+                else "Reminders during appointments or at night (quiet mode): no sound or vibration"
                 setSound(null, null)
                 enableVibration(false)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
@@ -89,13 +90,14 @@ object Notifications {
         if (headlines.isEmpty()) return
         val ch = channel(ctx, AlertKind.BRIEFING)
         val style = NotificationCompat.InboxStyle()
-        headlines.take(6).forEach { h -> style.addLine("${h.topic.label} · ${h.title}") }
+        val gr = greek(ctx)
+        headlines.take(6).forEach { h -> style.addLine("${if (gr) h.topic.labelEl else h.topic.label} · ${h.title}") }
         val text = headlines.first().title
         val n = NotificationCompat.Builder(ctx, ch)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Top headlines")
+            .setContentTitle(if (gr) "Κύριες ειδήσεις" else "Top headlines")
             .setContentText(text)
-            .setStyle(style.setSummaryText("Tap to open the list"))
+            .setStyle(style.setSummaryText(if (gr) "Πατήστε για τη λίστα" else "Tap to open the list"))
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setColor(0xFFFF5A1F.toInt())
             .setAutoCancel(true)
@@ -107,7 +109,8 @@ object Notifications {
     /** A place reminder ("When you get home: call mum"), with a Call button for calls. */
     fun showPlaceReminder(ctx: Context, r: com.tempo.planner.core.PlaceReminder) {
         val ch = channel(ctx, AlertKind.PLACE)
-        val title = com.tempo.planner.core.Places.whenText(r, false)
+        val gr = greek(ctx)
+        val title = com.tempo.planner.core.Places.whenText(r, gr)
         val asEntry = Entry(id = "place-" + r.id, title = r.text, date = LocalDate.now())
         val n = NotificationCompat.Builder(ctx, ch)
             .setSmallIcon(R.drawable.ic_notification)
@@ -120,7 +123,7 @@ object Notifications {
             .setColor(0xFFFF5A1F.toInt())
             .setAutoCancel(true)
             .setContentIntent(openApp(ctx))
-            .apply { callAction(ctx, asEntry, LocalDate.now())?.let { addAction(0, "Call", it) } }
+            .apply { callAction(ctx, asEntry, LocalDate.now())?.let { addAction(0, if (gr) "Κλήση" else "Call", it) } }
             .hideDetailsIfAsked(ctx, ch, title)
             .build()
         post(ctx, ("place" + r.id).hashCode(), n)
@@ -132,20 +135,29 @@ object Notifications {
         val now = LocalDateTime.now()
         val reply = com.tempo.planner.core.Assistant.interpret("what do i have today", com.tempo.planner.data.Repo.entries.value, now.toLocalDate().atStartOfDay())
         val lines = (reply as? com.tempo.planner.core.Reply.Answer)?.lines ?: emptyList()
-        val title = when {
+        val gr = greek(ctx)
+        val title = if (gr) when {
+            now.hour < 12 -> "Καλημέρα"
+            now.hour < 18 -> "Καλό απόγευμα"
+            else -> "Καλησπέρα"
+        } + " — η μέρα σας" else when {
             now.hour < 12 -> "Good morning"
             now.hour < 18 -> "Good afternoon"
             else -> "Good evening"
         } + " — your day"
         val timed = lines.count { it.time != null }
         val tasks = lines.size - timed
-        val text = if (lines.isEmpty()) "Nothing scheduled today. Enjoy it."
+        val text = if (lines.isEmpty()) (if (gr) "Τίποτα προγραμματισμένο σήμερα. Απολαύστε τη." else "Nothing scheduled today. Enjoy it.")
+        else if (gr) listOfNotNull(
+            if (timed > 0) "$timed ραντεβού" else null,
+            if (tasks > 0) "$tasks " + (if (tasks > 1) "εργασίες" else "εργασία") else null,
+        ).joinToString(" · ") + " · πατήστε Ανάγνωση για να το ακούσετε"
         else listOfNotNull(
             if (timed > 0) "$timed appointment" + (if (timed > 1) "s" else "") else null,
             if (tasks > 0) "$tasks task" + (if (tasks > 1) "s" else "") else null,
         ).joinToString(" · ") + " · tap Read aloud to hear it"
         val style = NotificationCompat.InboxStyle()
-        weather?.let { style.addLine("Weather  $it") }
+        weather?.let { style.addLine((if (gr) "Καιρός  " else "Weather  ") + it) }
         lines.take(7).forEach { l -> style.addLine((l.time?.format(DateTimeFormatter.ofPattern("HH:mm"))?.plus("  ") ?: "☐  ") + l.title) }
         val n = NotificationCompat.Builder(ctx, ch)
             .setSmallIcon(R.drawable.ic_notification)
@@ -156,10 +168,20 @@ object Notifications {
             .setColor(0xFFFF5A1F.toInt())
             .setAutoCancel(true)
             .setContentIntent(openApp(ctx, speakBriefing = true))
-            .hideDetailsIfAsked(ctx, ch, Privacy.briefingText(timed, tasks), title = "Your day")
-            .addAction(0, "Read aloud", openApp(ctx, speakBriefing = true))
+            .hideDetailsIfAsked(ctx, ch, Privacy.briefingText(timed, tasks, gr), title = if (gr) "Η μέρα σας" else "Your day")
+            .addAction(0, if (gr) "Ανάγνωση" else "Read aloud", openApp(ctx, speakBriefing = true))
+            .addAction(0, if (gr) "Αργότερα" else "Later", briefLater(ctx))
             .build()
-        post(ctx, 4343, n)
+        post(ctx, BRIEFING_ID, n)
+    }
+
+    const val BRIEFING_ID = 4343
+
+    /** "Later": the brief comes back in [com.tempo.planner.core.Briefing.LATER_MINUTES] minutes. */
+    private fun briefLater(ctx: Context): PendingIntent {
+        val i = Intent(ctx, ReminderReceiver::class.java).setAction(Reminders.ACTION_BRIEF_LATER)
+            .setData(Uri.parse("tempo://brief_later/today"))
+        return PendingIntent.getBroadcast(ctx, 0, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
     private fun action(ctx: Context, action: String, id: String, date: LocalDate): PendingIntent {
@@ -172,22 +194,25 @@ object Notifications {
 
     fun showReminder(ctx: Context, e: Entry, date: LocalDate) {
         val hhmm = DateTimeFormatter.ofPattern("HH:mm")
+        val gr = greek(ctx)
         var startingNow = false
         val where = e.location?.let { " · $it" } ?: ""
         val text = if (e.time != null) {
             // Real elapsed time (time-zone aware), so a clock change in between doesn't skew the countdown.
             val mins = ReminderCountdown.minutesUntil(date, e.time, java.time.Instant.now(), java.time.ZoneId.systemDefault())
             startingNow = mins <= 1
-            val rel = ReminderCountdown.relative(mins, date)
-            if (startingNow) "Starting now · ${e.time.format(hhmm)}$where" else "${e.time.format(hhmm)} · starts $rel$where"
+            val rel = ReminderCountdown.relative(mins, date, gr)
+            if (startingNow) (if (gr) "Ξεκινά τώρα · " else "Starting now · ") + e.time.format(hhmm) + where
+            else "${e.time.format(hhmm)} · " + (if (gr) "ξεκινά " else "starts ") + rel + where
         } else if (e.promise) {
-            val who = e.promisedTo?.let { " to $it" } ?: ""
-            (if (date.isAfter(LocalDate.now())) "Promise$who · due tomorrow" else "Promise$who · due today") + where
+            val tomorrow = date.isAfter(LocalDate.now())
+            if (gr) "Υπόσχεση" + (e.promisedTo?.let { " · $it" } ?: "") + (if (tomorrow) " · λήγει αύριο" else " · λήγει σήμερα") + where
+            else "Promise" + (e.promisedTo?.let { " to $it" } ?: "") + (if (tomorrow) " · due tomorrow" else " · due today") + where
         } else if (date.isAfter(LocalDate.now())) {
             // Early reminder, e.g. a birthday in 3 days
-            PersonalDates.earlyText(date, LocalDate.now()) + where
+            PersonalDates.earlyText(date, LocalDate.now(), gr) + where
         } else {
-            (if (PersonalDates.isPersonalDate(e)) "Today" else "Task for today") + where
+            (if (PersonalDates.isPersonalDate(e)) (if (gr) "Σήμερα" else "Today") else (if (gr) "Εργασία για σήμερα" else "Task for today")) + where
         }
         val quiet = isQuietNow(ctx, e.id)
         val ch = channel(ctx, AlertKind.forReminder(startingNow, e.promise, PersonalDates.isPersonalDate(e)))
@@ -202,14 +227,14 @@ object Notifications {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setDefaults(if (quiet) 0 else NotificationCompat.DEFAULT_ALL)
             .setSilent(quiet)
-            .setSubText(if (quiet) "Quiet mode" else null)
+            .setSubText(if (quiet) (if (gr) "Αθόρυβη λειτουργία" else "Quiet mode") else null)
             .setColor(0xFFFF5A1F.toInt())
             .setAutoCancel(true)
             .setContentIntent(openApp(ctx))
-            .addAction(0, "Done", action(ctx, Reminders.ACTION_DONE, e.id, date))
-            .addAction(0, "Snooze 10 min", action(ctx, Reminders.ACTION_SNOOZE, e.id, date))
-            .apply { callAction(ctx, e, date)?.let { addAction(0, "Call", it) } }
-            .hideDetailsIfAsked(ctx, ch, Privacy.reminderText(e.time, date, LocalDate.now(), startingNow))
+            .addAction(0, if (gr) "Έγινε" else "Done", action(ctx, Reminders.ACTION_DONE, e.id, date))
+            .addAction(0, if (gr) "Αναβολή 10 λεπτά" else "Snooze 10 min", action(ctx, Reminders.ACTION_SNOOZE, e.id, date))
+            .apply { callAction(ctx, e, date)?.let { addAction(0, if (gr) "Κλήση" else "Call", it) } }
+            .hideDetailsIfAsked(ctx, ch, Privacy.reminderText(e.time, date, LocalDate.now(), startingNow, gr))
             .build()
         post(ctx, notifId(e.id, date), n)
     }
@@ -247,7 +272,8 @@ object Notifications {
         Quiet.reason(LocalDateTime.now(), com.tempo.planner.data.Repo.entries.value, SmartPrefs(ctx).quiet, exceptId) != null
     }.getOrDefault(false)
 
-    private fun greek(ctx: Context) = com.tempo.planner.data.Prefs(ctx).language == "el"
+    /** Notifications follow the app language (Settings → App language), not the listening language. */
+    private fun greek(ctx: Context) = com.tempo.planner.data.AppLang.isGreek(ctx)
 
     private fun openWrap(ctx: Context): PendingIntent {
         val i = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -286,7 +312,7 @@ object Notifications {
             .setTimeoutAfter(untilMidnight)
         if (movable.isNotEmpty()) b.addAction(0, if (gr) "Όλα για αύριο" else "Move all to tomorrow", move)
         val n = b.addAction(0, if (gr) "Έλεγχος" else "Review", openWrap(ctx))
-            .hideDetailsIfAsked(ctx, ch, "${items.size} open", title = Wrap.title(false))
+            .hideDetailsIfAsked(ctx, ch, if (gr) "${items.size} ανοιχτά" else "${items.size} open", title = Wrap.title(gr))
             .build()
         post(ctx, WRAP_ID, n)
     }
@@ -394,8 +420,9 @@ object Notifications {
     fun showRestoreFailed(ctx: Context) {
         val n = NotificationCompat.Builder(ctx, channel(ctx, AlertKind.REMINDER))
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Restore not finished")
-            .setContentText("Vektor couldn't save your settings. It will try again next time it opens.")
+            .setContentTitle(if (greek(ctx)) "Η επαναφορά δεν ολοκληρώθηκε" else "Restore not finished")
+            .setContentText(if (greek(ctx)) "Το Vektor δεν μπόρεσε να αποθηκεύσει τις ρυθμίσεις σας. Θα ξαναδοκιμάσει την επόμενη φορά που θα ανοίξει."
+            else "Vektor couldn't save your settings. It will try again next time it opens.")
             .setColor(0xFFFF5A1F.toInt())
             .setAutoCancel(true)
             .setContentIntent(openApp(ctx))
@@ -406,8 +433,9 @@ object Notifications {
     fun showTest(ctx: Context) {
         val n = NotificationCompat.Builder(ctx, channel(ctx, AlertKind.REMINDER))
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Vektor test reminder")
-            .setContentText("If you see this on the locked cover screen, reminders work.")
+            .setContentTitle(if (greek(ctx)) "Δοκιμαστική υπενθύμιση Vektor" else "Vektor test reminder")
+            .setContentText(if (greek(ctx)) "Αν το βλέπετε στην κλειδωμένη εξωτερική οθόνη, οι υπενθυμίσεις λειτουργούν."
+            else "If you see this on the locked cover screen, reminders work.")
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

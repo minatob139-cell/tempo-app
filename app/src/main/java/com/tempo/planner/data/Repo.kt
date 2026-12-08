@@ -16,6 +16,7 @@ import org.json.JSONObject
 import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 /**
@@ -87,10 +88,15 @@ object Repo {
 class Prefs(ctx: Context) {
     private val sp = ctx.applicationContext.getSharedPreferences("tempo_settings", Context.MODE_PRIVATE)
 
-    /** "en" or "el" — dictation language. */
+    /** "en" or "el": listening language (speech recognition and spoken replies). The app language is separate. */
     var language: String
         get() = sp.getString("lang", "en") ?: "en"
         set(v) = sp.edit().putString("lang", v).apply()
+
+    /** App language for screens and notifications: "system", "en" or "el" (see AppLang; Android 13+ also keeps it itself). */
+    var appLanguage: String
+        get() = sp.getString("appLanguage", "system") ?: "system"
+        set(v) = sp.edit().putString("appLanguage", v).apply()
 
     /** Minutes before for new timed entries; -1 = none. */
     var defaultReminder: Int
@@ -144,6 +150,11 @@ class Prefs(ctx: Context) {
     var briefingTime: LocalTime
         get() = runCatching { LocalTime.parse(sp.getString("briefingTime", "07:30")) }.getOrDefault(LocalTime.of(7, 30))
         set(v) = sp.edit().putString("briefingTime", v.toString()).apply()
+
+    /** When the morning brief was last played in Vektor (so the Brief tile can say "missed" or "heard"). Stays on the phone. */
+    var briefingHeardAt: LocalDateTime?
+        get() = sp.getString("briefingHeardAt", null)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
+        set(v) = sp.edit().putString("briefingHeardAt", v?.toString()).apply()
 
     /** "day", "week" or "month" — last used main-screen view. */
     var view: String

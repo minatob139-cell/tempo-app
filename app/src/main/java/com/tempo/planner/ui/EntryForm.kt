@@ -82,7 +82,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
-private val FULL_DATE = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
+private val FULL_DATE get() = DateTimeFormatter.ofPattern("EEEE d MMMM", uiLocale())
 
 @Composable
 fun EntryForm(
@@ -113,11 +113,11 @@ fun EntryForm(
             // ----- header -----
             Text(
                 when {
-                    d.promise && state.existing != null -> "Edit promise"
-                    d.promise && state.parse == null -> "New promise"
-                    state.existing != null -> "Edit"
-                    state.parse != null -> "Here's what I understood"
-                    else -> "New entry"
+                    d.promise && state.existing != null -> tr("Edit promise", "Επεξεργασία υπόσχεσης")
+                    d.promise && state.parse == null -> tr("New promise", "Νέα υπόσχεση")
+                    state.existing != null -> tr("Edit", "Επεξεργασία")
+                    state.parse != null -> tr("Here's what I understood", "Να τι κατάλαβα")
+                    else -> tr("New entry", "Νέα καταχώριση")
                 },
                 style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.padding(top = if (compact) 8.dp else 0.dp),
@@ -131,7 +131,7 @@ fun EntryForm(
                 Surface(shape = RoundedCornerShape(18.dp), color = Tempo.CardHigh) {
                     Column(Modifier.fillMaxWidth().padding(14.dp)) {
                         Text(c.question, style = MaterialTheme.typography.titleSmall, color = Color.White)
-                        Text(if (state.answered[i] == null) "Tap, or just say it" else "✓ " + state.answered[i], style = MaterialTheme.typography.labelMedium, color = Tempo.Cyan)
+                        Text(if (state.answered[i] == null) tr("Tap, or just say it", "Πατήστε ή απλώς πείτε το") else "✓ " + state.answered[i], style = MaterialTheme.typography.labelMedium, color = Tempo.Cyan)
                         Spacer(Modifier.height(6.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             c.options.forEach { o ->
@@ -146,7 +146,7 @@ fun EntryForm(
             if (state.isRecurringEdit) {
                 Surface(shape = RoundedCornerShape(14.dp), color = Tempo.CardHigh) {
                     Text(
-                        "Repeats. On Save or Delete you choose: just this one, this and following, or all.",
+                        tr("Repeats. On Save or Delete you choose: just this one, this and following, or all.", "Επαναλαμβάνεται. Στην Αποθήκευση ή τη Διαγραφή επιλέγετε: μόνο αυτό, αυτό και τα επόμενα, ή όλα."),
                         style = MaterialTheme.typography.labelMedium, color = Tempo.Muted,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                     )
@@ -160,13 +160,13 @@ fun EntryForm(
                 OutlinedTextField(
                     value = d.title,
                     onValueChange = { t -> onUpdate { it.copy(title = t) } },
-                    label = { Text("What") },
+                    label = { Text(tr("What", "Τι")) },
                     maxLines = 3,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (state.parse == null && state.existing == null && d.title.isNotBlank()) {
-                    TextButton(onClick = { onParseText(d.title) }) { Text("✨ Understand this sentence (date, time, repeat…)") }
+                    TextButton(onClick = { onParseText(d.title) }) { Text(tr("✨ Understand this sentence (date, time, repeat…)", "✨ Κατανόηση της πρότασης (ημερομηνία, ώρα, επανάληψη…)")) }
                 }
 
                 // ----- timed vs task -----
@@ -175,18 +175,18 @@ fun EntryForm(
                         selected = d.time != null,
                         onClick = { onUpdate { if (it.time != null) it else it.copy(time = nextHalfHour(), reminders = if (it.reminders.isEmpty()) listOf(15) else it.reminders) } },
                         shape = SegmentedButtonDefaults.itemShape(0, 2),
-                    ) { Text("At a time") }
+                    ) { Text(tr("At a time", "Σε συγκεκριμένη ώρα")) }
                     SegmentedButton(
                         selected = d.time == null,
                         onClick = { onUpdate { it.copy(time = null) } },
                         shape = SegmentedButtonDefaults.itemShape(1, 2),
-                    ) { Text("Anytime task") }
+                    ) { Text(tr("Anytime task", "Εργασία χωρίς ώρα")) }
                 }
 
                 // ----- date -----
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FilledTonalIconButton(onClick = { onUpdate { it.copy(date = it.date.minusDays(1)) } }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Filled.KeyboardArrowLeft, "Previous day")
+                        Icon(Icons.Filled.KeyboardArrowLeft, tr("Previous day", "Προηγούμενη μέρα"))
                     }
                     Surface(
                         onClick = { showDate = true }, shape = RoundedCornerShape(16.dp), color = Tempo.CardHigh,
@@ -198,7 +198,7 @@ fun EntryForm(
                         }
                     }
                     FilledTonalIconButton(onClick = { onUpdate { it.copy(date = it.date.plusDays(1)) } }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Filled.KeyboardArrowRight, "Next day")
+                        Icon(Icons.Filled.KeyboardArrowRight, tr("Next day", "Επόμενη μέρα"))
                     }
                 }
 
@@ -218,11 +218,11 @@ fun EntryForm(
                 }
 
                 // ----- reminders -----
-                Label(if (d.time != null) "Remind me (pick any)" else "Remind me")
+                Label(if (d.time != null) tr("Remind me (pick any)", "Υπενθύμιση (επιλέξτε όσες θέλετε)") else tr("Remind me", "Υπενθύμιση"))
                 if (d.time != null) {
                     val options = listOf(0, 5, 10, 15, 30, 60, 120, 1440)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        PillChip("Off", d.reminders.isEmpty(), compact) { onUpdate { it.copy(reminders = emptyList()) } }
+                        PillChip(tr("Off", "Όχι"), d.reminders.isEmpty(), compact) { onUpdate { it.copy(reminders = emptyList()) } }
                         options.forEach { m ->
                             val on = m in d.reminders
                             PillChip(offsetLabel(m), on, compact) {
@@ -235,19 +235,19 @@ fun EntryForm(
                     val t = d.taskReminderTime
                     val presets = listOf(LocalTime.of(8, 0), LocalTime.of(9, 0), LocalTime.of(12, 0), LocalTime.of(17, 0), LocalTime.of(20, 0))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        PillChip("Off", t == null, compact) { onUpdate { it.copy(taskReminderTime = null) } }
+                        PillChip(tr("Off", "Όχι"), t == null, compact) { onUpdate { it.copy(taskReminderTime = null) } }
                         presets.forEach { p -> PillChip(p.format(HHMM), t == p, compact) { onUpdate { it.copy(taskReminderTime = p) } } }
-                        PillChip(if (t != null && t !in presets) t.format(HHMM) else "Other…", t != null && t !in presets, compact) { showTaskTime = true }
+                        PillChip(if (t != null && t !in presets) t.format(HHMM) else tr("Other…", "Άλλη…"), t != null && t !in presets, compact) { showTaskTime = true }
                     }
                 }
 
                 if (compact) {
-                    TextButton(onClick = { more = !more }) { Text(if (more) "Fewer details" else "More: repeat, place, notes") }
+                    TextButton(onClick = { more = !more }) { Text(if (more) tr("Fewer details", "Λιγότερες λεπτομέρειες") else tr("More: repeat, place, notes", "Περισσότερα: επανάληψη, τόπος, σημειώσεις")) }
                 }
                 if (more) {
-                    Label("Repeat")
+                    Label(tr("Repeat", "Επανάληψη"))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf(Recurrence.NONE to "Once", Recurrence.DAILY to "Daily", Recurrence.WEEKLY to "Weekly", Recurrence.MONTHLY to "Monthly", Recurrence.YEARLY to "Yearly").forEach { (r, l) ->
+                        listOf(Recurrence.NONE to tr("Once", "Μία φορά"), Recurrence.DAILY to tr("Daily", "Καθημερινά"), Recurrence.WEEKLY to tr("Weekly", "Εβδομαδιαία"), Recurrence.MONTHLY to tr("Monthly", "Μηνιαία"), Recurrence.YEARLY to tr("Yearly", "Ετήσια")).forEach { (r, l) ->
                             PillChip(l, d.recurrence == r, compact) {
                                 onUpdate { it.copy(recurrence = r, weekDays = if (r == Recurrence.WEEKLY && it.weekDays.isEmpty()) setOf(it.date.dayOfWeek) else it.weekDays) }
                             }
@@ -257,18 +257,18 @@ fun EntryForm(
                     if (d.recurrence == Recurrence.MONTHLY) {
                         val wk = Entry.weekOfMonth(d.date)
                         val isLast = d.date.plusDays(7).month != d.date.month
-                        val dow = d.date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+                        val dow = d.date.dayOfWeek.getDisplayName(TextStyle.FULL, uiLocale())
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            PillChip("On day ${d.date.dayOfMonth}", d.monthlyWeek == null, compact) { onUpdate { it.copy(monthlyWeek = null) } }
+                            PillChip(tr("On day ${d.date.dayOfMonth}", "Στις ${d.date.dayOfMonth}"), d.monthlyWeek == null, compact) { onUpdate { it.copy(monthlyWeek = null) } }
                             if (wk <= 4) PillChip("${ordinal(wk)} $dow", d.monthlyWeek == wk, compact) { onUpdate { it.copy(monthlyWeek = wk) } }
-                            if (isLast) PillChip("Last $dow", d.monthlyWeek == -1, compact) { onUpdate { it.copy(monthlyWeek = -1) } }
+                            if (isLast) PillChip(tr("Last $dow", "Τελευταία $dow"), d.monthlyWeek == -1, compact) { onUpdate { it.copy(monthlyWeek = -1) } }
                         }
                     }
 
                     if (d.recurrence == Recurrence.YEARLY || d.advanceDays > 0) {
-                        Label("Early reminder")
+                        Label(tr("Early reminder", "Πρώιμη υπενθύμιση"))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            listOf(0 to "Off", 1 to "1 day before", 3 to "3 days before", 7 to "1 week before").forEach { (n, l) ->
+                            listOf(0 to tr("Off", "Όχι"), 1 to tr("1 day before", "1 μέρα πριν"), 3 to tr("3 days before", "3 μέρες πριν"), 7 to tr("1 week before", "1 εβδομάδα πριν")).forEach { (n, l) ->
                                 PillChip(l, d.advanceDays == n, compact) {
                                     onUpdate { it.copy(advanceDays = n, taskReminderTime = if (n > 0 && it.time == null) it.taskReminderTime ?: FLEX_REMINDER_TIME else it.taskReminderTime) }
                                 }
@@ -276,24 +276,24 @@ fun EntryForm(
                         }
                     }
 
-                    Label("Type")
+                    Label(tr("Type", "Είδος"))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PillChip("Work", d.category == Category.WORK, compact) { onUpdate { it.copy(category = Category.WORK) } }
-                        PillChip("Personal", d.category == Category.PERSONAL, compact) { onUpdate { it.copy(category = Category.PERSONAL) } }
+                        PillChip(tr("Work", "Δουλειά"), d.category == Category.WORK, compact) { onUpdate { it.copy(category = Category.WORK) } }
+                        PillChip(tr("Personal", "Προσωπικό"), d.category == Category.PERSONAL, compact) { onUpdate { it.copy(category = Category.PERSONAL) } }
                     }
 
                     OutlinedTextField(
                         value = d.location.orEmpty(), onValueChange = { v -> onUpdate { it.copy(location = v) } },
-                        label = { Text("Location (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        label = { Text(tr("Location (optional)", "Τοποθεσία (προαιρετικά)")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
                         value = d.notes.orEmpty(), onValueChange = { v -> onUpdate { it.copy(notes = v) } },
-                        label = { Text("Notes (optional)") }, maxLines = 5, modifier = Modifier.fillMaxWidth(),
+                        label = { Text(tr("Notes (optional)", "Σημειώσεις (προαιρετικά)")) }, maxLines = 5, modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     )
                     if (onDelete != null) {
                         TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                            Text("Delete")
+                            Text(tr("Delete", "Διαγραφή"))
                         }
                     }
                 }
@@ -304,15 +304,15 @@ fun EntryForm(
         // ----- actions -----
         Column(Modifier.padding(horizontal = hPad, vertical = if (compact) 8.dp else 12.dp).navigationBarsPadding()) {
             if (state.pendingQuestions > 0) {
-                Text("Answer the question above to continue", style = MaterialTheme.typography.labelMedium, color = Tempo.Amber, modifier = Modifier.padding(bottom = 6.dp))
+                Text(tr("Answer the question above to continue", "Απαντήστε στην ερώτηση παραπάνω για να συνεχίσετε"), style = MaterialTheme.typography.labelMedium, color = Tempo.Amber, modifier = Modifier.padding(bottom = 6.dp))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f).height(if (compact) 56.dp else 52.dp)) { Text("Cancel") }
+                OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f).height(if (compact) 56.dp else 52.dp)) { Text(tr("Cancel", "Άκυρο")) }
                 Button(
                     onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onSave() },
                     enabled = state.canSave,
                     modifier = Modifier.weight(1f).height(if (compact) 56.dp else 52.dp),
-                ) { Text(if (state.existing != null) "Save changes" else if (d.promise) "Save promise" else "Save") }
+                ) { Text(if (state.existing != null) tr("Save changes", "Αποθήκευση αλλαγών") else if (d.promise) tr("Save promise", "Αποθήκευση υπόσχεσης") else tr("Save", "Αποθήκευση")) }
             }
         }
     }
@@ -333,7 +333,7 @@ fun EntryForm(
                     showDate = false
                 }) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { showDate = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showDate = false }) { Text(tr("Cancel", "Άκυρο")) } },
         ) { DatePicker(state = st, showModeToggle = true) }
     }
 
@@ -349,7 +349,7 @@ fun EntryForm(
                     showTime = false; showTaskTime = false
                 }) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { showTime = false; showTaskTime = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showTime = false; showTaskTime = false }) { Text(tr("Cancel", "Άκυρο")) } },
             text = { if (compact) TimeInput(state = st) else TimePicker(state = st) },
         )
     }
@@ -370,8 +370,8 @@ private fun PromiseFields(
     OutlinedTextField(
         value = d.title,
         onValueChange = { t -> onUpdate { it.copy(title = t) } },
-        label = { Text("What did you promise?") },
-        placeholder = { Text("Send the numbers", color = Tempo.Muted) },
+        label = { Text(tr("What did you promise?", "Τι υποσχεθήκατε;")) },
+        placeholder = { Text(tr("Send the numbers", "Να στείλω τα νούμερα"), color = Tempo.Muted) },
         maxLines = 3,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = Modifier.fillMaxWidth(),
@@ -382,22 +382,22 @@ private fun PromiseFields(
             // A spoken promise already has "for Maria" in its title: take it off before the person changes.
             onUpdate { if (state.parse != null) it.copy(title = Commitments.whatOf(it.title, it.promisedTo), promisedTo = v) else it.copy(promisedTo = v) }
         },
-        label = { Text("To whom (optional)") },
-        placeholder = { Text("Maria", color = Tempo.Muted) },
+        label = { Text(tr("To whom (optional)", "Σε ποιον (προαιρετικά)")) },
+        placeholder = { Text(tr("Maria", "Μαρία"), color = Tempo.Muted) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
         modifier = Modifier.fillMaxWidth(),
     )
 
-    Label("Due by")
+    Label(tr("Due by", "Προθεσμία"))
     val quick = remember(today) { Commitments.deadlineQuestion(today).options }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        PillChip("Today", d.date == today, compact) { onUpdate { it.copy(date = today) } }
+        PillChip(tr("Today", "Σήμερα"), d.date == today, compact) { onUpdate { it.copy(date = today) } }
         quick.forEach { o -> PillChip(o.label.substringBefore(" ("), d.date == o.date, compact) { onUpdate { it.copy(date = o.date!!) } } }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         FilledTonalIconButton(onClick = { onUpdate { it.copy(date = it.date.minusDays(1)) } }, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.Filled.KeyboardArrowLeft, "Previous day")
+            Icon(Icons.Filled.KeyboardArrowLeft, tr("Previous day", "Προηγούμενη μέρα"))
         }
         Surface(onClick = onOpenDate, shape = RoundedCornerShape(16.dp), color = Tempo.CardHigh, modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
             Column(Modifier.padding(vertical = 10.dp, horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -406,26 +406,26 @@ private fun PromiseFields(
             }
         }
         FilledTonalIconButton(onClick = { onUpdate { it.copy(date = it.date.plusDays(1)) } }, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.Filled.KeyboardArrowRight, "Next day")
+            Icon(Icons.Filled.KeyboardArrowRight, tr("Next day", "Επόμενη μέρα"))
         }
     }
 
-    Label("Remind me at")
+    Label(tr("Remind me at", "Υπενθύμιση στις"))
     val t = d.taskReminderTime
     val presets = listOf(LocalTime.of(8, 0), LocalTime.of(9, 0), LocalTime.of(12, 0), LocalTime.of(17, 0))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        PillChip("Off", t == null, compact) { onUpdate { it.copy(taskReminderTime = null) } }
+        PillChip(tr("Off", "Όχι"), t == null, compact) { onUpdate { it.copy(taskReminderTime = null) } }
         presets.forEach { p -> PillChip(p.format(HHMM), t == p, compact) { onUpdate { it.copy(taskReminderTime = p) } } }
-        PillChip(if (t != null && t !in presets) t.format(HHMM) else "Other…", t != null && t !in presets, compact) { onOtherTime() }
+        PillChip(if (t != null && t !in presets) t.format(HHMM) else tr("Other…", "Άλλη…"), t != null && t !in presets, compact) { onOtherTime() }
     }
     if (t != null) {
         Text(
-            if (d.date.minusDays(1).isBefore(today)) "On the day, at ${t.format(HHMM)}." else "The day before, and on the day, at ${t.format(HHMM)}.",
+            if (d.date.minusDays(1).isBefore(today)) tr("On the day, at ${t.format(HHMM)}.", "Την ίδια μέρα, στις ${t.format(HHMM)}.") else tr("The day before, and on the day, at ${t.format(HHMM)}.", "Την προηγούμενη μέρα και την ίδια μέρα, στις ${t.format(HHMM)}."),
             style = MaterialTheme.typography.bodySmall, color = Tempo.Muted,
         )
     }
     if (onDelete != null) {
-        TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Delete") }
+        TextButton(onClick = onDelete, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(tr("Delete", "Διαγραφή")) }
     }
 }
 
@@ -436,7 +436,7 @@ private fun nextHalfHour(): LocalTime {
 
 @Composable
 private fun Label(text: String) {
-    Text(text.uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted)
+    Text(text.caps(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted)
 }
 
 @Composable
@@ -469,7 +469,7 @@ private fun WeekdayPicker(selected: Set<DayOfWeek>, onChange: (Set<DayOfWeek>) -
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(dow.getDisplayName(TextStyle.NARROW, Locale.ENGLISH), style = MaterialTheme.typography.labelLarge, color = if (on) Tempo.OnAccent else Tempo.Muted)
+                Text(dow.getDisplayName(TextStyle.NARROW, uiLocale()), style = MaterialTheme.typography.labelLarge, color = if (on) Tempo.OnAccent else Tempo.Muted)
             }
         }
     }

@@ -100,7 +100,7 @@ fun ExtrasEffects(vm: MainViewModel) {
     }
     val contactsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) vm.syncBirthdays(force = true)
-        else vm.message = UiMessage("Without contacts, Vektor can't see their birthdays. You can allow it later in the phone's Settings.")
+        else vm.message = UiMessage(tr("Without contacts, Vektor can't see their birthdays. You can allow it later in the phone's Settings.", "Χωρίς τις επαφές, το Vektor δεν βλέπει τα γενέθλιά τους. Μπορείτε να το επιτρέψετε αργότερα στις Ρυθμίσεις του τηλεφώνου."))
     }
 
     LaunchedEffect(vm.extraEffect) {
@@ -128,24 +128,28 @@ fun ExtrasEffects(vm: MainViewModel) {
             }
             is ExtraEffect.OpenSms -> runCatching {
                 ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")).putExtra("sms_body", e.body).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }.onFailure { vm.message = UiMessage("No messages app found") }
+            }.onFailure { vm.message = UiMessage(tr("No messages app found", "Δεν βρέθηκε εφαρμογή μηνυμάτων")) }
             is ExtraEffect.OpenMap -> runCatching {
                 ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(e.place))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }.onFailure { vm.message = UiMessage("No maps app found") }
+            }.onFailure { vm.message = UiMessage(tr("No maps app found", "Δεν βρέθηκε εφαρμογή χαρτών")) }
             is ExtraEffect.ShowTimers -> runCatching {
                 ctx.startActivity(Intent(AlarmClock.ACTION_SHOW_TIMERS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }.onFailure { vm.message = UiMessage("Open the Clock app to see your timers") }
+            }.onFailure { vm.message = UiMessage(tr("Open the Clock app to see your timers", "Ανοίξτε την εφαρμογή Ρολόι για να δείτε τα χρονόμετρα")) }
         }
     }
 
     explainBackground?.let { e ->
         AlertDialog(
             onDismissRequest = { explainBackground = null; vm.onLocationResult(e, false); pendingLocation = null },
-            title = { Text("One more step") },
+            title = { Text(tr("One more step", "Ένα βήμα ακόμα")) },
             text = {
                 Text(
-                    "So the phone can remind you when you arrive or leave, even with Vektor closed, choose " +
-                        "“Allow all the time” on the next screen.\n\nYour location stays on the phone: Vektor never sends it anywhere.",
+                    tr(
+                        "So the phone can remind you when you arrive or leave, even with Vektor closed, choose " +
+                            "“Allow all the time” on the next screen.\n\nYour location stays on the phone: Vektor never sends it anywhere.",
+                        "Για να σας θυμίζει το τηλέφωνο όταν φτάνετε ή φεύγετε, ακόμα και με το Vektor κλειστό, επιλέξτε " +
+                            "«Να επιτρέπεται πάντα» στην επόμενη οθόνη.\n\nΗ τοποθεσία σας μένει στο τηλέφωνο: το Vektor δεν τη στέλνει ποτέ πουθενά.",
+                    ),
                 )
             },
             confirmButton = {
@@ -154,9 +158,9 @@ fun ExtrasEffects(vm: MainViewModel) {
                     pendingLocation = e
                     if (Build.VERSION.SDK_INT >= 29) backgroundLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
                     else { vm.onLocationResult(e, true); pendingLocation = null }
-                }) { Text("Continue") }
+                }) { Text(tr("Continue", "Συνέχεια")) }
             },
-            dismissButton = { TextButton(onClick = { explainBackground = null; vm.onLocationResult(e, false); pendingLocation = null }) { Text("Not now") } },
+            dismissButton = { TextButton(onClick = { explainBackground = null; vm.onLocationResult(e, false); pendingLocation = null }) { Text(tr("Not now", "Όχι τώρα")) } },
         )
     }
 }
@@ -193,8 +197,8 @@ fun ListsScreen(vm: MainViewModel, compact: Boolean) {
     val pad = if (compact) 12.dp else 20.dp
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
-            IconButton(onClick = { vm.back() }, modifier = Modifier.size(48.dp)) { Icon(Icons.Filled.ArrowBack, "Back") }
-            Text("Lists & notes", style = MaterialTheme.typography.titleLarge)
+            IconButton(onClick = { vm.back() }, modifier = Modifier.size(48.dp)) { Icon(Icons.Filled.ArrowBack, tr("Back", "Πίσω")) }
+            Text(tr("Lists & notes", "Λίστες & σημειώσεις"), style = MaterialTheme.typography.titleLarge)
         }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -202,52 +206,52 @@ fun ListsScreen(vm: MainViewModel, compact: Boolean) {
         ) {
             tabs.forEach { k ->
                 val n = if (k == PLACES_TAB) places.size else items.count { it.list == k }
-                val label = (if (k == PLACES_TAB) "Places" else Lists.name(k, false)) + if (n > 0) " · $n" else ""
+                val label = (if (k == PLACES_TAB) tr("Places", "Μέρη") else Lists.name(k, UiLang.greek)) + if (n > 0) " · $n" else ""
                 PillChip(label, k == open, compact) { vm.openList = k }
             }
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             if (open == PLACES_TAB) {
-                if (places.isEmpty()) EmptyHint("No place reminders. Try “Remind me to call mum when I get home”.")
+                if (places.isEmpty()) EmptyHint(tr("No place reminders. Try “Remind me to call mum when I get home”.", "Καμία υπενθύμιση τοποθεσίας. Δοκιμάστε «Θύμισέ μου να πάρω τη μαμά όταν φτάσω σπίτι»."))
                 val home = vm.placePoint(Place.HOME)
                 val work = vm.placePoint(Place.WORK)
                 val fence by Geofences.state.collectAsState()
                 places.forEach { r ->
                     val placeSet = (r.place == Place.HOME && home != null) || (r.place == Place.WORK && work != null)
                     // Saved and armed are shown apart: armed only once the phone accepted the geofence.
-                    ItemRow(r.text, Places.whenText(r, false) + " · " + FenceStatus.line(FenceStatus.forReminder(r, placeSet, fence), false)) {
+                    ItemRow(r.text, Places.whenText(r, UiLang.greek) + " · " + FenceStatus.line(FenceStatus.forReminder(r, placeSet, fence), UiLang.greek)) {
                         vm.removePlaceReminder(r)
                     }
                 }
                 if (places.isNotEmpty() && FenceStatus.canRetry(fence)) {
-                    TextButton(onClick = { vm.retryPlaceReminders() }, modifier = Modifier.padding(horizontal = pad)) { Text("Try again") }
+                    TextButton(onClick = { vm.retryPlaceReminders() }, modifier = Modifier.padding(horizontal = pad)) { Text(tr("Try again", "Δοκιμάστε ξανά")) }
                 }
-                EmptyHint("Each reminder shows once, then goes away. Set home and work in Settings → Places.", Modifier.padding(top = 12.dp))
+                EmptyHint(tr("Each reminder shows once, then goes away. Set home and work in Settings → Places.", "Κάθε υπενθύμιση εμφανίζεται μία φορά και μετά φεύγει. Ορίστε σπίτι και δουλειά στις Ρυθμίσεις → Μέρη."), Modifier.padding(top = 12.dp))
             } else {
                 val isNotes = open == Lists.NOTES
                 Row(Modifier.fillMaxWidth().padding(horizontal = pad, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = draft, onValueChange = { draft = it }, singleLine = !isNotes,
-                        placeholder = { Text(if (isNotes) "New note" else "Add to ${Lists.name(open, false).lowercase()}") },
+                        placeholder = { Text(if (isNotes) tr("New note", "Νέα σημείωση") else tr("Add to ", "Προσθήκη σε: ") + Lists.name(open, UiLang.greek).lowercase()) },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { vm.addListItems(open, draft); draft = "" }),
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { vm.addListItems(open, draft); draft = "" }, enabled = draft.isNotBlank()) { Text("Add") }
+                    TextButton(onClick = { vm.addListItems(open, draft); draft = "" }, enabled = draft.isNotBlank()) { Text(tr("Add", "Προσθήκη")) }
                 }
                 val shown = items.filter { it.list == open }.let { if (isNotes) it.sortedByDescending { n -> n.createdAt } else it }
                 if (shown.isEmpty()) EmptyHint(
-                    if (isNotes) "No notes. Say “Note: Nikos' new number is …”."
-                    else "Nothing here. Say “Add milk to the shopping list”.",
+                    if (isNotes) tr("No notes. Say “Note: Nikos' new number is …”.", "Καμία σημείωση. Πείτε «Σημείωση: το νέο νούμερο του Νίκου είναι …».")
+                    else tr("Nothing here. Say “Add milk to the shopping list”.", "Τίποτα εδώ. Πείτε «Πρόσθεσε γάλα στη λίστα αγορών»."),
                 )
-                val fmt = DateTimeFormatter.ofPattern("d MMM, HH:mm")
+                val fmt = DateTimeFormatter.ofPattern("d MMM, HH:mm", uiLocale())
                 shown.forEach { item ->
                     val sub = if (isNotes && item.createdAt > 0) Instant.ofEpochMilli(item.createdAt).atZone(ZoneId.systemDefault()).format(fmt) else null
                     ItemRow(item.text, sub) { vm.removeListItem(item) }
                 }
                 if (shown.isNotEmpty()) {
                     TextButton(onClick = { vm.clearList(open) }, modifier = Modifier.padding(horizontal = pad)) {
-                        Text(if (isNotes) "Delete all notes" else "Clear this list")
+                        Text(if (isNotes) tr("Delete all notes", "Διαγραφή όλων των σημειώσεων") else tr("Clear this list", "Άδειασμα λίστας"))
                     }
                 }
             }
@@ -266,7 +270,7 @@ private fun ItemRow(text: String, sub: String?, onRemove: () -> Unit) {
             Text(text, style = MaterialTheme.typography.bodyLarge, maxLines = 4, overflow = TextOverflow.Ellipsis)
             sub?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = Tempo.Muted) }
         }
-        IconButton(onClick = onRemove) { Icon(Icons.Filled.Close, "Remove", tint = Tempo.Muted) }
+        IconButton(onClick = onRemove) { Icon(Icons.Filled.Close, tr("Remove", "Αφαίρεση"), tint = Tempo.Muted) }
     }
     HorizontalDivider(color = Tempo.Line, modifier = Modifier.padding(horizontal = 20.dp))
 }
@@ -277,35 +281,43 @@ private fun ItemRow(text: String, sub: String?, onRemove: () -> Unit) {
 @Composable
 fun ExtrasSettings(vm: MainViewModel, compact: Boolean) {
     val ctx = LocalContext.current
-    XCard("Weather") {
+    XCard(tr("Weather", "Καιρός")) {
         XSwitch(
-            "Weather in the briefing", "Today's weather with your morning briefing, and whether to take an umbrella. Ask any time: “What's the weather tomorrow?”",
+            tr("Weather in the briefing", "Καιρός στην ενημέρωση"), tr("Today's weather with your morning briefing, and whether to take an umbrella. Ask any time: “What's the weather tomorrow?”", "Ο σημερινός καιρός με την πρωινή ενημέρωση και αν χρειάζεστε ομπρέλα. Ρωτήστε όποτε θέλετε: «Τι καιρό θα κάνει αύριο;»"),
             vm.weatherInBriefing, vm::changeWeatherInBriefing,
         )
         XDivider()
         XHint(
-            "Privacy: only a rough position (about 10 km) is sent to Open-Meteo, a free weather service, over a secure connection. " +
-                "No account, nothing else about you. The position is read from the phone when you open Vektor.",
+            tr(
+                "Privacy: only a rough position (about 10 km) is sent to Open-Meteo, a free weather service, over a secure connection. " +
+                    "No account, nothing else about you. The position is read from the phone when you open Vektor.",
+                "Απόρρητο: μόνο μια κατά προσέγγιση θέση (περίπου 10 χλμ.) στέλνεται στο Open-Meteo, μια δωρεάν υπηρεσία καιρού, μέσω ασφαλούς σύνδεσης. " +
+                    "Χωρίς λογαριασμό, τίποτα άλλο για εσάς. Η θέση διαβάζεται από το τηλέφωνο όταν ανοίγετε το Vektor.",
+            ),
         )
     }
-    XCard("Places") {
+    XCard(tr("Places", "Μέρη")) {
         // Read again when home/work change.
         @Suppress("UNUSED_VARIABLE") val v = vm.placesVersion
         Place.values().forEach { p ->
             val pt = vm.placePoint(p)
-            PlaceRow(Places.placeName(p, false), isSet = pt != null, onClear = { vm.clearPlace(p) }, onHere = { vm.setPlaceHere(p) })
+            PlaceRow(Places.placeName(p, UiLang.greek), isSet = pt != null, onClear = { vm.clearPlace(p) }, onHere = { vm.setPlaceHere(p) })
         }
         XDivider()
         XHint(
-            "For “remind me … when I get home” or “when I leave work”. Tap “I'm here” while you're at that place. " +
-                "The phone itself notices when you arrive or leave; the position stays on the phone and is only used while a place reminder is waiting.",
+            tr(
+                "For “remind me … when I get home” or “when I leave work”. Tap “I'm here” while you're at that place. " +
+                    "The phone itself notices when you arrive or leave; the position stays on the phone and is only used while a place reminder is waiting.",
+                "Για το «θύμισέ μου … όταν φτάσω σπίτι» ή «όταν φύγω από τη δουλειά». Πατήστε «Είμαι εδώ» όταν βρίσκεστε σε αυτό το μέρος. " +
+                    "Το ίδιο το τηλέφωνο καταλαβαίνει πότε φτάνετε ή φεύγετε· η θέση μένει στο τηλέφωνο και χρησιμοποιείται μόνο όσο περιμένει μια υπενθύμιση τοποθεσίας.",
+            ),
         )
         val fence by Geofences.state.collectAsState()
         if (vm.placeReminders.collectAsState().value.isNotEmpty() && !Geofences.canWatch(ctx)) {
-            XHint("Location must be set to “Allow all the time” for place reminders.", warn = true)
+            XHint(tr("Location must be set to “Allow all the time” for place reminders.", "Η Τοποθεσία πρέπει να είναι «Να επιτρέπεται πάντα» για τις υπενθυμίσεις τοποθεσίας."), warn = true)
         } else if (fence is FenceState.NotArmed && FenceStatus.canRetry(fence)) {
-            XHint("Place reminders aren't active: " + FenceStatus.reason((fence as FenceState.NotArmed).why, false) + ".", warn = true)
-            TextButton(onClick = { vm.retryPlaceReminders() }) { Text("Try again") }
+            XHint(tr("Place reminders aren't active: ", "Οι υπενθυμίσεις τοποθεσίας δεν είναι ενεργές: ") + FenceStatus.reason((fence as FenceState.NotArmed).why, UiLang.greek) + ".", warn = true)
+            TextButton(onClick = { vm.retryPlaceReminders() }) { Text(tr("Try again", "Δοκιμάστε ξανά")) }
         }
     }
     // Read again on every return to the app, so the row updates after the permission
@@ -346,46 +358,46 @@ private tailrec fun android.content.Context.activity(): android.app.Activity? = 
     else -> null
 }
 
-/** Home or Work, with "I'm here" (and "Clear" once set). */
+/** Home or Work, with tr("I'm here", "Είμαι εδώ") (and tr("Clear", "Διαγραφή") once set). */
 @Composable
 internal fun PlaceRow(name: String, isSet: Boolean, onClear: () -> Unit, onHere: () -> Unit) {
     ActionRow(Modifier.fillMaxWidth(), text = {
         Column {
             Text(name, style = MaterialTheme.typography.bodyLarge)
-            Text(if (isSet) "Set" else "Not set", style = MaterialTheme.typography.bodyMedium, color = if (isSet) Tempo.Muted else Tempo.Amber)
+            Text(if (isSet) tr("Set", "Ορίστηκε") else tr("Not set", "Δεν έχει οριστεί"), style = MaterialTheme.typography.bodyMedium, color = if (isSet) Tempo.Muted else Tempo.Amber)
         }
     }) {
-        if (isSet) TextButton(onClick = onClear) { Text("Clear", maxLines = 1, softWrap = false) }
-        OutlinedButton(onClick = onHere) { Text(if (isSet) "Here again" else "I'm here", maxLines = 1, softWrap = false) }
+        if (isSet) TextButton(onClick = onClear) { Text(tr("Clear", "Διαγραφή"), maxLines = 1, softWrap = false) }
+        OutlinedButton(onClick = onHere) { Text(if (isSet) tr("Here again", "Ξανά εδώ") else tr("I'm here", "Είμαι εδώ"), maxLines = 1, softWrap = false) }
     }
 }
 
-/** The "Birthdays from contacts" card. [allowed]: contacts permission granted; [blocked]: Android no longer shows the dialog. */
+/** The tr("Birthdays from contacts", "Γενέθλια από τις επαφές") card. [allowed]: contacts permission granted; [blocked]: Android no longer shows the dialog. */
 @Composable
 internal fun ContactBirthdaysCard(vm: MainViewModel, allowed: Boolean, blocked: Boolean, onAllow: () -> Unit, onOpenSettings: () -> Unit) {
-    XCard("Birthdays from contacts") {
+    XCard(tr("Birthdays from contacts", "Γενέθλια από τις επαφές")) {
         XSwitch(
-            "Add contacts' birthdays", "Birthdays saved in your contacts appear as yearly birthdays, with the early reminder. Kept up to date.",
+            tr("Add contacts' birthdays", "Προσθήκη γενεθλίων επαφών"), tr("Birthdays saved in your contacts appear as yearly birthdays, with the early reminder. Kept up to date.", "Τα γενέθλια που υπάρχουν στις επαφές σας εμφανίζονται ως ετήσια γενέθλια, με πρώιμη υπενθύμιση. Ενημερώνονται αυτόματα."),
             vm.contactBirthdays, vm::changeContactBirthdays,
         )
         if (vm.contactBirthdays) {
             XDivider()
             if (!allowed) {
                 ActionRow(Modifier.fillMaxWidth(), text = {
-                    if (blocked) XHint("Contacts access is off for Vektor. Turn on Contacts under Permissions in the phone's settings.", warn = true)
-                    else XHint("Vektor needs to read your contacts for this.", warn = true)
+                    if (blocked) XHint(tr("Contacts access is off for Vektor. Turn on Contacts under Permissions in the phone's settings.", "Η πρόσβαση στις επαφές είναι κλειστή για το Vektor. Ενεργοποιήστε τις Επαφές στις Άδειες, στις ρυθμίσεις του τηλεφώνου."), warn = true)
+                    else XHint(tr("Vektor needs to read your contacts for this.", "Το Vektor χρειάζεται να διαβάσει τις επαφές σας για αυτό."), warn = true)
                 }) {
-                    if (blocked) TextButton(onClick = onOpenSettings) { Text("Open settings", maxLines = 1, softWrap = false) }
-                    else TextButton(onClick = onAllow) { Text("Allow", maxLines = 1, softWrap = false) }
+                    if (blocked) TextButton(onClick = onOpenSettings) { Text(tr("Open settings", "Άνοιγμα ρυθμίσεων"), maxLines = 1, softWrap = false) }
+                    else TextButton(onClick = onAllow) { Text(tr("Allow", "Να επιτρέπεται"), maxLines = 1, softWrap = false) }
                 }
             } else {
                 ActionRow(Modifier.fillMaxWidth(), text = {
                     Text(
-                        "${vm.contactBirthdayCount} birthday" + (if (vm.contactBirthdayCount == 1) "" else "s") + " from contacts",
+                        tr("${vm.contactBirthdayCount} birthday" + (if (vm.contactBirthdayCount == 1) "" else "s") + " from contacts", "${vm.contactBirthdayCount} γενέθλια από τις επαφές"),
                         style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted,
                     )
                 }) {
-                    TextButton(onClick = { vm.syncBirthdays(force = true) }) { Text("Update now", maxLines = 1, softWrap = false) }
+                    TextButton(onClick = { vm.syncBirthdays(force = true) }) { Text(tr("Update now", "Ενημέρωση τώρα"), maxLines = 1, softWrap = false) }
                 }
             }
         }
@@ -395,7 +407,7 @@ internal fun ContactBirthdaysCard(vm: MainViewModel, allowed: Boolean, blocked: 
 @Composable
 private fun XCard(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title.uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan, modifier = Modifier.padding(start = 4.dp))
+        Text(title.caps(), style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan, modifier = Modifier.padding(start = 4.dp))
         PremiumCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
         }

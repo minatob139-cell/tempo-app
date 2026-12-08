@@ -1,6 +1,6 @@
 # Vektor: personal voice scheduler for the Galaxy Z Flip6
 
-Version 0.6.3 · Kotlin + Jetpack Compose · Android 8.0+ (made for Android 14–16 / One UI 6.1–8)
+Version 0.7.0 · Kotlin + Jetpack Compose · Android 8.0+ (made for Android 14–16 / One UI 6.1–8)
 
 Vektor (called Tempo until v0.2) is a private, voice-first planner. You talk to it in English or Greek, it writes the appointment or task, reminds you on time and reads your day back to you. It keeps its **own schedule on the phone** (no Google, Outlook or Samsung Calendar sync, no account) and is built for one person's daily use, not for sale.
 
@@ -15,6 +15,10 @@ The app's internal id stays `com.tempo.planner`, so every new version installs o
   <img src="docs/screenshots/promise.png" alt="New promise form" width="200">
   <img src="docs/screenshots/alert-sounds.png" alt="Settings: a sound for each kind of alert" width="200">
 </p>
+<p>
+  <img src="docs/screenshots/deck-greek.png" alt="The Deck with the app language set to Greek" width="240">
+  <img src="docs/screenshots/language.png" alt="Settings: app language and listening language" width="240">
+</p>
 
 ---
 
@@ -27,6 +31,10 @@ Every change that reaches the `main` branch is built automatically by GitHub Act
 3. To update later, do the same with the newer release. It installs over the current app; your schedule and settings stay.
 
 Updates install over each other only because every release is signed with the same permanent key. Never uninstall to "fix" an update: uninstalling deletes the schedule. Make a backup first (Settings → Backup & privacy).
+
+### New in 0.7.0
+- **App language** (Settings → Language): every screen, button, notification and the widget in **English** or **Ελληνικά**, or following the phone's language. Separate from the **Listening language**, so you can read Vektor in Greek and talk to it in English, or the other way round.
+- **Morning brief tile:** missed the brief? Tap the tile on the home screen to hear it (weather, plan and headlines), or say "Brief me" / «Ενημέρωση» any time. **Later** on the notification brings it back in 30 minutes.
 
 ### New in 0.6.4
 - **Messages are SMS only.** WhatsApp and Viber drafts are gone, so a message's number and text can never reach a chat app's web page.
@@ -97,6 +105,7 @@ Matte black, warm off-white text and one safety-orange signal colour, used only 
 - **Talks back** and asks follow-up questions out loud when something is unclear ("Which Tuesday?", "Morning or evening?").
 - **Auto-save** (Settings → Assistant): a command with a clear date and time is saved at once, with Undo.
 - **Voice picker** (Settings → Voice): choose the English and the Greek voice from the phone's own free voices, with speed, pitch and preview.
+- **App language** (Settings → Language): show every screen, button, notification and the widget in **English** or **Ελληνικά**, or follow the phone's language. This is separate from the **Listening language** (the language you speak; Vektor answers out loud in that language), so you can read Vektor in Greek and talk to it in English, or the other way round. On Android 13 and later it also appears in the phone's Settings → Apps → Vektor → Language.
 
 ### Home screen: the Deck
 Vektor opens on a grid of live tiles: **Next up** (with **Running late**, **Directions** and **Call**), **Weather** (the temperature now and today's range, refreshed every 2 hours while the app is open), a running **Timer** (or 5 / 10 / 15 min to start one), **Today** with its day strip, your **Shopping list** (tick things off in the shop), **Promises**, the next **Birthday** and your two newest **Notes**. Each tile has a quiet motion, even on a quiet day (the sky on Weather, a stopwatch or draining ring on Timer, a gift or cake before a birthday, your newest note typing in); turn it off in Settings → Home screen → *Animated tiles*. Tap a tile to open it; the calendar button at the top opens Day / Week / Month. At the bottom, tap "Ask or tell Vektor…" to type, or the mic to talk.
@@ -115,6 +124,8 @@ Vektor opens on a grid of live tiles: **Next up** (with **Running late**, **Dire
 
 ### Morning game plan
 At the time you choose, a notification with today's plan. Tap **Read aloud** (or say "What's my game plan?", "Brief me", «Ενημέρωσέ με») and Vektor speaks a short plan: how many meetings, the big one, your free hours, tasks, and promises due today or tomorrow. With **Weather in the briefing** on (Settings → Weather), it starts with today's weather and tells you when to take an umbrella ("Light rain from about 18:00, so take an umbrella"); the notification shows it too. With **News in the briefing** on, 3 economy and 3 world headlines follow (see *Privacy and safety*). Say "more news" / «κι άλλα» for the next 3 + 3.
+
+Missed it? The **Morning brief** tile on the home screen shows the brief time, says **Not heard yet** once it has passed, and plays the whole brief (weather, plan and headlines) when you tap it. You can also say "Brief me" / «Ενημέρωση» at any time of day. **Later** on the notification brings it back in 30 minutes (unless you have heard it in the meantime).
 
 ### Promises
 Say "I promised Maria the numbers by Thursday", "I owe the client a proposal by Monday" or «Υποσχέθηκα στη Μαρία τα νούμερα μέχρι την Πέμπτη». Vektor saves a promise due that day and reminds you the day before and on the day; with no deadline it asks "By when?". Ask "What did I promise (Maria)?" / «Τι υποσχέθηκα;», or tap **Promises** at the top of the main screen. To add one by hand, tap **+ New promise** there: what you promised, to whom (optional), the due day and the reminder time. Tap a promise to edit it in the same form.

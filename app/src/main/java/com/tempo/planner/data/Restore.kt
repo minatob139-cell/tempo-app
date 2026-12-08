@@ -40,6 +40,9 @@ object Restore {
         // commit (not apply): the settings are on disk before the journal is removed. commit() reports
         // whether the write worked; on failure the journal stays so the schedule and settings stay one set.
         val saved = e.commit()
+        // The app language is part of the settings: apply the restored choice (Android 13+ keeps its own copy).
+        val lang = Prefs(ctx).appLanguage
+        if (lang != AppLang.choice(ctx)) AppLang.set(ctx, lang)
         Extras.reload(ctx)
         Geofences.sync(ctx)
         Reminders.rescheduleAll(ctx)

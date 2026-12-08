@@ -96,14 +96,17 @@ object Voices {
      * Friendly names such as "UK · Voice 2 · Male". Voices are numbered per region in name order, so a voice
      * keeps its number when others are installed or removed only if they sort after it; that is fine for a picker.
      */
-    fun labels(voices: List<VoiceOption>): Map<String, String> {
+    fun labels(voices: List<VoiceOption>, greek: Boolean = false): Map<String, String> {
         val out = mutableMapOf<String, String>()
         voices.groupBy { it.region }.forEach { (region, list) ->
             list.sortedBy { it.name }.forEachIndexed { i, v ->
-                val parts = mutableListOf(REGION_NAMES[region] ?: region.ifEmpty { "Standard" }, "Voice ${i + 1}")
+                val parts = mutableListOf(
+                    REGION_NAMES[region] ?: region.ifEmpty { if (greek) "Βασική" else "Standard" },
+                    (if (greek) "Φωνή " else "Voice ") + (i + 1),
+                )
                 when (gender(v)) {
-                    VoiceGender.FEMALE -> parts += "Female"
-                    VoiceGender.MALE -> parts += "Male"
+                    VoiceGender.FEMALE -> parts += if (greek) "Γυναικεία" else "Female"
+                    VoiceGender.MALE -> parts += if (greek) "Ανδρική" else "Male"
                     VoiceGender.UNKNOWN -> {}
                 }
                 out[v.name] = parts.joinToString(" · ")
@@ -113,17 +116,17 @@ object Voices {
     }
 
     /** Second line under a voice: whether it works offline and how good it sounds. */
-    fun details(v: VoiceOption): String {
+    fun details(v: VoiceOption, greek: Boolean = false): String {
         val where = when {
-            !v.installed -> "Download needed"
-            v.needsNetwork -> "Needs internet"
-            else -> "Works offline"
+            !v.installed -> if (greek) "Χρειάζεται λήψη" else "Download needed"
+            v.needsNetwork -> if (greek) "Χρειάζεται internet" else "Needs internet"
+            else -> if (greek) "Λειτουργεί εκτός σύνδεσης" else "Works offline"
         }
         val q = when {
-            v.quality >= 500 -> "Very high quality"
-            v.quality >= 400 -> "High quality"
-            v.quality >= 300 -> "Normal quality"
-            else -> "Basic quality"
+            v.quality >= 500 -> if (greek) "Πολύ υψηλή ποιότητα" else "Very high quality"
+            v.quality >= 400 -> if (greek) "Υψηλή ποιότητα" else "High quality"
+            v.quality >= 300 -> if (greek) "Κανονική ποιότητα" else "Normal quality"
+            else -> if (greek) "Βασική ποιότητα" else "Basic quality"
         }
         return "$where · $q"
     }
@@ -142,12 +145,12 @@ object Voices {
     fun clampPitch(p: Float): Float = p.coerceIn(VoiceSettings.MIN_PITCH, VoiceSettings.MAX_PITCH)
 
     /** Short description of a speed or pitch value for the slider label. */
-    fun describe(value: Float, default: Float, low: String, high: String): String {
+    fun describe(value: Float, default: Float, low: String, high: String, normal: String = "Normal"): String {
         val d = value - default
         return when {
             d < -0.025f -> low
             d > 0.025f -> high
-            else -> "Normal"
+            else -> normal
         }
     }
 

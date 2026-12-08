@@ -67,6 +67,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,6 +76,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.sp
 import com.tempo.planner.core.Commitments
+import com.tempo.planner.R
+import com.tempo.planner.core.BriefState
+import com.tempo.planner.core.Briefing
 import com.tempo.planner.core.DayLine
 import com.tempo.planner.core.Deck
 import com.tempo.planner.core.TileMotion
@@ -96,8 +100,8 @@ import java.util.Locale
 private val HotBg = Color(0xFF22170F)
 private val HotLine = Color(0xFF4A2A18)
 private val CheckLine = Color(0xFF4A4741)
-private val DECK_DATE = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
-private val COVER_DATE = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+private val DECK_DATE get() = DateTimeFormatter.ofPattern("EEEE d MMMM", uiLocale())
+private val COVER_DATE get() = DateTimeFormatter.ofPattern("EEE d MMM", uiLocale())
 
 /** Everything the tiles show, worked out once per change. */
 private class DeckData(
@@ -118,7 +122,8 @@ private class DeckData(
 private fun rememberDeckData(vm: MainViewModel, entries: List<Entry>): DeckData {
     val lists by vm.lists.collectAsState()
     val now = vm.now
-    return remember(entries, lists, now) {
+    val greek = UiLang.greek
+    return remember(entries, lists, now, greek) {
         val today = now.toLocalDate()
         val a = Schedule.agenda(entries, today, today)
         val apptsLeft = a.timed.filter { !it.isDoneOn(today) && it.time!!.isAfter(now.toLocalTime()) }
@@ -130,7 +135,7 @@ private fun rememberDeckData(vm: MainViewModel, entries: List<Entry>): DeckData 
             timed = a.timed,
             left = left,
             total = a.timed.size + a.tasks.size + a.carriedOver.size,
-            todayLine = Deck.todayLine(apptsLeft.size, tasksOpen, a.timed.mapNotNull { it.time }.maxOrNull()),
+            todayLine = Deck.todayLine(apptsLeft.size, tasksOpen, a.timed.mapNotNull { it.time }.maxOrNull(), greek),
             shopping = Lists.inList(lists, Lists.SHOPPING),
             notes = Lists.inList(lists, Lists.NOTES).sortedByDescending { it.createdAt },
             promises = GamePlanner.openPromises(entries).sortedBy { it.date },
@@ -158,11 +163,11 @@ private fun DeckHomeBody(vm: MainViewModel, data: DeckData, orbState: OrbState, 
                         data.now.format(HHMM), color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 30.sp, lineHeight = 34.sp,
                         maxLines = 1,
                     )
-                    TileLabel(data.now.format(DECK_DATE).uppercase())
+                    TileLabel(data.now.format(DECK_DATE).caps())
                 }
                 LangToggle(vm.language, vm::changeLanguage)
-                IconButton(onClick = { vm.openCalendar() }) { Icon(Icons.Filled.DateRange, "Calendar: day, week, month", tint = Tempo.Muted) }
-                IconButton(onClick = { vm.screen = Screen.SETTINGS }) { Icon(Icons.Filled.Settings, "Settings", tint = Tempo.Muted) }
+                IconButton(onClick = { vm.openCalendar() }) { Icon(Icons.Filled.DateRange, tr("Calendar: day, week, month", "Ημερολόγιο: ημέρα, εβδομάδα, μήνας"), tint = Tempo.Muted) }
+                IconButton(onClick = { vm.screen = Screen.SETTINGS }) { Icon(Icons.Filled.Settings, tr("Settings", "Ρυθμίσεις"), tint = Tempo.Muted) }
             }
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 // An empty Birthday tile is left out rather than shown as an empty box.
@@ -179,7 +184,7 @@ private fun DeckHomeBody(vm: MainViewModel, data: DeckData, orbState: OrbState, 
                 vm.headline?.let { h -> HeadlineCard(h) }
                 if (vm.deckLayout.visible.isEmpty()) {
                     Text(
-                        "All tiles are hidden. Settings → Home screen to show them again.", color = Tempo.Muted,
+                        tr("All tiles are hidden. Settings → Home screen to show them again.", "Όλα τα πλακίδια είναι κρυφά. Ρυθμίσεις → Αρχική οθόνη για να εμφανιστούν ξανά."), color = Tempo.Muted,
                         style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(8.dp),
                     )
                 }
@@ -198,7 +203,7 @@ private fun DeckHomeBody(vm: MainViewModel, data: DeckData, orbState: OrbState, 
                 Modifier.weight(1f).heightIn(min = 72.dp).clickable { vm.openQuickAdd() }.padding(start = 22.dp, end = 8.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                Text("Ask or tell Vektor…", color = Tempo.Muted, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tr("Ask or tell Vektor…", "Ρωτήστε ή πείτε στο Vektor…"), color = Tempo.Muted, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             AssistantOrb(size = 60.dp, state = orbState, level = 0f, onClick = onOrb, modifier = Modifier.padding(end = 6.dp))
         }
@@ -225,9 +230,9 @@ private fun DeckCoverBody(vm: MainViewModel, data: DeckData, orbState: OrbState,
                     data.now.format(HHMM) + "  ·  " + data.now.format(COVER_DATE), color = Tempo.Paper, fontFamily = FontFamily.Monospace,
                     style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 6.dp),
                 )
-                IconButton(onClick = vm::newManual, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.Add, "Type an entry", tint = Tempo.Muted) }
-                IconButton(onClick = { vm.screen = Screen.TODAY_LIST }, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.List, "Today's list", tint = Tempo.Muted) }
-                IconButton(onClick = { vm.screen = Screen.SETTINGS }, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.Settings, "Settings", tint = Tempo.Muted) }
+                IconButton(onClick = vm::newManual, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.Add, tr("Type an entry", "Πληκτρολόγηση καταχώρισης"), tint = Tempo.Muted) }
+                IconButton(onClick = { vm.screen = Screen.TODAY_LIST }, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.List, tr("Today's list", "Η λίστα της ημέρας"), tint = Tempo.Muted) }
+                IconButton(onClick = { vm.screen = Screen.SETTINGS }, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.Settings, tr("Settings", "Ρυθμίσεις"), tint = Tempo.Muted) }
             }
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DeckTileView(tiles[0], vm, data, compact = true, Modifier.weight(1f).fillMaxHeight())
@@ -238,7 +243,7 @@ private fun DeckCoverBody(vm: MainViewModel, data: DeckData, orbState: OrbState,
                 Box(
                     Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(22.dp)).background(Tempo.Card)
                         .border(1.dp, Tempo.Line, RoundedCornerShape(22.dp)).clickable(onClick = onOrb)
-                        .semantics { contentDescription = "Talk to Vektor" },
+                        .semantics { contentDescription = tr("Talk to Vektor", "Μιλήστε στο Vektor") },
                     contentAlignment = Alignment.Center,
                 ) {
                     AssistantOrb(size = orb, state = orbState, level = 0f, onClick = onOrb)
@@ -266,9 +271,9 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
                 scene = left?.let { l -> fun DrawScope.(t: Float) { nextLine(l, t) } } ?: fun DrawScope.(t: Float) { nextSheen(t) },
             ) {
                 if (next == null) {
-                    TileLabel("NEXT UP", Tempo.Orange)
-                    TileBig("All clear")
-                    if (!compact) TileSmall("Tap the mic and tell me what's coming up")
+                    TileLabel(tr("NEXT UP", "ΕΠΟΜΕΝΟ"), Tempo.Orange)
+                    TileBig(tr("All clear", "Όλα έτοιμα"))
+                    if (!compact) TileSmall(tr("Tap the mic and tell me what's coming up", "Πατήστε το μικρόφωνο και πείτε μου τι έρχεται"))
                     return@Tile
                 }
                 val (e, at) = next
@@ -276,10 +281,10 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
                 if (TileMotion.nextPulse(toGo)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         BreathingDot(modifier = Modifier.padding(end = 6.dp))
-                        TileLabel("NEXT · " + relative(d.now, at).uppercase(), Tempo.Orange)
+                        TileLabel(tr("NEXT · ", "ΕΠΟΜΕΝΟ · ") + relative(d.now, at).caps(), Tempo.Orange)
                     }
                 } else {
-                    TileLabel("NEXT · " + relative(d.now, at).uppercase(), Tempo.Orange)
+                    TileLabel(tr("NEXT · ", "ΕΠΟΜΕΝΟ · ") + relative(d.now, at).caps(), Tempo.Orange)
                 }
                 Text(
                     e.title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -292,9 +297,9 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
                     val person = Deck.personOf(e.title)
                     if (soon || e.location != null || person != null) {
                         FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (soon) TileButton("Running late", primary = true) { vm.runningLate(e) }
-                            if (e.location != null) TileButton("Directions") { vm.directions(e) }
-                            if (person != null) TileButton("Call") { vm.callAbout(e) }
+                            if (soon) TileButton(tr("Running late", "Αργώ"), primary = true) { vm.runningLate(e) }
+                            if (e.location != null) TileButton(tr("Directions", "Οδηγίες")) { vm.directions(e) }
+                            if (person != null) TileButton(tr("Call", "Κλήση")) { vm.callAbout(e) }
                         }
                     }
                 }
@@ -304,15 +309,15 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
             val f = vm.forecast?.on(today)
             val sky = if (f != null && vm.weatherInBriefing) TileMotion.weatherScene(f, d.now.hour) else null
             Tile(modifier, onClick = vm::weatherToday, scene = sky?.let { k -> fun DrawScope.(t: Float) { weatherScene(k, t, compact) } }) {
-                TileLabel("WEATHER")
+                TileLabel(tr("WEATHER", "ΚΑΙΡΟΣ"))
                 when {
-                    !vm.weatherInBriefing -> { TileBig("Off"); TileSmall("Tap to turn on") }
-                    f == null -> TileSmall("Tap to hear today's weather", maxLines = 3)
+                    !vm.weatherInBriefing -> { TileBig(tr("Off", "Ανενεργό")); TileSmall(tr("Tap to turn on", "Πατήστε για ενεργοποίηση")) }
+                    f == null -> TileSmall(tr("Tap to hear today's weather", "Πατήστε για τον σημερινό καιρό"), maxLines = 3)
                     else -> {
-                        val (big, small) = Deck.weatherTile(f, d.now.hour)
+                        val (big, small) = Deck.weatherTile(f, d.now.hour, UiLang.greek)
                         TileBig(big); TileSmall(small)
                         // Only when downloading again has failed for a while (offline): say how old it is.
-                        vm.forecast?.let { WeatherFreshness.ageLabel(it.fetchedAt, d.now) }?.let { TileSmall(it) }
+                        vm.forecast?.let { WeatherFreshness.ageLabel(it.fetchedAt, d.now, UiLang.greek) }?.let { TileSmall(it) }
                     }
                 }
             }
@@ -320,36 +325,36 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
         DeckTile.TIMER -> TimerTile(vm, compact, modifier)
         DeckTile.TODAY -> {
             Tile(modifier, onClick = { vm.openCalendar(today) }) {
-                TileLabel("TODAY")
-                TileBig(Deck.leftText(d.left, d.total))
+                TileLabel(tr("TODAY", "ΣΗΜΕΡΑ"))
+                TileBig(Deck.leftText(d.left, d.total, UiLang.greek))
                 if (d.todayLine.isNotEmpty()) TileSmall(d.todayLine)
                 if (d.timed.isNotEmpty()) MiniStrip(DayLine.line(d.timed, today, d.now), Modifier.padding(top = 6.dp), glow = true)
             }
         }
         DeckTile.SHOPPING -> {
             Tile(modifier, onClick = { vm.openLists(Lists.SHOPPING) }, scene = fun DrawScope.(t: Float) { basket(t) }) {
-                TileLabel("SHOPPING" + if (d.shopping.isNotEmpty()) " · ${d.shopping.size}" else "")
+                TileLabel(tr("SHOPPING", "ΑΓΟΡΕΣ") + if (d.shopping.isNotEmpty()) " · ${d.shopping.size}" else "")
                 if (d.shopping.isEmpty()) {
-                    TileSmall(if (compact) "Empty" else "Empty. Say “add milk to the shopping list”.", maxLines = 3)
+                    TileSmall(if (compact) tr("Empty", "Άδεια") else tr("Empty. Say “add milk to the shopping list”.", "Άδεια. Πείτε «πρόσθεσε γάλα στη λίστα αγορών»."), maxLines = 3)
                 } else {
                     val show = if (compact) 2 else 3
                     d.shopping.take(show).forEach { item -> TickRow(item.text) { vm.removeListItem(item) } }
-                    if (d.shopping.size > show) TileSmall("+${d.shopping.size - show} more")
+                    if (d.shopping.size > show) TileSmall("+${d.shopping.size - show} " + tr("more", "ακόμα"))
                 }
             }
         }
         DeckTile.PROMISES -> {
             val anyOpen = d.promises.isNotEmpty()
             Tile(modifier, onClick = { vm.screen = Screen.PROMISES }, scene = fun DrawScope.(t: Float) { promiseRing(t, anyOpen) }) {
-                TileLabel("PROMISES" + if (d.promises.isNotEmpty()) " · ${d.promises.size}" else "")
-                if (d.promises.isEmpty()) TileSmall("None open")
+                TileLabel(tr("PROMISES", "ΥΠΟΣΧΕΣΕΙΣ") + if (d.promises.isNotEmpty()) " · ${d.promises.size}" else "")
+                if (d.promises.isEmpty()) TileSmall(tr("None open", "Καμία ανοιχτή"))
                 d.promises.take(if (compact) 1 else 2).forEach { p ->
                     Row(verticalAlignment = Alignment.Top) {
                         // Due today (or overdue): a slowly breathing dot.
                         if (!p.date.isAfter(today)) BreathingDot(modifier = Modifier.padding(top = 8.dp, end = 6.dp))
                         Text(p.title, color = Color.White, style = MaterialTheme.typography.bodyLarge, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis)
                     }
-                    TileSmall(Commitments.due(p.date, today, false))
+                    TileSmall(Commitments.due(p.date, today, UiLang.greek))
                 }
             }
         }
@@ -365,24 +370,47 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
                     null -> null
                 },
             ) {
-                TileLabel("BIRTHDAY")
+                TileLabel(tr("BIRTHDAY", "ΓΕΝΕΘΛΙΑ"))
                 if (b == null) {
-                    TileSmall("None in the next 30 days", maxLines = 2)
+                    TileSmall(tr("None in the next 30 days", "Κανένα τις επόμενες 30 μέρες"), maxLines = 2)
                 } else {
                     Text(
                         b.first.title, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         // Keep the name clear of the cake in the corner (the gift sits in the label row).
                         modifier = Modifier.padding(end = if (party == TileMotion.BirthdayMotion.GIFT || party == null) 0.dp else 44.dp),
                     )
-                    TileSmall(PersonalDates.earlyText(b.second, today))
+                    TileSmall(PersonalDates.earlyText(b.second, today, UiLang.greek))
+                }
+            }
+        }
+        DeckTile.BRIEF -> {
+            // Replay today's morning brief any time; says so when the one at the set time was missed.
+            val state = Briefing.state(vm.briefingEnabled, vm.briefingTime, d.now, vm.briefingHeardAt)
+            val at = vm.briefingTime.format(HHMM)
+            Tile(modifier, hot = state == BriefState.MISSED, onClick = vm::briefing) {
+                TileLabel(
+                    if (state == BriefState.OFF) stringResource(R.string.brief_label) else stringResource(R.string.brief_label_at, at),
+                    if (state == BriefState.MISSED) Tempo.Orange else Tempo.Muted,
+                )
+                when (state) {
+                    BriefState.MISSED -> { TileBig(stringResource(R.string.brief_missed)); TileSmall(stringResource(R.string.brief_tap_now)) }
+                    BriefState.UPCOMING -> { TileBig(stringResource(R.string.brief_upcoming, at)); TileSmall(stringResource(R.string.brief_tap_now)) }
+                    BriefState.HEARD -> {
+                        TileBig(stringResource(R.string.brief_heard, vm.briefingHeardAt!!.format(HHMM)))
+                        TileSmall(stringResource(R.string.brief_tap_again))
+                    }
+                    BriefState.OFF -> { TileBig(stringResource(R.string.brief_off)); TileSmall(stringResource(R.string.brief_off_small)) }
+                }
+                if (!compact && state == BriefState.MISSED) {
+                    Row(Modifier.padding(top = 8.dp)) { TileButton(stringResource(R.string.brief_play), primary = true, onClick = vm::briefing) }
                 }
             }
         }
         DeckTile.NOTES -> {
             Tile(modifier, onClick = { vm.openLists(Lists.NOTES) }) {
-                TileLabel("NOTES" + if (d.notes.isNotEmpty()) " · ${d.notes.size}" else "")
+                TileLabel(tr("NOTES", "ΣΗΜΕΙΩΣΕΙΣ") + if (d.notes.isNotEmpty()) " · ${d.notes.size}" else "")
                 if (d.notes.isEmpty()) {
-                    TileSmall("No notes yet. Say “note: …”", maxLines = 3)
+                    TileSmall(tr("No notes yet. Say “note: …”", "Καμία σημείωση ακόμα. Πείτε «σημείωση: …»"), maxLines = 3)
                 } else {
                     // The newest note types itself in once; the one before it sits under it, dimmer.
                     TypedText(d.notes[0].text, Tempo.Paper, MaterialTheme.typography.bodyMedium, maxLines = if (compact || d.notes.size == 1) 3 else 2)
@@ -412,7 +440,7 @@ private fun TimerTile(vm: MainViewModel, compact: Boolean, modifier: Modifier) {
         // Running: a ring that drains. Waiting: a small stopwatch ticking round.
         scene = ring?.let { r -> fun DrawScope.(t: Float) { timerRing(r, nowMs, compact) } } ?: fun DrawScope.(t: Float) { stopwatch(t) },
     ) {
-        TileLabel("TIMER", if (first != null) Tempo.Orange else Tempo.Muted)
+        TileLabel(tr("TIMER", "ΧΡΟΝΟΜΕΤΡΟ"), if (first != null) Tempo.Orange else Tempo.Muted)
         if (first != null) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -421,17 +449,17 @@ private fun TimerTile(vm: MainViewModel, compact: Boolean, modifier: Modifier) {
                 )
                 // Stopped in the Clock app? Vektor can't see that, so the countdown can be cleared here.
                 IconButton(onClick = { vm.clearTimer(first) }, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Filled.Close, contentDescription = "Clear timer", tint = Tempo.Muted)
+                    Icon(Icons.Filled.Close, contentDescription = tr("Clear timer", "Διαγραφή χρονομέτρου"), tint = Tempo.Muted)
                 }
             }
-            val name = first.label ?: (if (first.seconds >= 60) "${first.seconds / 60} min timer" else "Timer")
+            val name = first.label ?: (if (first.seconds >= 60) tr("${first.seconds / 60} min timer", "Χρονόμετρο ${first.seconds / 60} λεπτών") else tr("Timer", "Χρονόμετρο"))
             TileSmall(name + if (active.size > 1) " · +${active.size - 1}" else "")
         } else {
-            TileSmall(if (compact) "Start:" else "Start one:")
+            TileSmall(if (compact) tr("Start:", "Έναρξη:") else tr("Start one:", "Ξεκινήστε ένα:"))
             // Three equal buttons on one row, so none drops out of sight on a narrow tile.
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 listOf(5, 10, 15).forEach { m ->
-                    TileButton("$m", small = true, description = "$m minute timer", modifier = Modifier.weight(1f)) { vm.startTimer(m) }
+                    TileButton("$m", small = true, description = tr("$m minute timer", "Χρονόμετρο $m λεπτών"), modifier = Modifier.weight(1f)) { vm.startTimer(m) }
                 }
             }
         }
@@ -508,7 +536,7 @@ private fun TickRow(text: String, onTick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 32.dp)
             .clickable(enabled = !ticked) { if (animate) ticked = true else onTick() }
-            .semantics { contentDescription = "Tick off $text" },
+            .semantics { contentDescription = tr("Tick off ", "Ολοκλήρωση: ") + text },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -542,7 +570,7 @@ private fun TickRow(text: String, onTick: () -> Unit) {
 @Composable
 fun DeckSettings(vm: MainViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("HOME SCREEN", style = MaterialTheme.typography.labelSmall, color = Tempo.Orange, modifier = Modifier.padding(start = 4.dp))
+        Text(tr("HOME SCREEN", "ΑΡΧΙΚΗ ΟΘΟΝΗ"), style = MaterialTheme.typography.labelSmall, color = Tempo.Orange, modifier = Modifier.padding(start = 4.dp))
         PremiumCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
@@ -550,9 +578,9 @@ fun DeckSettings(vm: MainViewModel) {
                     modifier = Modifier.fillMaxWidth().clickable { vm.changeDeckHome(!vm.deckHome) }.padding(vertical = 6.dp),
                 ) {
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text("Live tiles (Deck)", style = MaterialTheme.typography.bodyLarge)
+                        Text(tr("Live tiles (Deck)", "Ζωντανά πλακίδια (Deck)"), style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            "Open on a grid of tiles: next up, weather, timer, today, lists, promises, birthdays, notes. Off = open on Day / Week / Month.",
+                            tr("Open on a grid of tiles: next up, weather, timer, today, lists, promises, birthdays, notes. Off = open on Day / Week / Month.", "Άνοιγμα σε πλέγμα πλακιδίων: επόμενο, καιρός, χρονόμετρο, σήμερα, λίστες, υποσχέσεις, γενέθλια, σημειώσεις. Ανενεργό = άνοιγμα σε Ημέρα / Εβδομάδα / Μήνα."),
                             style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted,
                         )
                     }
@@ -567,10 +595,14 @@ fun DeckSettings(vm: MainViewModel) {
                         modifier = Modifier.fillMaxWidth().clickable { vm.changeAnimatedTiles(!vm.animatedTiles) }.padding(vertical = 6.dp),
                     ) {
                         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("Animated tiles", style = MaterialTheme.typography.bodyLarge)
+                            Text(tr("Animated tiles", "Κινούμενα πλακίδια"), style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                "A quiet motion on each tile: the sky on Weather, a draining ring on Timer, a cake before a birthday. " +
-                                    "Only while Vektor is on screen; also off when Android's “Remove animations” is on.",
+                                tr(
+                                    "A quiet motion on each tile: the sky on Weather, a draining ring on Timer, a cake before a birthday. " +
+                                        "Only while Vektor is on screen; also off when Android's “Remove animations” is on.",
+                                    "Μια ήρεμη κίνηση σε κάθε πλακίδιο: ο ουρανός στον Καιρό, ένας δακτύλιος που αδειάζει στο Χρονόμετρο, μια τούρτα πριν από γενέθλια. " +
+                                        "Μόνο όσο το Vektor είναι στην οθόνη· σβήνει επίσης όταν είναι ενεργό το «Κατάργηση κινούμενων εικόνων» του Android.",
+                                ),
                                 style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted,
                             )
                         }
@@ -580,25 +612,25 @@ fun DeckSettings(vm: MainViewModel) {
                         )
                     }
                     HorizontalDivider(color = Tempo.Line, modifier = Modifier.padding(vertical = 4.dp))
-                    Text("Tiles: tick to show, arrows to reorder. The first three that fit go on the cover screen.", style = MaterialTheme.typography.bodySmall, color = Tempo.Muted)
+                    Text(tr("Tiles: tick to show, arrows to reorder. The first three that fit go on the cover screen.", "Πλακίδια: τσεκάρετε για εμφάνιση, βέλη για σειρά. Τα τρία πρώτα που χωράνε μπαίνουν στην εξωτερική οθόνη."), style = MaterialTheme.typography.bodySmall, color = Tempo.Muted)
                     val layout = vm.deckLayout
                     layout.order.forEachIndexed { i, t ->
                         val on = t !in layout.hidden
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                             Row(
                                 Modifier.weight(1f).heightIn(min = 48.dp).clickable { vm.changeDeckLayout(layout.toggle(t)) }
-                                    .semantics { contentDescription = t.title + if (on) ", shown" else ", hidden" },
+                                    .semantics { contentDescription = t.title(UiLang.greek) + if (on) tr(", shown", ", εμφανίζεται") else tr(", hidden", ", κρυφό") },
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 CheckBox(on)
                                 Spacer(Modifier.width(12.dp))
-                                Text(t.title, style = MaterialTheme.typography.bodyLarge, color = if (on) Tempo.Paper else Tempo.Muted)
+                                Text(t.title(UiLang.greek), style = MaterialTheme.typography.bodyLarge, color = if (on) Tempo.Paper else Tempo.Muted)
                             }
                             IconButton(onClick = { vm.changeDeckLayout(layout.move(t, -1)) }, enabled = i > 0) {
-                                Icon(Icons.Filled.KeyboardArrowUp, "Move ${t.title} up", tint = if (i > 0) Tempo.Muted else Tempo.Line)
+                                Icon(Icons.Filled.KeyboardArrowUp, tr("Move ${t.title} up", "${t.titleEl}: πάνω"), tint = if (i > 0) Tempo.Muted else Tempo.Line)
                             }
                             IconButton(onClick = { vm.changeDeckLayout(layout.move(t, 1)) }, enabled = i < layout.order.lastIndex) {
-                                Icon(Icons.Filled.KeyboardArrowDown, "Move ${t.title} down", tint = if (i < layout.order.lastIndex) Tempo.Muted else Tempo.Line)
+                                Icon(Icons.Filled.KeyboardArrowDown, tr("Move ${t.title} down", "${t.titleEl}: κάτω"), tint = if (i < layout.order.lastIndex) Tempo.Muted else Tempo.Line)
                             }
                         }
                     }

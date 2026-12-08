@@ -44,11 +44,11 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val HM = DateTimeFormatter.ofPattern("HH:mm")
-private val SHORT_DAY = DateTimeFormatter.ofPattern("EEE d", Locale.ENGLISH)
+private val SHORT_DAY get() = DateTimeFormatter.ofPattern("EEE d", uiLocale())
 
 /**
  * Quick add: type it like you'd say it, check what Vektor understood, fix it with a tap, save.
- * "More options" opens the full form with everything filled in.
+ * tr("More options", "Περισσότερες επιλογές") opens the full form with everything filled in.
  */
 @Composable
 fun QuickAddContent(
@@ -76,61 +76,61 @@ fun QuickAddContent(
             .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Quick add", style = MaterialTheme.typography.headlineSmall, color = Tempo.Paper)
+        Text(tr("Quick add", "Γρήγορη προσθήκη"), style = MaterialTheme.typography.headlineSmall, color = Tempo.Paper)
         OutlinedTextField(
             value = field,
             onValueChange = { field = it },
-            label = { Text("Type it like you'd say it") },
-            placeholder = { Text("Lunch with Eleni tomorrow 13:30", color = Tempo.Muted) },
+            label = { Text(tr("Type it like you'd say it", "Γράψτε το όπως θα το λέγατε")) },
+            placeholder = { Text(tr("Lunch with Eleni tomorrow 13:30", "Μεσημεριανό με την Ελένη αύριο 13:30"), color = Tempo.Muted) },
             maxLines = 3,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth().focusRequester(focus),
         )
         if (text.isNotBlank()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Understood:", style = MaterialTheme.typography.labelLarge, color = Tempo.Muted, modifier = Modifier.padding(vertical = 3.dp))
+                Text(tr("Understood:", "Κατάλαβα:"), style = MaterialTheme.typography.labelLarge, color = Tempo.Muted, modifier = Modifier.padding(vertical = 3.dp))
                 listOfNotNull(
                     r.draft.title.takeIf { it.isNotBlank() },
                     dayLabel(r.draft.date, today) + if (r.draft.date.isAfter(today.plusDays(1))) "" else " · " + r.draft.date.format(SHORT_DAY),
-                    r.draft.time?.format(HM) ?: "Anytime",
+                    r.draft.time?.format(HM) ?: tr("Anytime", "Χωρίς ώρα"),
                     r.draft.recurrence.takeIf { it != com.tempo.planner.core.Recurrence.NONE }?.name?.lowercase()?.replaceFirstChar { it.titlecase() },
-                    "Promise".takeIf { r.draft.promise },
+                    tr("Promise", "Υπόσχεση").takeIf { r.draft.promise },
                 ).forEach { Tag(it) }
             }
         }
 
-        Label("When")
+        Label(tr("When", "Πότε"))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QuickAdd.dayChips(today).forEach { d ->
                 PillChip(dayLabel(d, today).let { if (d.isAfter(today.plusDays(1))) d.format(SHORT_DAY) else it }, r.draft.date == d, false) {
                     picks = picks.copy(date = d)
                 }
             }
-            PillChip("Other day…", r.draft.date !in QuickAdd.dayChips(today), false) { onMore(r) }
+            PillChip(tr("Other day…", "Άλλη μέρα…"), r.draft.date !in QuickAdd.dayChips(today), false) { onMore(r) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val t = r.draft.time
             if (t != null && t !in QuickAdd.TIME_PRESETS) PillChip(t.format(HM), true, false) {}
             QuickAdd.TIME_PRESETS.forEach { p -> PillChip(p.format(HM), t == p, false) { picks = picks.copy(time = p, anytime = false) } }
-            PillChip("Anytime", t == null, false) { picks = picks.copy(time = null, anytime = true) }
+            PillChip(tr("Anytime", "Χωρίς ώρα"), t == null, false) { picks = picks.copy(time = null, anytime = true) }
         }
         if (r.draft.time != null) {
-            Label("Remind me")
+            Label(tr("Remind me", "Υπενθύμιση"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillChip("Off", r.draft.reminders.isEmpty(), false) { picks = picks.copy(reminders = emptyList()) }
+                PillChip(tr("Off", "Όχι"), r.draft.reminders.isEmpty(), false) { picks = picks.copy(reminders = emptyList()) }
                 QuickAdd.REMINDER_PRESETS.forEach { m ->
-                    val label = when { m >= 1440 -> "${m / 1440} day"; m >= 60 -> "${m / 60} h"; else -> "$m min" }
+                    val label = when { m >= 1440 -> tr("${m / 1440} day", "${m / 1440} μέρα"); m >= 60 -> tr("${m / 60} h", "${m / 60} ώ"); else -> tr("$m min", "$m λεπτά") }
                     PillChip(label, r.draft.reminders == listOf(m), false) { picks = picks.copy(reminders = listOf(m)) }
                 }
             }
         }
         if (r.needsForm && text.isNotBlank() && r.draft.title.isNotBlank()) {
-            Text("One more question in the next step.", style = MaterialTheme.typography.labelMedium, color = Tempo.Orange)
+            Text(tr("One more question in the next step.", "Μία ερώτηση ακόμα στο επόμενο βήμα."), style = MaterialTheme.typography.labelMedium, color = Tempo.Orange)
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(onClick = { onMore(r) }, modifier = Modifier.weight(1f).height(50.dp)) { Text("More options") }
+            OutlinedButton(onClick = { onMore(r) }, modifier = Modifier.weight(1f).height(50.dp)) { Text(tr("More options", "Περισσότερες επιλογές")) }
             Button(onClick = { onSave(r) }, enabled = text.isNotBlank() && r.draft.title.isNotBlank(), modifier = Modifier.weight(1f).height(50.dp)) {
-                Text(if (r.needsForm) "Continue" else "Save")
+                Text(if (r.needsForm) tr("Continue", "Συνέχεια") else tr("Save", "Αποθήκευση"))
             }
         }
     }
@@ -138,7 +138,7 @@ fun QuickAddContent(
 
 @Composable
 private fun Label(t: String) {
-    Text(t.uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted, modifier = Modifier.padding(top = 2.dp))
+    Text(t.caps(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted, modifier = Modifier.padding(top = 2.dp))
 }
 
 @Composable

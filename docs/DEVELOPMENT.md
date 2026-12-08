@@ -5,7 +5,7 @@ Technical notes for working on Vektor. The user-facing guide is the [README](../
 ## Build and release
 - **Pull requests into `main`** run `.github/workflows/check.yml`: unit tests, a debug build and the layout screenshots. No release.
 - **Every push to `main`** runs `.github/workflows/build.yml`: unit tests, a signed release APK and a new GitHub Release *Vektor (build N)*. So only merge to `main` when you want a new version on the phone. Pushes that change only Markdown files or `docs/` (README, screenshots) don't make a release.
-- **Every release** updates `README.md` (new user-facing features) and the README screenshots in `docs/screenshots/` (`deck.png`, `cover.png`, `repeat.png`, `promise.png`, `alert-sounds.png`). They come from the layout screenshots (`main_default` / `cover_default` runs of `deck_home`, `cover_deck`, `overlay_repeat_scope_en`, `form_promise_filled`, `settings_alert_sounds`); run `layout-shots.yml` by hand on the release branch to get them.
+- **Every release** updates `README.md` (new user-facing features) and the README screenshots in `docs/screenshots/` (`deck.png`, `cover.png`, `repeat.png`, `promise.png`, `alert-sounds.png`, `deck-greek.png`, `language.png`). They come from the layout screenshots (`main_default` / `cover_default` runs of `deck_home`, `cover_deck`, `overlay_repeat_scope_en`, `form_promise_filled`, `settings_alert_sounds`, `deck_home_el`, `settings_el`); run `layout-shots.yml` by hand on the release branch to get them.
 - Local build: `./gradlew testDebugUnitTest assembleDebug` (needs the Android SDK). Layout screenshots: add `-PlayoutShots`; the images land in `app/build/reports/paparazzi/`.
 
 ## Signing key (never commit it)

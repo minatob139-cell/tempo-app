@@ -44,7 +44,7 @@ fun NewsCard(news: List<Headline>, loading: Boolean, greek: Boolean) {
         PremiumCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(vertical = 6.dp)) {
                 Text(
-                    "HEADLINES · " + (if (greek) topic.labelEl else topic.label).uppercase(),
+                    (if (greek) "ΕΙΔΗΣΕΙΣ · " else "HEADLINES · ") + (if (greek) topic.labelEl else topic.label).caps(),
                     style = MaterialTheme.typography.labelSmall, color = Tempo.Muted,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
                 )

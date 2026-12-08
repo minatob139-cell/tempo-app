@@ -1,5 +1,6 @@
 package com.tempo.planner.speech
 
+import com.tempo.planner.data.AppLang
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -34,7 +35,10 @@ class Dictation(private val ctx: Context) {
     fun start(language: String, onResult: (String) -> Unit) {
         release()
         if (!isAvailable) {
-            state = State.Failed("No speech service found on this phone. Use quick add, or enable Google voice typing.", false)
+            state = State.Failed(
+                if (AppLang.isGreek(ctx)) "Δεν βρέθηκε υπηρεσία ομιλίας σε αυτό το τηλέφωνο. Χρησιμοποιήστε τη γρήγορη προσθήκη ή ενεργοποιήστε τη φωνητική πληκτρολόγηση Google."
+                else "No speech service found on this phone. Use quick add, or enable Google voice typing.", false,
+            )
             return
         }
         val r = SpeechRecognizer.createSpeechRecognizer(ctx)
@@ -61,7 +65,7 @@ class Dictation(private val ctx: Context) {
                 val text = Heard.final(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull(), lastPartial)
                 release()
                 if (text.isNullOrBlank()) {
-                    state = State.Failed("I didn't catch that. Tap the mic and try again.", true)
+                    state = State.Failed(message(7, AppLang.isGreek(ctx)), true)
                 } else {
                     state = State.Idle
                     onResult(text)
@@ -72,7 +76,7 @@ class Dictation(private val ctx: Context) {
                 release()
                 val heard = Heard.afterError(error, lastPartial)
                 if (heard != null) { state = State.Idle; onResult(heard); return }
-                state = State.Failed(message(error), error != 9)
+                state = State.Failed(message(error, AppLang.isGreek(ctx)), error != 9)
             }
         })
         val tag = languageTag(language)
@@ -116,7 +120,18 @@ class Dictation(private val ctx: Context) {
                 putExtra(RecognizerIntent.EXTRA_PROMPT, if (language == "el") "Πείτε την υπενθύμιση" else "Say your reminder")
             }
 
-        private fun message(code: Int) = when (code) {
+        /** On-screen error text, in the app language. */
+        fun message(code: Int, greek: Boolean): String = if (greek) when (code) {
+            1, 2 -> "Πρόβλημα δικτύου. Ελέγξτε τη σύνδεση ή κατεβάστε τη γλώσσα ομιλίας εκτός σύνδεσης στις ρυθμίσεις Google."
+            3 -> "Σφάλμα μικροφώνου. Δοκιμάστε ξανά."
+            5 -> "Σφάλμα υπηρεσίας ομιλίας. Δοκιμάστε ξανά."
+            6, 7 -> "Δεν το έπιασα. Πατήστε το μικρόφωνο και δοκιμάστε ξανά."
+            8 -> "Η υπηρεσία ομιλίας είναι απασχολημένη. Δοκιμάστε σε λίγο."
+            9 -> "Λείπει η άδεια μικροφώνου. Επιτρέψτε τη στις Ρυθμίσεις → Εφαρμογές → Vektor → Άδειες."
+            11 -> "Η υπηρεσία ομιλίας αποσυνδέθηκε. Δοκιμάστε ξανά."
+            12, 13 -> "Αυτή η γλώσσα δεν υπάρχει στην υπηρεσία ομιλίας σας. Εγκαταστήστε τη από Google → Ρυθμίσεις → Φωνή."
+            else -> "Η αναγνώριση ομιλίας απέτυχε (κωδικός $code). Δοκιμάστε ξανά ή χρησιμοποιήστε τη γρήγορη προσθήκη."
+        } else when (code) {
             1, 2 -> "Network problem. Check your connection, or download the offline speech language in Google settings."
             3 -> "Microphone error. Try again."
             5 -> "Speech service error. Try again."

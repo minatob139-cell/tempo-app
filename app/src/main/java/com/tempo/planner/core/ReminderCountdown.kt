@@ -19,9 +19,9 @@ object ReminderCountdown {
         Duration.between(now, ZonedDateTime.of(date, time, zone).toInstant()).toMinutes()
 
     /** "in 30 min", "in 2 h 5 min", or "on Mon 7 Dec" for a day or more ahead. */
-    fun relative(mins: Long, date: LocalDate): String = when {
-        mins < 60 -> "in $mins min"
-        mins < 24 * 60 -> "in ${mins / 60} h ${mins % 60} min"
-        else -> "on ${date.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH))}"
+    fun relative(mins: Long, date: LocalDate, greek: Boolean = false): String = when {
+        mins < 60 -> if (greek) "σε $mins λεπτά" else "in $mins min"
+        mins < 24 * 60 -> if (greek) "σε ${mins / 60} ώ ${mins % 60} λεπτά" else "in ${mins / 60} h ${mins % 60} min"
+        else -> (if (greek) "" else "on ") + date.format(DateTimeFormatter.ofPattern("EEE d MMM", AppLanguage.locale(greek)))
     }
 }

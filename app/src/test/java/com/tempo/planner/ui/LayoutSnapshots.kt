@@ -240,6 +240,33 @@ class LayoutSnapshots(private val c: Cfg) {
         }
     }
 
+    /** The same screens with Settings → App language set to Ελληνικά (README shows deck_home_el). */
+    @Test
+    fun greek() {
+        if (c.landscape) return
+        paparazzi.unsafeUpdateConfig(deviceConfig = deviceFor(c.h).copy(locale = "el"))
+        val e = deckSample()
+        // Made before switching: a new view-model reads the language from the (empty) settings.
+        // The Deck's view-model comes last: each new view-model reloads the (empty) saved lists.
+        val plain = vm()
+        val day = vm().withView(ViewMode.DAY)
+        val deck = deckVm()
+        UiLang.greek = true
+        try {
+            if (c.cover) {
+                shot("cover_deck_el") { DeckCover(deck, e, OrbState.IDLE) {} }
+            } else {
+                shot("deck_home_el") { DeckHome(deck, e, OrbState.IDLE) {} }
+                shot("home_day_el") { HomeFull(day, sample(), SnackbarHostState(), OrbState.IDLE) {} }
+                shot("settings_el") { SettingsScreen(plain, c.cover, status, voiceUi, {}, {}, {}, {}) }
+                paparazzi.unsafeUpdateConfig(deviceConfig = deviceFor(c.h * 3).copy(locale = "el"))
+                shot("settings_all_el") { SettingsScreen(plain, c.cover, status, voiceUi, {}, {}, {}, {}) }
+            }
+        } finally {
+            UiLang.greek = false
+        }
+    }
+
     /** Every weather scene of the Deck's Weather tile, drawn as a still frame. */
     @Test
     fun weatherScenes() {

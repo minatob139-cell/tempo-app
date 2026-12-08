@@ -89,33 +89,33 @@ import java.util.Locale
 // Formatting
 // =====================================================================
 val HHMM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-private val DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+private val DAY get() = DateTimeFormatter.ofPattern("EEE d MMM", uiLocale())
 
 fun dayLabel(d: LocalDate, today: LocalDate): String = when (d) {
-    today -> "Today"
-    today.plusDays(1) -> "Tomorrow"
-    today.minusDays(1) -> "Yesterday"
+    today -> tr("Today", "Σήμερα")
+    today.plusDays(1) -> tr("Tomorrow", "Αύριο")
+    today.minusDays(1) -> tr("Yesterday", "Χθες")
     else -> d.format(DAY)
 }
 
 fun relative(now: LocalDateTime, at: LocalDateTime): String {
     val m = Duration.between(now, at).toMinutes()
     return when {
-        m < -1 -> "now"
-        m <= 1 -> "now"
-        m < 60 -> "in $m min"
-        m < 12 * 60 -> "in ${m / 60} h" + if (m % 60 != 0L) " ${m % 60} min" else ""
-        at.toLocalDate() == now.toLocalDate().plusDays(1) -> "tomorrow"
+        m < -1 -> tr("now", "τώρα")
+        m <= 1 -> tr("now", "τώρα")
+        m < 60 -> tr("in $m min", "σε $m λεπτά")
+        m < 12 * 60 -> tr("in ${m / 60} h", "σε ${m / 60} ώ") + if (m % 60 != 0L) tr(" ${m % 60} min", " ${m % 60} λεπτά") else ""
+        at.toLocalDate() == now.toLocalDate().plusDays(1) -> tr("tomorrow", "αύριο")
         else -> at.toLocalDate().format(DAY)
     }
 }
 
 fun offsetLabel(min: Int): String = when {
-    min == 0 -> "At start"
-    min % 10080 == 0 -> "${min / 10080} wk"
-    min % 1440 == 0 -> "${min / 1440} day"
-    min % 60 == 0 -> "${min / 60} h"
-    else -> "$min min"
+    min == 0 -> tr("At start", "Στην έναρξη")
+    min % 10080 == 0 -> tr("${min / 10080} wk", "${min / 10080} εβδ")
+    min % 1440 == 0 -> tr("${min / 1440} day", "${min / 1440} ημ")
+    min % 60 == 0 -> tr("${min / 60} h", "${min / 60} ώ")
+    else -> tr("$min min", "$min λεπ")
 }
 
 fun reminderSummary(e: Entry): String? = when {
@@ -124,16 +124,17 @@ fun reminderSummary(e: Entry): String? = when {
     else -> null
 }
 
-fun ordinal(n: Int) = when (n) { 1 -> "1st"; 2 -> "2nd"; 3 -> "3rd"; -1 -> "last"; else -> "${n}th" }
+fun ordinal(n: Int) = if (UiLang.greek) (if (n == -1) "τελευταία" else "${n}η")
+else when (n) { 1 -> "1st"; 2 -> "2nd"; 3 -> "3rd"; -1 -> "last"; else -> "${n}th" }
 
 fun recurrenceLabel(e: Entry): String? = when (e.recurrence) {
     Recurrence.NONE -> null
-    Recurrence.DAILY -> "Daily"
-    Recurrence.WEEKLY -> "Weekly · " + e.effectiveWeekDays.sorted().joinToString(" ") { it.getDisplayName(TextStyle.SHORT, Locale.ENGLISH) }
-    Recurrence.MONTHLY -> "Monthly · " + (e.monthlyWeek?.let { ordinal(it) + " " + e.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH) }
-        ?: "day ${e.date.dayOfMonth}")
-    Recurrence.YEARLY -> "Yearly · " + e.date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)) +
-        (if (e.advanceDays > 0) " · ${e.advanceDays} d before" else "")
+    Recurrence.DAILY -> tr("Daily", "Καθημερινά")
+    Recurrence.WEEKLY -> tr("Weekly · ", "Εβδομαδιαία · ") + e.effectiveWeekDays.sorted().joinToString(" ") { it.getDisplayName(TextStyle.SHORT, uiLocale()) }
+    Recurrence.MONTHLY -> tr("Monthly · ", "Μηνιαία · ") + (e.monthlyWeek?.let { ordinal(it) + " " + e.date.dayOfWeek.getDisplayName(TextStyle.SHORT, uiLocale()) }
+        ?: tr("day ${e.date.dayOfMonth}", "στις ${e.date.dayOfMonth}"))
+    Recurrence.YEARLY -> tr("Yearly · ", "Ετήσια · ") + e.date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", uiLocale())) +
+        (if (e.advanceDays > 0) tr(" · ${e.advanceDays} d before", " · ${e.advanceDays} ημ. πριν") else "")
 }
 
 // =====================================================================
@@ -158,7 +159,7 @@ fun AssistantOrb(size: Dp, state: OrbState, level: Float, onClick: () -> Unit, m
     Box(
         modifier.size(size * 1.6f)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-            .semantics { contentDescription = if (state == OrbState.LISTENING) "Stop listening" else "Talk to Vektor" },
+            .semantics { contentDescription = if (state == OrbState.LISTENING) tr("Stop listening", "Διακοπή ακρόασης") else tr("Talk to Vektor", "Μιλήστε στο Vektor") },
         contentAlignment = Alignment.Center,
     ) {
         // A solid orange button. A thin ring shows it's alive: it grows with your voice while
@@ -200,7 +201,7 @@ fun LangToggle(lang: String, onChange: (String) -> Unit, compact: Boolean = fals
                         .clip(RoundedCornerShape(50))
                         .background(if (sel) Tempo.brand else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
                         .clickable { onChange(code) }
-                        .semantics { contentDescription = if (code == "el") "Speak Greek" else "Speak English" },
+                        .semantics { contentDescription = if (code == "el") tr("Speak Greek", "Ομιλία στα ελληνικά") else tr("Speak English", "Ομιλία στα αγγλικά") },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(label, style = MaterialTheme.typography.labelLarge, color = if (sel) Tempo.OnAccent else Tempo.Muted)
@@ -223,7 +224,7 @@ fun PremiumCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, co
 @Composable
 fun SectionHeader(title: String, count: Int? = null, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title.uppercase(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted)
+        Text(title.caps(), style = MaterialTheme.typography.labelSmall, color = Tempo.Muted)
         if (count != null && count > 0) {
             Spacer(Modifier.width(8.dp))
             Box(Modifier.clip(RoundedCornerShape(50)).background(Tempo.CardHigh).padding(horizontal = 8.dp, vertical = 1.dp)) {
@@ -256,8 +257,8 @@ fun NextUpCard(next: Pair<Entry, LocalDateTime>?, now: LocalDateTime, compact: B
             Column {
                 Text("NEXT UP", style = MaterialTheme.typography.labelSmall, color = Tempo.Cyan)
                 Spacer(Modifier.height(6.dp))
-                Text("You're all clear", style = MaterialTheme.typography.titleLarge, color = Color.White)
-                Text("Tap the orb and tell me what's coming up", style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted)
+                Text(tr("You're all clear", "Δεν έχετε τίποτα"), style = MaterialTheme.typography.titleLarge, color = Color.White)
+                Text(tr("Tap the orb and tell me what's coming up", "Πατήστε τη σφαίρα και πείτε μου τι έρχεται"), style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted)
             }
         } else {
             val (e, at) = next
@@ -308,7 +309,7 @@ fun DayStrip(selected: LocalDate, today: LocalDate, hasEntries: (LocalDate) -> B
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).uppercase(),
+                    d.dayOfWeek.getDisplayName(TextStyle.SHORT, uiLocale()).caps(),
                     style = MaterialTheme.typography.labelSmall, color = if (sel) Tempo.OnAccent else Tempo.Muted,
                     maxLines = 1, softWrap = false,
                 )
@@ -401,7 +402,7 @@ fun RoundCheck(checked: Boolean, onToggle: (Boolean) -> Unit) {
     Box(
         Modifier.size(48.dp).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress); onToggle(!checked)
-        }.semantics { contentDescription = if (checked) "Mark not done" else "Mark done" },
+        }.semantics { contentDescription = if (checked) tr("Mark not done", "Σήμανση ως μη ολοκληρωμένο") else tr("Mark done", "Σήμανση ως ολοκληρωμένο") },
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -458,7 +459,7 @@ fun MiniRow(e: Entry, date: LocalDate, onClick: () -> Unit) {
     ) {
         Box(Modifier.size(7.dp).clip(CircleShape).background(categoryColor(e.category)))
         Spacer(Modifier.width(10.dp))
-        Text(e.time?.format(HHMM) ?: "Task", style = MaterialTheme.typography.labelLarge, color = if (e.time != null) Color.White else Tempo.Muted, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 48.dp).padding(end = 6.dp))
+        Text(e.time?.format(HHMM) ?: tr("Task", "Εργασία"), style = MaterialTheme.typography.labelLarge, color = if (e.time != null) Color.White else Tempo.Muted, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 48.dp).padding(end = 6.dp))
         Text(
             e.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
             textDecoration = if (done) TextDecoration.LineThrough else null, color = if (done) Tempo.Muted else Color.White,
@@ -497,14 +498,14 @@ fun ShowMoreRow(label: String, up: Boolean, onClick: () -> Unit, modifier: Modif
 /** "Show N earlier" above a folded list. Shows nothing when nothing is hidden above. */
 @Composable
 fun <T> FoldTop(fold: com.tempo.planner.core.Fold<T>, onExpand: () -> Unit) {
-    if (fold.hiddenBefore > 0) ShowMoreRow("Show ${fold.hiddenBefore} earlier", up = true, onClick = onExpand)
+    if (fold.hiddenBefore > 0) ShowMoreRow(tr("Show ${fold.hiddenBefore} earlier", "Εμφάνιση ${fold.hiddenBefore} προηγούμενων"), up = true, onClick = onExpand)
 }
 
 /** "Show N more" below a folded list, or "Show less" once it is open. */
 @Composable
 fun <T> FoldBottom(fold: com.tempo.planner.core.Fold<T>, expanded: Boolean, canFold: Boolean, onToggle: () -> Unit) {
     when {
-        fold.hiddenAfter > 0 -> ShowMoreRow("Show ${fold.hiddenAfter} more", up = false, onClick = onToggle)
-        expanded && canFold -> ShowMoreRow("Show less", up = true, onClick = onToggle)
+        fold.hiddenAfter > 0 -> ShowMoreRow(tr("Show ${fold.hiddenAfter} more", "Εμφάνιση ${fold.hiddenAfter} ακόμα"), up = false, onClick = onToggle)
+        expanded && canFold -> ShowMoreRow(tr("Show less", "Λιγότερα"), up = true, onClick = onToggle)
     }
 }

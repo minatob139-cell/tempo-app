@@ -15,7 +15,7 @@ import java.time.LocalTime
 
 /**
  * Every example on the "Voice commands" screen, in English and Greek, must do what the screen says.
- * The routing mirrors MainViewModel.onUtterance: help first, then news, then messages and calls, then the assistant.
+ * The routing mirrors MainViewModel.onUtterance: help first, then the morning brief, then news, then messages and calls, then the assistant.
  */
 class VoiceCommandsTest {
     /** Friday 4 December 2026, 15:00 (afternoon, so "today" still has open items). */
@@ -36,6 +36,7 @@ class VoiceCommandsTest {
 
     private fun route(text: String, greek: Boolean): Any = when {
         VoiceCommands.isHelpRequest(text) -> Check.HELP
+        Briefing.isBriefRequest(text) -> Check.BRIEF
         NewsSpeech.isNewsRequest(text) -> Check.NEWS
         NewsSpeech.isMoreNews(text, afterNews = false) -> Check.MORE_NEWS
         WeatherSpeech.parse(text, now) != null -> WeatherSpeech.parse(text, now)!!
@@ -83,6 +84,7 @@ class VoiceCommandsTest {
             Check.FREE -> answer("Free", "Busy", "Διαθέσιμος", "Κατειλημμένος")
             Check.STILL_OPEN -> answer(Wrap.title(greek))
             Check.BIRTHDAY_QUERY -> answer("Next 30 days", "Επόμενες 30 μέρες")
+            Check.BRIEF -> assertEquals(label, Check.BRIEF, r)
             Check.NEWS -> assertEquals(label, Check.NEWS, r)
             Check.MORE_NEWS -> assertEquals(label, Check.MORE_NEWS, r)
             Check.MORE_AFTER_NEWS -> {
@@ -126,6 +128,7 @@ class VoiceCommandsTest {
         }
         // Only the help examples open help.
         if (ex.check != Check.HELP) assertFalse("$label is caught by help", VoiceCommands.isHelpRequest(text))
+        if (ex.check != Check.BRIEF) assertFalse("$label is caught by the morning brief", Briefing.isBriefRequest(text))
     }
 
     @Test fun everyEnglishExampleWorks() = VoiceCommands.all.forEach { verify(it, greek = false) }

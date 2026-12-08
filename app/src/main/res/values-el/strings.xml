@@ -1,0 +1,16 @@
+<resources>
+    <string name="widget_desc">Το επόμενο ραντεβού και μικρόφωνο για να μιλήσετε στο Vektor</string>
+    <!-- Morning brief tile on the Deck (replay the brief any time) -->
+    <string name="brief_label">ΠΡΩΙΝΗ ΕΝΗΜΕΡΩΣΗ</string>
+    <string name="brief_label_at">ΠΡΩΙΝΗ ΕΝΗΜΕΡΩΣΗ · %1$s</string>
+    <string name="brief_missed">Δεν την ακούσατε</string>
+    <string name="brief_upcoming">Στις %1$s</string>
+    <string name="brief_heard">Ακούστηκε στις %1$s</string>
+    <string name="brief_off">Ακούστε τη μέρα σας</string>
+    <string name="brief_off_small">Καιρός, πλάνο και ειδήσεις</string>
+    <string name="brief_tap_now">Πατήστε για να την ακούσετε</string>
+    <string name="brief_tap_again">Πατήστε για να την ξανακούσετε</string>
+    <string name="brief_play">Ακρόαση</string>
+    <!-- Brief notification button: brings the brief back in 30 minutes -->
+    <string name="brief_later">Αργότερα</string>
+</resources>

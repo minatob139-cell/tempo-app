@@ -39,19 +39,19 @@ fun PromisesScreen(vm: MainViewModel, entries: List<Entry>, compact: Boolean) {
         .sortedByDescending { it.date }.take(10)
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
-            IconButton(onClick = { vm.screen = Screen.HOME }, modifier = Modifier.size(48.dp)) { Icon(Icons.Filled.ArrowBack, "Back") }
-            Text("Promises", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            IconButton(onClick = { vm.screen = Screen.HOME }, modifier = Modifier.size(48.dp)) { Icon(Icons.Filled.ArrowBack, tr("Back", "Πίσω")) }
+            Text(tr("Promises", "Υποσχέσεις"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             NewPromiseButton(compact) { vm.newPromise() }
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            SectionHeader("Open", open.size)
-            if (open.isEmpty()) EmptyHint("No open promises. Tap New promise, or say “I promised Maria the numbers by Thursday”.")
+            SectionHeader(tr("Open", "Ανοιχτές"), open.size)
+            if (open.isEmpty()) EmptyHint(tr("No open promises. Tap New promise, or say “I promised Maria the numbers by Thursday”.", "Καμία ανοιχτή υπόσχεση. Πατήστε Νέα υπόσχεση ή πείτε «υποσχέθηκα στη Μαρία τα νούμερα μέχρι την Πέμπτη»."))
             open.forEach { e -> PromiseRow(vm, e, today, compact) }
             if (kept.isNotEmpty()) {
-                SectionHeader("Kept")
+                SectionHeader(tr("Kept", "Τηρήθηκαν"))
                 kept.forEach { e -> PromiseRow(vm, e, today, compact) }
             }
-            if (!compact) EmptyHint("You get a reminder the day before each deadline, and on the day.", Modifier.padding(top = 12.dp))
+            if (!compact) EmptyHint(tr("You get a reminder the day before each deadline, and on the day.", "Λαμβάνετε υπενθύμιση την προηγούμενη μέρα κάθε προθεσμίας και την ίδια μέρα."), Modifier.padding(top = 12.dp))
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -68,7 +68,7 @@ private fun NewPromiseButton(compact: Boolean, onClick: () -> Unit) {
     ) {
         Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(6.dp))
-        Text(if (compact) "New" else "New promise", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        Text(if (compact) tr("New", "Νέα") else tr("New promise", "Νέα υπόσχεση"), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
     }
 }
 
@@ -76,9 +76,9 @@ private fun NewPromiseButton(compact: Boolean, onClick: () -> Unit) {
 private fun PromiseRow(vm: MainViewModel, e: Entry, today: LocalDate, compact: Boolean) {
     val d = e.date
     val due = when {
-        e.isDoneOn(d) -> "Kept"
-        d.isBefore(today) -> "Overdue since ${dayLabel(d, today)}"
-        else -> "Due ${dayLabel(d, today)}"
+        e.isDoneOn(d) -> tr("Kept", "Τηρήθηκε")
+        d.isBefore(today) -> tr("Overdue since ", "Εκπρόθεσμη από ") + dayLabel(d, today)
+        else -> tr("Due ", "Προθεσμία: ") + dayLabel(d, today)
     }
     SwipeActions(onDone = if (e.isDoneOn(d)) null else ({ vm.setDone(e, d, true) }), onDelete = { vm.swipeDelete(e, d) }) {
         TaskRow(e, d, compact, onToggle = { vm.setDone(e, d, it) }, onClick = { vm.edit(e, d) }, subtitle = due)
