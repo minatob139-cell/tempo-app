@@ -422,6 +422,10 @@ class LayoutSnapshots(private val c: Cfg) {
         shot("settings_alert_sounds") {
             AlertSoundsPage(c.cover)
         }
+        shot("settings_news") {
+            // Default choice: Top stories + Economy, World, 5.
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { NewsSettings(vm(), c.cover) }
+        }
         shot("lock") { LockScreen {} }
         shot("wrap_dialog") {
             val open = listOf(

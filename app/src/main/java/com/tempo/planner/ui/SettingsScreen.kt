@@ -182,50 +182,7 @@ fun SettingsScreen(
                 }
             }
 
-            Section(tr("News in the briefing", "Ειδήσεις στην ενημέρωση")) {
-                val choice = vm.newsChoice
-                SwitchRow(
-                    tr("Top headlines", "Κύριες ειδήσεις"),
-                    tr("${choice.count} headlines with your morning briefing. Tap one to read it in your browser.", "${choice.count} τίτλοι με την πρωινή ενημέρωση. Πατήστε έναν για να τον διαβάσετε στον browser."),
-                    vm.newsEnabled, vm::changeNews,
-                )
-                if (vm.newsEnabled) {
-                    RowDivider()
-                    Label(tr("Topics", "Θέματα"))
-                    Hint(tr("Pick one or more. The headlines are shared between them.", "Επιλέξτε ένα ή περισσότερα. Οι τίτλοι μοιράζονται ανάμεσά τους."))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NewsTopic.values().forEach { t -> PillChip(tr(t.label, t.labelEl), t in choice.topics, compact) { vm.toggleNewsTopic(t) } }
-                    }
-                    Label(tr("From", "Από"))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NewsRegion.values().forEach { r -> PillChip(tr(r.label, r.labelEl), choice.region == r, compact) { vm.changeNewsChoice(choice.copy(region = r)) } }
-                    }
-                    Hint(tr("Greece: Greek outlets, in Greek. World: international outlets, in English.", "Ελλάδα: ελληνικά μέσα, στα ελληνικά. Κόσμος: διεθνή μέσα, στα αγγλικά."))
-                    Label(tr("How many", "Πόσοι τίτλοι"))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NewsChoice.COUNTS.forEach { n -> PillChip("$n", choice.count == n, compact) { vm.changeNewsChoice(choice.copy(count = n)) } }
-                    }
-                    Hint(newsSplitText(choice))
-                    RowDivider()
-                    SwitchRow(
-                        tr("Read headlines aloud", "Ανάγνωση τίτλων"),
-                        tr("Vektor reads them after your schedule when you tap the briefing. Each voice reads the headlines in its own language; the rest stay on screen.", "Το Vektor τους διαβάζει μετά το πρόγραμμά σας όταν πατάτε την ενημέρωση. Κάθε φωνή διαβάζει τους τίτλους στη γλώσσα της· οι υπόλοιποι μένουν στην οθόνη."),
-                        vm.newsSpeak, vm::changeNewsSpeak,
-                    )
-                }
-                RowDivider()
-                val outlets = NewsSources.outletNames(choice).joinToString(", ")
-                Hint(
-                    tr(
-                        "Privacy: Vektor downloads public headline titles only from the outlets you chose ($outlets) " +
-                            "over a secure (HTTPS) connection, at most a few times a day. It sends nothing about you or your schedule, uses no account, cookies or ads, " +
-                            "and downloads text only, never apps or code. Turn this off and Vektor never downloads headlines.",
-                        "Απόρρητο: το Vektor κατεβάζει δημόσιους τίτλους ειδήσεων μόνο από τα μέσα που επιλέξατε ($outlets) " +
-                            "μέσω ασφαλούς σύνδεσης (HTTPS), το πολύ λίγες φορές τη μέρα. Δεν στέλνει τίποτα για εσάς ή το πρόγραμμά σας, δεν χρησιμοποιεί λογαριασμό, cookies ή διαφημίσεις " +
-                            "και κατεβάζει μόνο κείμενο, ποτέ εφαρμογές ή κώδικα. Αν το απενεργοποιήσετε, το Vektor δεν κατεβάζει ποτέ τίτλους.",
-                    ),
-                )
-            }
+            NewsSettings(vm, compact)
 
             ExtrasSettings(vm, compact)
 
@@ -428,6 +385,55 @@ private fun CoverScreenHelp() {
 // ---------------------------------------------------------------------
 // Building blocks
 // ---------------------------------------------------------------------
+
+/** Settings → News in the briefing: on/off, topics, region, how many, read aloud, privacy note. */
+@Composable
+internal fun NewsSettings(vm: MainViewModel, compact: Boolean) {
+    Section(tr("News in the briefing", "Ειδήσεις στην ενημέρωση")) {
+        val choice = vm.newsChoice
+        SwitchRow(
+            tr("Top headlines", "Κύριες ειδήσεις"),
+            tr("${choice.count} headlines with your morning briefing. Tap one to read it in your browser.", "${choice.count} τίτλοι με την πρωινή ενημέρωση. Πατήστε έναν για να τον διαβάσετε στον browser."),
+            vm.newsEnabled, vm::changeNews,
+        )
+        if (vm.newsEnabled) {
+            RowDivider()
+            Label(tr("Topics", "Θέματα"))
+            Hint(tr("Pick one or more. The headlines are shared between them.", "Επιλέξτε ένα ή περισσότερα. Οι τίτλοι μοιράζονται ανάμεσά τους."))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                NewsTopic.values().forEach { t -> PillChip(tr(t.label, t.labelEl), t in choice.topics, compact) { vm.toggleNewsTopic(t) } }
+            }
+            Label(tr("From", "Από"))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                NewsRegion.values().forEach { r -> PillChip(tr(r.label, r.labelEl), choice.region == r, compact) { vm.changeNewsChoice(choice.copy(region = r)) } }
+            }
+            Hint(tr("Greece: Greek outlets, in Greek. World: international outlets, in English.", "Ελλάδα: ελληνικά μέσα, στα ελληνικά. Κόσμος: διεθνή μέσα, στα αγγλικά."))
+            Label(tr("How many", "Πόσοι τίτλοι"))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                NewsChoice.COUNTS.forEach { n -> PillChip("$n", choice.count == n, compact) { vm.changeNewsChoice(choice.copy(count = n)) } }
+            }
+            Hint(newsSplitText(choice))
+            RowDivider()
+            SwitchRow(
+                tr("Read headlines aloud", "Ανάγνωση τίτλων"),
+                tr("Vektor reads them after your schedule when you tap the briefing. Each voice reads the headlines in its own language; the rest stay on screen.", "Το Vektor τους διαβάζει μετά το πρόγραμμά σας όταν πατάτε την ενημέρωση. Κάθε φωνή διαβάζει τους τίτλους στη γλώσσα της· οι υπόλοιποι μένουν στην οθόνη."),
+                vm.newsSpeak, vm::changeNewsSpeak,
+            )
+        }
+        RowDivider()
+        val outlets = NewsSources.outletNames(choice).joinToString(", ")
+        Hint(
+            tr(
+                "Privacy: Vektor downloads public headline titles only from the outlets you chose ($outlets) " +
+                    "over a secure (HTTPS) connection, at most a few times a day. It sends nothing about you or your schedule, uses no account, cookies or ads, " +
+                    "and downloads text only, never apps or code. Turn this off and Vektor never downloads headlines.",
+                "Απόρρητο: το Vektor κατεβάζει δημόσιους τίτλους ειδήσεων μόνο από τα μέσα που επιλέξατε ($outlets) " +
+                    "μέσω ασφαλούς σύνδεσης (HTTPS), το πολύ λίγες φορές τη μέρα. Δεν στέλνει τίποτα για εσάς ή το πρόγραμμά σας, δεν χρησιμοποιεί λογαριασμό, cookies ή διαφημίσεις " +
+                    "και κατεβάζει μόνο κείμενο, ποτέ εφαρμογές ή κώδικα. Αν το απενεργοποιήσετε, το Vektor δεν κατεβάζει ποτέ τίτλους.",
+            ),
+        )
+    }
+}
 
 /** "3 Top stories + 2 Economy" under the count chips. */
 private fun newsSplitText(c: NewsChoice): String =
