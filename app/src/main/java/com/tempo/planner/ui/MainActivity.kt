@@ -334,7 +334,7 @@ fun App(vm: MainViewModel = viewModel()) {
     }
     val onOrb: () -> Unit = {
         when (ds) {
-            is Dictation.State.Listening -> dictation.finish()
+            is Dictation.State.Listening, is Dictation.State.Processing -> dictation.finish()
             else -> { dictation.dismissError(); startVoice() }
         }
     }
