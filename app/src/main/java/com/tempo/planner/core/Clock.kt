@@ -53,6 +53,7 @@ object Clock {
         n = n.replace(Regex("(?:an|one|1) hour and a half|(?:one|1) and a half hours?|1[.,]5 hours?|μιαμιση ωρα|μια ωρα και μιση|1[.,]5 ωρα|μιαμιση"), "90 minutes")
             .replace(Regex("half an hour|half hour|μιση ωρα|μισαωρο"), "30 minutes")
             .replace(Regex("(?:a )?quarter of an hour|a quarter hour|ενα τεταρτο|τεταρτο"), "15 minutes")
+            .replace(Regex("(?:a )?minute and a half|εναμιση λεπτο|εναμισι λεπτο"), "90 seconds")
         var total = 0.0
         var found = false
         run {
@@ -89,6 +90,7 @@ object Clock {
         "me", "up", "hey", "ok", "okay", "vektor", "noon", "midday", "midnight", "this", "can", "you", "could",
         "βαλε", "βαλτε", "ρυθμισε", "κανε", "ενα", "το", "ξυπνητηρι", "συναγερμο", "αφυπνιση", "για", "στισ", "αυριο",
         "σημερα", "πρωι", "απογευμα", "βραδυ", "και", "μιση", "τεταρτο", "παρα", "μου", "παρακαλω", "μ.μ", "π.μ", "μεσημερι",
+        "τισ", "στη", "στην", "τη", "την", "το", "μεσανυχτα",
     )
 
     /** Words that are neither alarm words, a time nor a day. */

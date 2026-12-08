@@ -261,8 +261,8 @@ object VoiceParser {
                 recurrence = Recurrence.MONTHLY; monthlyWeek = ordGr[ord]
                 monthlyAnchor = GR_WD[wd]; b.consume(m); return@run
             }
-            b.find(rx("${B0}(?:on the |every )?(\\d{1,2})(?:st|nd|rd|th)? (?:of )?(?:every|each) month$B1|${B0}(?:every|each) month on the (\\d{1,2})(?:st|nd|rd|th)?$B1|${B0}(?:στισ |καθε )?(\\d{1,2}) (?:του |καθε )μηνα$B1"))?.let { m ->
-                val dom = (m.groupValues[1].ifEmpty { m.groupValues[2] }.ifEmpty { m.groupValues[3] }).toInt()
+            b.find(rx("${B0}(?:on the |every )?(\\d{1,2})(?:st|nd|rd|th)? (?:of )?(?:every|each) month$B1|${B0}(?:every|each) month on the (\\d{1,2})(?:st|nd|rd|th)?$B1|${B0}(?:στισ )?(\\d{1,2}) καθε μηνα$B1|${B0}καθε (\\d{1,2}) (?:του )?μηνα$B1"))?.let { m ->
+                val dom = (m.groupValues[1].ifEmpty { m.groupValues[2] }.ifEmpty { m.groupValues[3] }.ifEmpty { m.groupValues[4] }).toInt()
                 recurrence = Recurrence.MONTHLY; monthlyDay = dom; b.consume(m); return@run
             }
             b.find(rx("${B0}(?:every year|each year|yearly|annually|once a year|καθε χρονο|καθε χρονια|καθε ετοσ|ετησια|μια φορα το χρονο)$B1"))
@@ -271,6 +271,10 @@ object VoiceParser {
                 ?.let { recurrence = Recurrence.MONTHLY; b.consume(it); return@run }
             b.find(rx("${B0}(?:every|each|on) (?:weekday|working day|work day|business day)s?$B1|${B0}καθε εργασιμη(?: μερα)?$B1|${B0}τισ καθημερινεσ$B1"))
                 ?.let { recurrence = Recurrence.WEEKLY; weekDays = weekdaysAll; b.consume(it); return@run }
+            // "every weekend", «κάθε Σαββατοκύριακο» (before the weekdays: «Σαββατοκύριακο» starts with «Σάββατο»)
+            b.find(rx("${B0}(?:every|each|on) weekends?$B1|${B0}καθε σαββατοκυριακο$B1|${B0}τα σαββατοκυριακα$B1"))?.let {
+                recurrence = Recurrence.WEEKLY; weekDays = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY); b.consume(it); return@run
+            }
             b.find(rx("${B0}(?:every|each) ($WD_EN(?:\\s*(?:,|and|&)\\s*$WD_EN)*)"))?.let { m ->
                 recurrence = Recurrence.WEEKLY
                 weekDays = EN_WD.filterKeys { m.value.contains(it) }.values.toSet()
@@ -332,6 +336,15 @@ object VoiceParser {
         run {
             b.find(rx("${B0}in half an hour$B1|${B0}σε μιση ωρα$B1"))?.let {
                 val t = now.plusMinutes(30); date = t.toLocalDate(); time = t.toLocalTime().withSecond(0).withNano(0)
+                b.consume(it); return@run
+            }
+            // "in a quarter of an hour", "in an hour and a half", «σε ένα τέταρτο», «σε μιάμιση ώρα»
+            b.find(rx("${B0}in (?:a )?quarter of an hour$B1|${B0}σε (?:ενα )?τεταρτο$B1"))?.let {
+                val t = now.plusMinutes(15); date = t.toLocalDate(); time = t.toLocalTime().withSecond(0).withNano(0)
+                b.consume(it); return@run
+            }
+            b.find(rx("${B0}in (?:an|one) hour and a half$B1|${B0}σε μιαμιση ωρα$B1|${B0}σε μια ωρα και μιση$B1"))?.let {
+                val t = now.plusMinutes(90); date = t.toLocalDate(); time = t.toLocalTime().withSecond(0).withNano(0)
                 b.consume(it); return@run
             }
             b.find(rx("${B0}in (an|a|$NUMX_EN) (minutes?|mins?|hours?|hrs?)$B1"))?.let { m ->
@@ -409,6 +422,15 @@ object VoiceParser {
             }
             b.find(rx("${B0}next week$B1|${B0}την (?:επομενη|αλλη|ερχομενη) εβδομαδα$B1"))?.let {
                 date = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY)); b.consume(it); return@run
+            }
+            // "on the 15th", «στις 15 του μήνα»: that day this month, or next month once it has passed
+            b.find(rx("${B0}(?:on )?the (\\d{1,2})(?:st|nd|rd|th)$B1(?! (?:floor|time|round|place|step|try|attempt|option|one|of))|${B0}(?:στισ |την )?(\\d{1,2}) (?:του )?μηνα$B1"))?.let { m ->
+                val dom = m.groupValues[1].ifEmpty { m.groupValues[2] }.toInt()
+                val d = (0L..2L).firstNotNullOfOrNull { k ->
+                    val ym = java.time.YearMonth.from(today).plusMonths(k)
+                    if (dom > ym.lengthOfMonth()) null else ym.atDay(dom).takeIf { !it.isBefore(today) }
+                }
+                if (d != null) { date = d; b.consume(m); return@run }
             }
             // weekdays
             val en = b.find(rx("${B0}(?:(this coming|this|next|coming|on) )?$WD_EN$B1"))
@@ -488,20 +510,21 @@ object VoiceParser {
                 hour = h; minute = mm; explicitAmPm = if (m.groupValues[3] == "a") DayPart.AM else DayPart.PM
                 b.consume(m); return@run
             }
+            // half past three / quarter past / quarter to (before "7 pm", so "quarter to 7 pm" is 6:45 pm)
+            b.find(rx("${B0}(?:at )?(half|quarter) (past|to) $NUM_EN(?:$ampm|$B1)"))?.let { m ->
+                val h = num(m.groupValues[3]) ?: return@let
+                if (m.groupValues[1] == "half") { hour = h; minute = 30 }
+                else if (m.groupValues[2] == "past") { hour = h; minute = 15 }
+                else { hour = (h + 11) % 12; if (hour == 0) hour = 12; minute = 45 }
+                if (m.groupValues[4].isNotEmpty()) explicitAmPm = if (m.groupValues[4] == "a") DayPart.AM else DayPart.PM
+                b.consume(m); return@run
+            }
             // 3 pm / three p.m. / 3 thirty pm
             b.find(rx("${B0}(?:at |by |around |from )?$NUM_EN(?: (\\d{2}|thirty|fifteen|forty five|forty-five))?$ampm"))?.let { m ->
                 val h = num(m.groupValues[1]) ?: return@let
                 if (h !in 0..12) return@let
                 hour = h; minute = num(m.groupValues[2].ifEmpty { null }) ?: 0
                 explicitAmPm = if (m.groupValues[3] == "a") DayPart.AM else DayPart.PM
-                b.consume(m); return@run
-            }
-            // half past three / quarter past / quarter to
-            b.find(rx("${B0}(?:at )?(half|quarter) (past|to) $NUM_EN$B1"))?.let { m ->
-                val h = num(m.groupValues[3]) ?: return@let
-                if (m.groupValues[1] == "half") { hour = h; minute = 30 }
-                else if (m.groupValues[2] == "past") { hour = h; minute = 15 }
-                else { hour = (h + 11) % 12; if (hour == 0) hour = 12; minute = 45 }
                 b.consume(m); return@run
             }
             // 9 o'clock
@@ -784,7 +807,7 @@ object VoiceParser {
     private val PREFIXES = listOf(
         // English
         "please", "hey", "ok", "okay", "can you", "could you", "would you", "i want to", "i need to", "i have to",
-        "i must", "make me", "book me", "set me up", "set me", "schedule me", "get me",
+        "i must", "i have got", "i've got", "ive got", "i have", "make me", "book me", "set me up", "set me", "schedule me", "get me",
         "don't forget to", "dont forget to", "remember to", "remind me to", "remind me that",
         "remind me about", "remind me", "set a reminder to", "set a reminder for", "set a reminder", "set up",
         "schedule", "add", "create", "put", "book", "make", "new", "a task to", "a task for", "a task", "task to",
@@ -796,7 +819,7 @@ object VoiceParser {
         "θυμησε μου", "υπενθυμισε μου να", "υπενθυμισε μου", "προγραμματισε", "προσθεσε", "βαλε", "κλεισε",
         "φτιαξε", "καταχωρησε", "σημειωσε", "μια εργασια να", "μια εργασια για", "μια εργασια", "εργασια να",
         "εργασια", "μια υπενθυμιση να", "μια υπενθυμιση για", "μια υπενθυμιση", "υπενθυμιση να",
-        "υπενθυμιση για", "υπενθυμιση", "πρεπει να", "να", "ενα", "μια", "για",
+        "υπενθυμιση για", "υπενθυμιση", "πρεπει να", "εχω", "να", "ενα", "μια", "για",
     ).sortedByDescending { it.length }
 
     private val SUFFIXES = listOf(

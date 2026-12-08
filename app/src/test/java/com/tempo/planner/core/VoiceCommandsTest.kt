@@ -83,6 +83,7 @@ class VoiceCommandsTest {
             Check.WEEK -> answer("This week", "Αυτή την εβδομάδα")
             Check.FREE -> answer("Free", "Busy", "Διαθέσιμος", "Κατειλημμένος")
             Check.STILL_OPEN -> answer(Wrap.title(greek))
+            Check.RECAP -> answer(DayRecap.title(greek))
             Check.BIRTHDAY_QUERY -> answer("Next 30 days", "Επόμενες 30 μέρες")
             Check.BRIEF -> assertEquals(label, Check.BRIEF, r)
             Check.NEWS -> assertEquals(label, Check.NEWS, r)

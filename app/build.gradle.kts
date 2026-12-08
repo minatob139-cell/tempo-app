@@ -13,8 +13,8 @@ android {
         applicationId = "com.tempo.planner"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "0.7.0"
+        versionCode = 14
+        versionName = "0.8.0"
     }
 
     // Optional fixed signing key, supplied by CI from GitHub secrets (never stored in the repo).
