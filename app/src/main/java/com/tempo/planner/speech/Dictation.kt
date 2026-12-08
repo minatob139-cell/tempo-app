@@ -4,12 +4,16 @@ import com.tempo.planner.data.AppLang
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.tempo.planner.core.Endpoint
 import com.tempo.planner.core.Heard
 
 /**
@@ -30,6 +34,35 @@ class Dictation(private val ctx: Context) {
 
     private var recognizer: SpeechRecognizer? = null
 
+    // Watchdog: some speech services keep listening after the user stops talking, so the words
+    // stay on screen until the mic is tapped again. See core/Endpoint.
+    private val handler = Handler(Looper.getMainLooper())
+    private var session = 0
+    private var startedAt = 0L
+    private var lastWordsAt: Long? = null
+    private var stoppedAt: Long? = null
+    private var finishLast: (() -> Unit)? = null
+    private var giveUp: (() -> Unit)? = null
+    private val tick = object : Runnable {
+        override fun run() {
+            if (recognizer == null) return
+            val hasWords = lastWordsAt != null
+            when (Endpoint.next(SystemClock.elapsedRealtime(), startedAt, lastWordsAt, hasWords, stoppedAt)) {
+                Endpoint.Action.NONE -> {}
+                Endpoint.Action.STOP_LISTENING -> stopAndWait()
+                Endpoint.Action.USE_LAST_TEXT -> { finishLast?.invoke(); return }
+                Endpoint.Action.GIVE_UP -> { giveUp?.invoke(); return }
+            }
+            handler.postDelayed(this, TICK_MS)
+        }
+    }
+
+    private fun stopAndWait() {
+        if (stoppedAt == null) stoppedAt = SystemClock.elapsedRealtime()
+        if (state is State.Listening) state = State.Processing
+        runCatching { recognizer?.stopListening() }
+    }
+
     val isAvailable: Boolean get() = SpeechRecognizer.isRecognitionAvailable(ctx)
 
     fun start(language: String, onResult: (String) -> Unit) {
@@ -43,36 +76,49 @@ class Dictation(private val ctx: Context) {
         }
         val r = SpeechRecognizer.createSpeechRecognizer(ctx)
         recognizer = r
+        val mine = ++session
         // The last live text: some phones show "yes" live, then end with "no match" and no final text.
         var lastPartial = ""
+        // Each answer is delivered once: from the service, or from the watchdog, whichever comes first.
+        fun deliver(text: String?) {
+            if (mine != session || recognizer == null) return
+            release()
+            if (text.isNullOrBlank()) {
+                state = State.Failed(message(7, AppLang.isGreek(ctx)), true)
+            } else {
+                state = State.Idle
+                onResult(text)
+            }
+        }
+        finishLast = { deliver(lastPartial) }
+        giveUp = { deliver(null) }
         r.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { state = State.Listening() }
+            override fun onReadyForSpeech(params: Bundle?) { if (mine == session && stoppedAt == null) state = State.Listening() }
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {
                 val s = state
                 if (s is State.Listening) state = s.copy(level = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f))
             }
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() { state = State.Processing }
+            override fun onEndOfSpeech() {
+                if (mine != session) return
+                if (stoppedAt == null) stoppedAt = SystemClock.elapsedRealtime()
+                state = State.Processing
+            }
             override fun onPartialResults(partialResults: Bundle?) {
                 val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                if (mine != session || text.isBlank()) return
+                if (text != lastPartial) lastWordsAt = SystemClock.elapsedRealtime()
+                lastPartial = text
                 val s = state
-                if (text.isNotBlank()) lastPartial = text
-                if (text.isNotBlank()) state = if (s is State.Listening) s.copy(partial = text) else State.Listening(text)
+                if (stoppedAt == null) state = if (s is State.Listening) s.copy(partial = text) else State.Listening(text)
             }
             override fun onEvent(eventType: Int, params: Bundle?) {}
             override fun onResults(results: Bundle?) {
-                val text = Heard.final(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull(), lastPartial)
-                release()
-                if (text.isNullOrBlank()) {
-                    state = State.Failed(message(7, AppLang.isGreek(ctx)), true)
-                } else {
-                    state = State.Idle
-                    onResult(text)
-                }
+                deliver(Heard.final(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull(), lastPartial))
             }
             override fun onError(error: Int) {
-                if (state == State.Idle) return
+                if (mine != session || recognizer == null || state == State.Idle) return
                 release()
                 val heard = Heard.afterError(error, lastPartial)
                 if (heard != null) { state = State.Idle; onResult(heard); return }
@@ -90,11 +136,15 @@ class Dictation(private val ctx: Context) {
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1800L)
         }
         state = State.Listening()
+        startedAt = SystemClock.elapsedRealtime()
+        lastWordsAt = null
+        stoppedAt = null
         r.startListening(intent)
+        handler.postDelayed(tick, TICK_MS)
     }
 
     /** Stop listening and process what was said so far. */
-    fun finish() { recognizer?.stopListening() }
+    fun finish() { if (recognizer != null) stopAndWait() }
 
     fun cancel() {
         recognizer?.cancel()
@@ -105,11 +155,16 @@ class Dictation(private val ctx: Context) {
     fun dismissError() { if (state is State.Failed) state = State.Idle }
 
     fun release() {
+        handler.removeCallbacks(tick)
+        finishLast = null
+        giveUp = null
         recognizer?.let { runCatching { it.destroy() } }
         recognizer = null
     }
 
     companion object {
+        private const val TICK_MS = 250L
+
         fun languageTag(language: String) = if (language == "el") "el-GR" else "en-US"
 
         /** Intent for the system voice dialog (fallback; may ask you to unfold the phone). */
