@@ -315,9 +315,10 @@ private fun DeckTileView(t: DeckTile, vm: MainViewModel, d: DeckData, compact: B
             val nowWeather = vm.forecast?.now(d.now)
             val sky = if (f != null && vm.weatherInBriefing) TileMotion.weatherScene(f, d.now.hour, nowWeather) else null
             Tile(modifier, onClick = vm::weatherToday, scene = sky?.let { k -> fun DrawScope.(t: Float) { weatherScene(k, t, compact) } }) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Box(Modifier.weight(1f)) { TileLabel(tr("WEATHER", "ΚΑΙΡΟΣ")) }
-                    if (vm.weatherInBriefing) WeatherRefreshButton(vm.forecastLoading, vm::refreshWeatherNow)
+                // The refresh button sits right after the label, clear of the sky drawn in the top-right corner.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TileLabel(tr("WEATHER", "ΚΑΙΡΟΣ"))
+                    if (vm.weatherInBriefing) { Spacer(Modifier.width(6.dp)); WeatherRefreshButton(vm.forecastLoading, vm::refreshWeatherNow) }
                 }
                 when {
                     !vm.weatherInBriefing -> { TileBig(tr("Off", "Ανενεργό")); TileSmall(tr("Tap to turn on", "Πατήστε για ενεργοποίηση")) }
@@ -463,11 +464,11 @@ private fun WeatherRefreshButton(loading: Boolean, onClick: () -> Unit) {
         spin.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "turn").value
     } else 0f
     // Takes only a label's height in the row; the 40 dp touch area overflows it (the row keeps its height).
-    Box(Modifier.size(width = 22.dp, height = 14.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(width = 18.dp, height = 14.dp), contentAlignment = Alignment.Center) {
         IconButton(onClick = onClick, enabled = !loading, modifier = Modifier.requiredSize(40.dp)) {
             Icon(
                 Icons.Filled.Refresh, contentDescription = tr("Update weather now", "Ενημέρωση καιρού τώρα"),
-                tint = if (loading) Tempo.Orange else Tempo.Muted, modifier = Modifier.size(18.dp).rotate(turn),
+                tint = if (loading) Tempo.Orange else Tempo.Muted, modifier = Modifier.size(16.dp).rotate(turn),
             )
         }
     }
