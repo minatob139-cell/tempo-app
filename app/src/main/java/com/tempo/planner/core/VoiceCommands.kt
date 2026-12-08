@@ -18,7 +18,10 @@ object VoiceCommands {
         /** The full morning brief again (greeting, weather, game plan, headlines), any time of day. */
         BRIEF(true),
         NEXT(true), DAY(true), WEEK(true), FREE(true),
-        STILL_OPEN(true), BIRTHDAY_QUERY(true), NEWS(true), MORE_NEWS(true),
+        STILL_OPEN(true),
+        /** Evening recap: what you had and did today, what's open, what's tomorrow. */
+        RECAP(true),
+        BIRTHDAY_QUERY(true), NEWS(true), MORE_NEWS(true),
         /** "More" / «κι άλλα»: understood as more news only right after the headlines. */
         MORE_AFTER_NEWS,
         MOVE_ALL, CANCEL, MOVE, DONE, HELP,
@@ -169,8 +172,8 @@ object VoiceCommands {
         ),
         Group(
             "Briefing and news", "Ενημέρωση και ειδήσεις",
-            "Missed the morning brief? Ask for it any time, or tap the Morning brief tile. The game plan is your day in one go: what's first, promises due and gaps.",
-            "Χάσατε την πρωινή ενημέρωση; Ζητήστε την όποτε θέλετε ή πατήστε το πλακίδιο Πρωινή ενημέρωση. Το πλάνο είναι η μέρα σας με μια ματιά: τι είναι πρώτο, υποσχέσεις που λήγουν και κενά.",
+            "Missed the morning brief? Ask for it any time. The game plan is your day in one go: what's first, promises due and gaps.",
+            "Χάσατε την πρωινή ενημέρωση; Ζητήστε την όποτε θέλετε. Το πλάνο είναι η μέρα σας με μια ματιά: τι είναι πρώτο, υποσχέσεις που λήγουν και κενά.",
             listOf(
                 Example("Brief me", "Ενημέρωση", Check.BRIEF),
                 Example("What's my game plan?", "Ποιο είναι το πλάνο;", Check.GAME_PLAN),
@@ -197,9 +200,12 @@ object VoiceCommands {
         ),
         Group(
             "End of the day", "Τέλος της ημέρας",
-            "See what's left and carry it over.",
-            "Δείτε τι έμεινε και μεταφέρετέ το.",
+            "Hear how the day went and what's tomorrow, see what's left and carry it over.",
+            "Ακούστε πώς πήγε η μέρα και τι έχει αύριο, δείτε τι έμεινε και μεταφέρετέ το.",
             listOf(
+                Example("How was my day?", "Πώς πήγε η μέρα μου;", Check.RECAP,
+                    "Appointments, what you did, what's still open, promises and tomorrow. Say yes to move open tasks to tomorrow.",
+                    "Ραντεβού, τι κάνατε, τι έμεινε ανοιχτό, υποσχέσεις και αύριο. Πείτε ναι για να μεταφερθούν οι ανοιχτές εργασίες για αύριο."),
                 Example("What's still open?", "Τι έμεινε;", Check.STILL_OPEN),
                 Example("Move everything to tomorrow", "Μετέφερε τα υπόλοιπα για αύριο", Check.MOVE_ALL),
             ),

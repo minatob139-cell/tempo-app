@@ -229,9 +229,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var briefingTime by mutableStateOf(prefs.briefingTime)
         private set
 
-    /** Last time the brief was played here; with [briefingEnabled] and [briefingTime] it gives the Brief tile's state. */
-    var briefingHeardAt by mutableStateOf(prefs.briefingHeardAt)
-        private set
     var newsEnabled by mutableStateOf(prefs.newsEnabled)
         private set
     var newsSpeak by mutableStateOf(prefs.newsSpeak)
@@ -508,7 +505,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             is Reply.Answer -> {
                 convo = Convo(heard = text, reply = reply.speech, answer = reply)
-                say(reply.speech, greek)
+                // Day recap asked "Shall I move them to tomorrow?": a yes is handled like the end-of-day wrap.
+                // Only when the question was actually spoken, so a later "OK ..." can't move tasks by surprise.
+                val ask = reply.offerMove && readBack
+                if (ask) followUp = FollowUp.ConfirmWrap
+                say(reply.speech, greek, listenAfter = ask)
             }
             is Reply.Act -> {
                 apply(reply.change)
@@ -1153,9 +1154,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Spoken morning game plan: meetings, the big one, free time, tasks and promises due. */
     fun briefing() {
         val now = LocalDateTime.now()
-        // Counts as heard for today: the Brief tile stops saying "missed".
+        // Counts as heard for today: a "Later" brief notification still pending is skipped.
         prefs.briefingHeardAt = now
-        briefingHeardAt = now
         // Heard here, so the brief notification has done its job.
         runCatching { androidx.core.app.NotificationManagerCompat.from(getApplication<Application>()).cancel(com.tempo.planner.reminders.Notifications.BRIEFING_ID) }
         val plan = GamePlanner.build(entries.value, now, greekUi)

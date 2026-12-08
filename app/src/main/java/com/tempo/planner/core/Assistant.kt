@@ -20,7 +20,13 @@ sealed interface Reply {
     data class Create(val parse: ParseResult, override val speech: String) : Reply
 
     /** Answer to a question about the schedule. */
-    data class Answer(val title: String, val lines: List<AnswerLine>, override val speech: String) : Reply
+    data class Answer(
+        val title: String,
+        val lines: List<AnswerLine>,
+        override val speech: String,
+        /** The speech ends with "Shall I move them to tomorrow?": a yes moves today's open tasks (as the end-of-day wrap). */
+        val offerMove: Boolean = false,
+    ) : Reply
 
     /** A change to existing entries (cancel / move / done), with its undo. */
     data class Act(val label: String, val change: Change, val undo: Change, override val speech: String) : Reply
@@ -96,6 +102,11 @@ object Assistant {
             val speech = if (p.clarifications.isNotEmpty()) ReadBack.question(p.clarifications.first(), greek)
             else ReadBack.summary(p.draft, now.toLocalDate(), greek)
             return Reply.Create(p, speech)
+        }
+        // Evening recap: "How was my day?" / «Πώς πήγε η μέρα μου;»
+        if (DayRecap.isRequest(text)) {
+            val r = DayRecap.build(entries, now, greek)
+            return Reply.Answer(DayRecap.title(greek), r.lines, r.speech, offerMove = r.offerMove)
         }
         if (GAME_PLAN.containsMatchIn(n)) {
             val plan = GamePlanner.build(entries, now, greek)

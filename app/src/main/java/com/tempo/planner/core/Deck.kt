@@ -13,8 +13,6 @@ enum class DeckTile(val wide: Boolean, val title: String, val titleEl: String, v
     WEATHER(false, "Weather", "Καιρός"),
     TIMER(false, "Timer", "Χρονόμετρο"),
     TODAY(true, "Today", "Σήμερα"),
-    /** Replay today's morning brief; shows when it was missed. Added in 0.7: joins right after Today. */
-    BRIEF(true, "Morning brief", "Πρωινή ενημέρωση", addedAfter = "TODAY"),
     SHOPPING(false, "Shopping list", "Λίστα αγορών"),
     PROMISES(false, "Promises", "Υποσχέσεις"),
     BIRTHDAY(false, "Birthdays", "Γενέθλια"),
@@ -27,7 +25,10 @@ enum class DeckTile(val wide: Boolean, val title: String, val titleEl: String, v
     val fitsCover: Boolean get() = this != TODAY && this != NOTES
 }
 
-/** Which tiles show, in which order. Saved as "NEXT,WEATHER,-NOTES" (a minus = hidden). */
+/**
+ * Which tiles show, in which order. Saved as "NEXT,WEATHER,-NOTES" (a minus = hidden).
+ * A saved name that is no longer a tile (BRIEF, removed in 0.8) is skipped.
+ */
 data class DeckLayout(val order: List<DeckTile> = DeckTile.values().toList(), val hidden: Set<DeckTile> = emptySet()) {
     val visible: List<DeckTile> get() = order.filter { it !in hidden }
 
