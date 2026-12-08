@@ -132,10 +132,15 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("briefing", true)
         set(v) = sp.edit().putBoolean("briefing", v).apply()
 
-    /** Add top economy and world headlines to the morning briefing (downloads headline titles only). */
+    /** Add headlines to the morning briefing (downloads headline titles only; topics and region in [newsChoice]). */
     var newsEnabled: Boolean
         get() = sp.getBoolean("news", true)
         set(v) = sp.edit().putBoolean("news", v).apply()
+
+    /** Which news topics, from where and how many (Settings → News). Saved as one short string. */
+    var newsChoice: com.tempo.planner.core.NewsChoice
+        get() = com.tempo.planner.core.NewsChoice.decode(sp.getString("newsChoice", null))
+        set(v) = sp.edit().putString("newsChoice", v.encode()).apply()
 
     /** Read the headlines aloud after the schedule. */
     var newsSpeak: Boolean

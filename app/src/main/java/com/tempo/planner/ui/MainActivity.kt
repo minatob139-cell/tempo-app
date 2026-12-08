@@ -54,6 +54,8 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tempo.planner.calls.PhoneCalls
 import com.tempo.planner.data.Prefs
@@ -176,7 +178,9 @@ fun App(vm: MainViewModel = viewModel()) {
     val status = remember(statusTick) { readStatus(ctx) }
 
     DisposableEffect(Unit) { onDispose { dictation.release(); speaker.shutdown() } }
-    LaunchedEffect(Unit) { while (true) { vm.tick(); delay(20_000) } }
+    // Ticks only while the app is on screen, so the hourly weather refresh never runs in the background.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { vm.tick(); delay(20_000) } } }
     // Re-read voices on return, e.g. after downloading one in the phone's speech settings.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { statusTick++; vm.tick(); speaker.refreshVoices(); vm.refreshHeadline(); vm.onResumeExtras(); vm.refreshAppLanguage() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { speaker.stop() }

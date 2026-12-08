@@ -25,11 +25,31 @@ import org.w3c.dom.Node
  */
 
 enum class NewsTopic(val label: String, val labelEl: String) {
+    TOP("Top stories", "Κύριες ειδήσεις"),
     ECONOMY("Economy", "Οικονομία"),
-    WORLD("World", "Κόσμος"),
+    BUSINESS("Business", "Επιχειρήσεις"),
+    SPORT("Sport", "Αθλητικά");
+
+    companion object {
+        /** Saved names; "WORLD" is what the top stories were called before topics could be chosen. */
+        fun parse(name: String?): NewsTopic? = when (name) {
+            "WORLD" -> TOP
+            null -> null
+            else -> values().firstOrNull { it.name == name }
+        }
+    }
 }
 
-data class NewsSource(val name: String, val topic: NewsTopic, val url: String)
+/** Where the headlines come from: Greek outlets (in Greek), international outlets (in English), or both. */
+enum class NewsRegion(val label: String, val labelEl: String) {
+    GREECE("Greece", "Ελλάδα"),
+    WORLD("World", "Κόσμος"),
+    BOTH("Both", "Και τα δύο");
+
+    fun includes(r: NewsRegion) = this == BOTH || this == r
+}
+
+data class NewsSource(val name: String, val topic: NewsTopic, val url: String, val region: NewsRegion = NewsRegion.WORLD)
 
 data class Headline(
     val title: String,
@@ -38,32 +58,128 @@ data class Headline(
     val source: String,
     val topic: NewsTopic,
     val published: Instant? = null,
-)
+) {
+    /** Written in Greek (Greek outlets): read aloud only by the Greek voice. */
+    val greek: Boolean get() = title.count { it in '\u0370'..'\u03FF' || it in '\u1F00'..'\u1FFF' } * 3 >= title.count { it.isLetter() }
+}
+
+/**
+ * What you chose in Settings → News: which topics (one or more, in this order), from where, and how
+ * many headlines in all. The total is shared between the topics, so the spoken brief stays short.
+ */
+data class NewsChoice(
+    val topics: List<NewsTopic> = DEFAULT_TOPICS,
+    val region: NewsRegion = NewsRegion.WORLD,
+    val count: Int = DEFAULT_COUNT,
+) {
+    /** The feeds to download for this choice: only these are contacted. */
+    fun sources(): List<NewsSource> {
+        val chosen = NewsSources.all.filter { it.topic in topics && region.includes(it.region) }
+        if (region != NewsRegion.BOTH) return chosen
+        // Both: Greek and international outlets take turns, so the round-robin pick mixes them.
+        val gr = chosen.filter { it.region == NewsRegion.GREECE }
+        val world = chosen.filter { it.region == NewsRegion.WORLD }
+        return (0 until maxOf(gr.size, world.size)).flatMap { i -> listOfNotNull(gr.getOrNull(i), world.getOrNull(i)) }
+    }
+
+    /** How many headlines each topic gets: [total] shared out in topic order (5 over two topics = 3 + 2). */
+    fun split(total: Int = count): Map<NewsTopic, Int> {
+        if (topics.isEmpty() || total <= 0) return emptyMap()
+        val out = LinkedHashMap<NewsTopic, Int>()
+        topics.forEachIndexed { i, t ->
+            val n = total / topics.size + if (i < total % topics.size) 1 else 0
+            if (n > 0) out[t] = n
+        }
+        return out
+    }
+
+    /** Adds or removes [t]; the last topic can't be removed. New topics go after the ones already chosen. */
+    fun toggle(t: NewsTopic): NewsChoice = when {
+        t !in topics -> copy(topics = topics + t)
+        topics.size == 1 -> this
+        else -> copy(topics = topics - t)
+    }
+
+    /** Same key = same feeds; a change means the saved headlines are downloaded again. */
+    fun key(): String = region.name + ":" + topics.joinToString(",") { it.name }
+
+    fun encode(): String = key() + ":" + count
+
+    companion object {
+        val DEFAULT_TOPICS = listOf(NewsTopic.TOP, NewsTopic.ECONOMY)
+        const val DEFAULT_COUNT = 5
+        val COUNTS = listOf(3, 5, 8)
+
+        /** Reads what [encode] saved; anything unexpected falls back to the defaults. */
+        fun decode(s: String?): NewsChoice {
+            val parts = s?.split(":") ?: return NewsChoice()
+            if (parts.size != 3) return NewsChoice()
+            val region = NewsRegion.values().firstOrNull { it.name == parts[0] } ?: NewsRegion.WORLD
+            val topics = parts[1].split(",").mapNotNull { NewsTopic.parse(it) }.distinct()
+            val count = parts[2].toIntOrNull()?.takeIf { it in COUNTS } ?: DEFAULT_COUNT
+            return NewsChoice(topics.ifEmpty { DEFAULT_TOPICS }, region, count)
+        }
+    }
+}
 
 object NewsSources {
     /**
-     * A balanced mix of established outlets: UK and German public broadcasters, US business and public
-     * radio, a European and a Middle East international channel. Each URL was checked to return a
-     * working feed (December 2026). The order is the order they are picked from.
+     * Established outlets per topic and region. International: UK and German public broadcasters,
+     * US business and public radio, European and Middle East international channels. Greece: the
+     * public broadcaster (ERT), national papers and the main business and sports sites. Each URL
+     * was checked to return a working feed without DTDs (December 2026). The order is the order
+     * they are picked from.
      */
     val all: List<NewsSource> = listOf(
+        // International, in English
+        NewsSource("BBC", NewsTopic.TOP, "https://feeds.bbci.co.uk/news/world/rss.xml"),
+        NewsSource("Al Jazeera", NewsTopic.TOP, "https://www.aljazeera.com/xml/rss/all.xml"),
+        NewsSource("DW", NewsTopic.TOP, "https://rss.dw.com/rdf/rss-en-world"),
+        NewsSource("France 24", NewsTopic.TOP, "https://www.france24.com/en/rss"),
+        NewsSource("NPR", NewsTopic.TOP, "https://feeds.npr.org/1004/rss.xml"),
         NewsSource("BBC", NewsTopic.ECONOMY, "https://feeds.bbci.co.uk/news/business/rss.xml"),
         NewsSource("Financial Times", NewsTopic.ECONOMY, "https://www.ft.com/global-economy?format=rss"),
         NewsSource("CNBC", NewsTopic.ECONOMY, "https://www.cnbc.com/id/20910258/device/rss/rss.html"),
         NewsSource("The Guardian", NewsTopic.ECONOMY, "https://www.theguardian.com/business/economics/rss"),
         NewsSource("DW", NewsTopic.ECONOMY, "https://rss.dw.com/rdf/rss-en-bus"),
-        NewsSource("BBC", NewsTopic.WORLD, "https://feeds.bbci.co.uk/news/world/rss.xml"),
-        NewsSource("Al Jazeera", NewsTopic.WORLD, "https://www.aljazeera.com/xml/rss/all.xml"),
-        NewsSource("DW", NewsTopic.WORLD, "https://rss.dw.com/rdf/rss-en-world"),
-        NewsSource("France 24", NewsTopic.WORLD, "https://www.france24.com/en/rss"),
-        NewsSource("NPR", NewsTopic.WORLD, "https://feeds.npr.org/1004/rss.xml"),
+        NewsSource("CNBC", NewsTopic.BUSINESS, "https://www.cnbc.com/id/10001147/device/rss/rss.html"),
+        NewsSource("The Guardian", NewsTopic.BUSINESS, "https://www.theguardian.com/business/rss"),
+        NewsSource("France 24", NewsTopic.BUSINESS, "https://www.france24.com/en/business-tech/rss"),
+        NewsSource("NPR", NewsTopic.BUSINESS, "https://feeds.npr.org/1006/rss.xml"),
+        NewsSource("BBC Sport", NewsTopic.SPORT, "https://feeds.bbci.co.uk/sport/rss.xml"),
+        NewsSource("The Guardian", NewsTopic.SPORT, "https://www.theguardian.com/sport/rss"),
+        NewsSource("Sky Sports", NewsTopic.SPORT, "https://www.skysports.com/rss/12040"),
+        NewsSource("France 24", NewsTopic.SPORT, "https://www.france24.com/en/sport/rss"),
+        NewsSource("DW", NewsTopic.SPORT, "https://rss.dw.com/rdf/rss-en-sports"),
+        // Greece, in Greek
+        NewsSource("ΕΡΤ", NewsTopic.TOP, "https://www.ertnews.gr/feed/", NewsRegion.GREECE),
+        NewsSource("Καθημερινή", NewsTopic.TOP, "https://feeds.feedburner.com/kathimerini/DJpy", NewsRegion.GREECE),
+        NewsSource("Ναυτεμπορική", NewsTopic.TOP, "https://www.naftemporiki.gr/feed/", NewsRegion.GREECE),
+        NewsSource("Το Βήμα", NewsTopic.TOP, "https://www.tovima.gr/feed/", NewsRegion.GREECE),
+        NewsSource("ΣΚΑΪ", NewsTopic.TOP, "https://www.skai.gr/feed.xml", NewsRegion.GREECE),
+        NewsSource("ΟΤ", NewsTopic.ECONOMY, "https://www.ot.gr/feed/", NewsRegion.GREECE),
+        NewsSource("Το Βήμα", NewsTopic.ECONOMY, "https://www.tovima.gr/category/finance/feed/", NewsRegion.GREECE),
+        NewsSource("in.gr", NewsTopic.ECONOMY, "https://www.in.gr/economy/feed/", NewsRegion.GREECE),
+        NewsSource("newsit", NewsTopic.ECONOMY, "https://www.newsit.gr/category/oikonomia/feed/", NewsRegion.GREECE),
+        NewsSource("Business Daily", NewsTopic.BUSINESS, "https://www.businessdaily.gr/rss.xml", NewsRegion.GREECE),
+        NewsSource("mononews", NewsTopic.BUSINESS, "https://www.mononews.gr/feed", NewsRegion.GREECE),
+        NewsSource("newmoney", NewsTopic.BUSINESS, "https://www.newmoney.gr/feed/", NewsRegion.GREECE),
+        NewsSource("powergame", NewsTopic.BUSINESS, "https://www.powergame.gr/feed/", NewsRegion.GREECE),
+        NewsSource("ΕΡΤ Sports", NewsTopic.SPORT, "https://www.ertsports.gr/feed/", NewsRegion.GREECE),
+        NewsSource("Gazzetta", NewsTopic.SPORT, "https://www.gazzetta.gr/rss", NewsRegion.GREECE),
+        NewsSource("Novasports", NewsTopic.SPORT, "https://www.novasports.gr/feed/", NewsRegion.GREECE),
+        NewsSource("Sportime", NewsTopic.SPORT, "https://sportime.gr/feed", NewsRegion.GREECE),
+        NewsSource("in.gr", NewsTopic.SPORT, "https://www.in.gr/sports/feed/", NewsRegion.GREECE),
     )
 
-    /** The only hosts Tempo will ever connect to. */
+    /** The only hosts Vektor will ever connect to (redirects to any other host are refused). */
     val allowedHosts: Set<String> = all.map { hostOf(it.url)!! }.toSet()
 
     /** Names for the privacy note in Settings. */
     val outletNames: List<String> = all.map { it.name }.distinct()
+
+    /** The outlets a choice can contact (for the privacy note). */
+    fun outletNames(choice: NewsChoice): List<String> = choice.sources().map { it.name }.distinct()
 
     fun allSecure(): Boolean = all.all { it.url.startsWith("https://") }
 
@@ -223,29 +339,39 @@ object NewsParser {
 }
 
 object NewsPicker {
-    /**
-     * Picks [perTopic] headlines per topic, taking each outlet's top story in turn so no single outlet
-     * dominates, skipping repeats and anything older than [maxAge] hours.
-     */
+    /** [perTopic] headlines for every topic (the pool of saved headlines uses this). */
     fun pick(
         all: List<Headline>,
         now: Instant,
         perTopic: Int = 3,
         maxAgeHours: Long = 36,
         exclude: Set<String> = emptySet(),
+    ): List<Headline> = pick(all, now, NewsTopic.values().associateWith { perTopic }, maxAgeHours, exclude)
+
+    /**
+     * Picks headlines per topic as [plan] says (topic -> how many, in that order), taking each
+     * outlet's top story in turn so no single outlet dominates, skipping repeats and anything older
+     * than [maxAgeHours] hours.
+     */
+    fun pick(
+        all: List<Headline>,
+        now: Instant,
+        plan: Map<NewsTopic, Int>,
+        maxAgeHours: Long = 36,
+        exclude: Set<String> = emptySet(),
     ): List<Headline> {
         val oldest = now.minusSeconds(maxAgeHours * 3600)
         val out = ArrayList<Headline>()
-        for (topic in NewsTopic.values()) {
+        val seen = HashSet<String>(exclude)
+        for ((topic, wanted) in plan) {
+            if (wanted <= 0) continue
             val bySource = LinkedHashMap<String, ArrayDeque<Headline>>()
             all.filter { it.topic == topic && (it.published == null || (it.published.isAfter(oldest) && !it.published.isAfter(now.plusSeconds(3600)))) }
                 .forEach { bySource.getOrPut(it.source) { ArrayDeque() }.addLast(it) }
-            val seen = HashSet<String>(exclude)
-            out.forEach { seen += key(it.title) }
             val chosen = ArrayList<Headline>()
-            while (chosen.size < perTopic && bySource.values.any { it.isNotEmpty() }) {
+            while (chosen.size < wanted && bySource.values.any { it.isNotEmpty() }) {
                 for (q in bySource.values) {
-                    if (chosen.size >= perTopic) break
+                    if (chosen.size >= wanted) break
                     while (q.isNotEmpty()) {
                         val h = q.removeFirst()
                         if (seen.add(key(h.title))) { chosen += h; break }
@@ -303,14 +429,21 @@ object NewsSpeech {
             .replace(Regex("[,;:]"), "")
             .replace(Regex("\\s+"), " ")
 
-    /** What Tempo says after the schedule. Headlines are English, so the Greek voice only points to the screen. */
+    /**
+     * What Vektor says after the schedule. Each voice reads the headlines in its own language (Greek
+     * outlets for the Greek voice, international ones for the English voice) and points to the
+     * screen for the rest.
+     */
     fun speech(headlines: List<Headline>, greek: Boolean): String {
         if (headlines.isEmpty()) return ""
-        if (greek) return "Οι τίτλοι ειδήσεων είναι στην οθόνη."
+        val mine = headlines.filter { it.greek == greek }
+        if (mine.isEmpty()) return if (greek) "Οι τίτλοι ειδήσεων είναι στην οθόνη." else "The headlines are on the screen."
         val parts = NewsTopic.values().mapNotNull { t ->
-            val hs = headlines.filter { it.topic == t }
-            if (hs.isEmpty()) null else "${t.label}: " + hs.joinToString(" ") { it.title.trimEnd('.', ' ') + "." }
+            val hs = mine.filter { it.topic == t }
+            if (hs.isEmpty()) null else "${if (greek) t.labelEl else t.label}: " + hs.joinToString(" ") { it.title.trimEnd('.', ' ') + "." }
         }
-        return "Here are the headlines. " + parts.joinToString(" ")
+        val head = if (greek) "Οι τίτλοι ειδήσεων. " else "Here are the headlines. "
+        val rest = if (mine.size < headlines.size) (if (greek) " Περισσότεροι τίτλοι στην οθόνη." else " More headlines are on the screen.") else ""
+        return head + parts.joinToString(" ") + rest
     }
 }

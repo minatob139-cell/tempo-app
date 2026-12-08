@@ -56,7 +56,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.tempo.planner.core.AppLanguage
+import com.tempo.planner.core.NewsChoice
+import com.tempo.planner.core.NewsRegion
 import com.tempo.planner.core.NewsSources
+import com.tempo.planner.core.NewsTopic
 import com.tempo.planner.core.VoiceOption
 import com.tempo.planner.core.VoiceSettings
 import com.tempo.planner.core.Voices
@@ -180,25 +183,46 @@ fun SettingsScreen(
             }
 
             Section(tr("News in the briefing", "Ειδήσεις στην ενημέρωση")) {
+                val choice = vm.newsChoice
                 SwitchRow(
-                    tr("Top headlines", "Κύριες ειδήσεις"), tr("3 economy and 3 world headlines with your morning briefing. Tap one to read it in your browser.", "3 οικονομικοί και 3 διεθνείς τίτλοι με την πρωινή ενημέρωση. Πατήστε έναν για να τον διαβάσετε στον browser."),
+                    tr("Top headlines", "Κύριες ειδήσεις"),
+                    tr("${choice.count} headlines with your morning briefing. Tap one to read it in your browser.", "${choice.count} τίτλοι με την πρωινή ενημέρωση. Πατήστε έναν για να τον διαβάσετε στον browser."),
                     vm.newsEnabled, vm::changeNews,
                 )
                 if (vm.newsEnabled) {
                     RowDivider()
-                    SwitchRow(tr("Read headlines aloud", "Ανάγνωση τίτλων"), tr("Vektor reads them after your schedule when you tap the briefing.", "Το Vektor τους διαβάζει μετά το πρόγραμμά σας όταν πατάτε την ενημέρωση."), vm.newsSpeak, vm::changeNewsSpeak)
+                    Label(tr("Topics", "Θέματα"))
+                    Hint(tr("Pick one or more. The headlines are shared between them.", "Επιλέξτε ένα ή περισσότερα. Οι τίτλοι μοιράζονται ανάμεσά τους."))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NewsTopic.values().forEach { t -> PillChip(tr(t.label, t.labelEl), t in choice.topics, compact) { vm.toggleNewsTopic(t) } }
+                    }
+                    Label(tr("From", "Από"))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NewsRegion.values().forEach { r -> PillChip(tr(r.label, r.labelEl), choice.region == r, compact) { vm.changeNewsChoice(choice.copy(region = r)) } }
+                    }
+                    Hint(tr("Greece: Greek outlets, in Greek. World: international outlets, in English.", "Ελλάδα: ελληνικά μέσα, στα ελληνικά. Κόσμος: διεθνή μέσα, στα αγγλικά."))
+                    Label(tr("How many", "Πόσοι τίτλοι"))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NewsChoice.COUNTS.forEach { n -> PillChip("$n", choice.count == n, compact) { vm.changeNewsChoice(choice.copy(count = n)) } }
+                    }
+                    Hint(newsSplitText(choice))
+                    RowDivider()
+                    SwitchRow(
+                        tr("Read headlines aloud", "Ανάγνωση τίτλων"),
+                        tr("Vektor reads them after your schedule when you tap the briefing. Each voice reads the headlines in its own language; the rest stay on screen.", "Το Vektor τους διαβάζει μετά το πρόγραμμά σας όταν πατάτε την ενημέρωση. Κάθε φωνή διαβάζει τους τίτλους στη γλώσσα της· οι υπόλοιποι μένουν στην οθόνη."),
+                        vm.newsSpeak, vm::changeNewsSpeak,
+                    )
                 }
                 RowDivider()
+                val outlets = NewsSources.outletNames(choice).joinToString(", ")
                 Hint(
                     tr(
-                        "Privacy: this is the only thing Vektor does online. Once a morning it downloads public headline titles from " +
-                            NewsSources.outletNames.joinToString(", ") +
-                            " over a secure (HTTPS) connection. It sends nothing about you or your schedule, uses no account, cookies or ads, " +
-                            "and downloads text only, never apps or code. Turn this off and Vektor never goes online.",
-                        "Απόρρητο: αυτό είναι το μόνο που κάνει το Vektor online. Μία φορά το πρωί κατεβάζει δημόσιους τίτλους ειδήσεων από " +
-                            NewsSources.outletNames.joinToString(", ") +
-                            " μέσω ασφαλούς σύνδεσης (HTTPS). Δεν στέλνει τίποτα για εσάς ή το πρόγραμμά σας, δεν χρησιμοποιεί λογαριασμό, cookies ή διαφημίσεις " +
-                            "και κατεβάζει μόνο κείμενο, ποτέ εφαρμογές ή κώδικα. Αν το απενεργοποιήσετε, το Vektor δεν συνδέεται ποτέ στο internet.",
+                        "Privacy: Vektor downloads public headline titles only from the outlets you chose ($outlets) " +
+                            "over a secure (HTTPS) connection, at most a few times a day. It sends nothing about you or your schedule, uses no account, cookies or ads, " +
+                            "and downloads text only, never apps or code. Turn this off and Vektor never downloads headlines.",
+                        "Απόρρητο: το Vektor κατεβάζει δημόσιους τίτλους ειδήσεων μόνο από τα μέσα που επιλέξατε ($outlets) " +
+                            "μέσω ασφαλούς σύνδεσης (HTTPS), το πολύ λίγες φορές τη μέρα. Δεν στέλνει τίποτα για εσάς ή το πρόγραμμά σας, δεν χρησιμοποιεί λογαριασμό, cookies ή διαφημίσεις " +
+                            "και κατεβάζει μόνο κείμενο, ποτέ εφαρμογές ή κώδικα. Αν το απενεργοποιήσετε, το Vektor δεν κατεβάζει ποτέ τίτλους.",
                     ),
                 )
             }
@@ -404,6 +428,10 @@ private fun CoverScreenHelp() {
 // ---------------------------------------------------------------------
 // Building blocks
 // ---------------------------------------------------------------------
+
+/** "3 Top stories + 2 Economy" under the count chips. */
+private fun newsSplitText(c: NewsChoice): String =
+    c.split().entries.joinToString(" + ") { (t, n) -> "$n " + tr(t.label, t.labelEl) }
 
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {

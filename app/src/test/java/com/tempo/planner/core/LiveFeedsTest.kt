@@ -15,12 +15,12 @@ class LiveFeedsTest {
         NewsSources.all.forEach { src ->
             val bytes = NewsFetcher.download(src.url)
             val items = bytes?.let { NewsParser.parse(it, src) }.orEmpty()
-            println("LIVE ${src.name} ${src.topic}: ${bytes?.size ?: 0} bytes, ${items.size} headlines, ${items.count { it.link != null }} links, ${items.count { it.published != null }} dated; first: ${items.firstOrNull()?.title}")
+            println("LIVE ${src.name} ${src.topic} ${src.region}: ${bytes?.size ?: 0} bytes, ${items.size} headlines, ${items.count { it.link != null }} links, ${items.count { it.published != null }} dated; first: ${items.firstOrNull()?.title}")
             if (items.size < 3) broken += src.url
         }
         val picked = NewsFetcher.fetchHeadlines()
         picked.forEach { println("PICK ${it.topic} · ${it.source} · ${it.title} · ${it.link}") }
         assertTrue("Broken feeds: $broken", broken.isEmpty())
-        assertTrue(picked.size == 6)
+        assertTrue("picked ${picked.size}", picked.size == 3 * NewsTopic.values().size)
     }
 }

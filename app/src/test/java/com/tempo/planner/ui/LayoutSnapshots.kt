@@ -101,7 +101,7 @@ class LayoutSnapshots(private val c: Cfg) {
         /** Sample headline for the Day view's news line (made-up text, no real outlet). */
         val HEADLINE = Headline(
             title = "Winter tourism in Athens reaches a new high as more flights are added for the holidays",
-            link = "https://example.com/story", source = "World news", topic = NewsTopic.WORLD, published = null,
+            link = "https://example.com/story", source = "World news", topic = NewsTopic.TOP, published = null,
         )
 
         fun sample(): List<Entry> {

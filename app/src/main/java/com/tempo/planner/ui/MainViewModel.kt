@@ -33,6 +33,8 @@ import com.tempo.planner.core.Deck
 import com.tempo.planner.core.DeckLayout
 import com.tempo.planner.core.Entry
 import com.tempo.planner.core.Forecast
+import com.tempo.planner.core.NewsChoice
+import com.tempo.planner.core.NewsTopic
 import com.tempo.planner.core.RunningTimer
 import com.tempo.planner.core.Headline
 import com.tempo.planner.core.QuickAdd
@@ -233,6 +235,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var newsSpeak by mutableStateOf(prefs.newsSpeak)
         private set
+    /** Topics, region and number of headlines (Settings → News in the briefing). */
+    var newsChoice by mutableStateOf(prefs.newsChoice)
+        private set
     var voice by mutableStateOf(prefs.voiceSettings)
         private set
 
@@ -325,6 +330,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!b) NewsStore.clear(getApplication())
         refreshHeadline()
     }
+    /**
+     * New topics, region or count. The saved headlines are dropped, so the next briefing or "what's
+     * the news?" downloads from the newly chosen feeds only.
+     */
+    fun changeNewsChoice(c: NewsChoice) {
+        if (c.topics.isEmpty() || c == newsChoice) return
+        newsChoice = c; prefs.newsChoice = c
+        NewsStore.clear(getApplication())
+        refreshHeadline()
+    }
+
+    /** Topic chip tapped: adds or removes it (the last topic stays, so there is always one). */
+    fun toggleNewsTopic(t: NewsTopic) = changeNewsChoice(newsChoice.toggle(t))
+
     /** Top headline for the Day view (News on only). */
     var headline by mutableStateOf<Headline?>(null)
         internal set
@@ -344,7 +363,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val n = LocalDateTime.now()
         if (n.toLocalDate() != now.toLocalDate() && selectedDate == now.toLocalDate()) selectedDate = n.toLocalDate()
         now = n
-        // Keep the weather tile current while the app stays open (no background downloads).
+        // Keep the weather tile current while the app is on screen: every hour (no background downloads;
+        // the activity only ticks while it is started).
         val f = forecast
         if (weatherInBriefing && (f == null || WeatherFreshness.due(f.fetchedAt, n)) &&
             System.currentTimeMillis() - forecastTriedAt >= WeatherFreshness.RETRY_AFTER_MIN * 60_000L
@@ -635,27 +655,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var forecastTriedAt = 0L
-    private var forecastLoading = false
+    /** True while the weather is being downloaded (the refresh button spins). */
+    var forecastLoading by mutableStateOf(false)
+        private set
 
     /**
-     * Loads today's forecast for the weather tile: from the phone when it's under 2 hours old, else
+     * Loads today's forecast for the weather tile: from the phone when it's under an hour old, else
      * downloaded again (online only while Weather is on). Offline, the last forecast stays on the tile.
+     * [force] = the refresh button: download now, and say so if it fails.
      */
-    fun refreshForecast() {
+    fun refreshForecast(force: Boolean = false) {
         val ctx = getApplication<Application>()
         if (!weatherInBriefing || WeatherStore.spot(ctx) == null) { forecast = null; return }
         if (forecastLoading) return
         forecastLoading = true
         forecastTriedAt = System.currentTimeMillis()
+        if (force) WeatherStore.refreshSpot(ctx)
         viewModelScope.launch {
             try {
-                val f = withContext(Dispatchers.IO) { runCatching { WeatherStore.forecast(ctx) }.getOrNull() }
+                val started = LocalDateTime.now().minusSeconds(2)
+                val f = withContext(Dispatchers.IO) { runCatching { WeatherStore.forecast(ctx, force = force) }.getOrNull() }
                 // Keep what's on the tile when the download fails and nothing is cached.
                 if (f != null || forecast?.on(LocalDate.now()) == null) forecast = f
+                if (force && (f == null || f.fetchedAt.isBefore(started))) {
+                    message = UiMessage(ui("Couldn't update the weather. Check your connection.", "Δεν έγινε ενημέρωση του καιρού. Ελέγξτε τη σύνδεση."))
+                }
             } finally {
                 forecastLoading = false
             }
         }
+    }
+
+    /** The weather tile's refresh button: today's weather downloaded now (repeated taps within 30 s reuse it). */
+    fun refreshWeatherNow() {
+        if (!weatherInBriefing) { changeWeatherInBriefing(true); refreshForecast(); return }
+        if (!WeatherFreshness.manualAllowed(forecast?.fetchedAt, LocalDateTime.now())) return
+        refreshForecast(force = true)
     }
 
     /** Tap on the weather tile: today's weather out loud. */
@@ -1181,7 +1216,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Headlines on their own: from the headlines notification, "what's the news?" or "more news".
-     * Each time gives the next 3 + 3 you haven't heard yet (downloaded fresh), and says when there are none.
+     * Each time gives the next headlines (as many as chosen) you haven't heard yet (downloaded fresh), and says when there are none.
      */
     fun news(heard: String = "", speak: Boolean = newsSpeak) {
         val greek = greekUi
@@ -1212,7 +1247,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val news = page?.headlines.orEmpty()
             convo = Convo(heard = heard, reply = reply, news = news)
             lastWasNews = news.isNotEmpty() || page?.nothingNew == true
-            val newsTalk = if (speak) NewsSpeech.speech(news, greek).removePrefix("Here are the headlines. ") else ""
+            val newsTalk = if (speak) NewsSpeech.speech(news, greek).removePrefix("Here are the headlines. ").removePrefix("Οι τίτλοι ειδήσεων. ") else ""
             effect = SpeakEffect(listOf(reply, newsTalk).filter { it.isNotBlank() }.joinToString(" "), greek, listenAfter = false)
         }
     }
@@ -1221,7 +1256,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var lastWasNews = false
 
     /**
-     * The briefing: [base] (your day) plus this morning's 3 + 3 headlines, downloaded if needed
+     * The briefing: [base] (your day) plus this morning's headlines, downloaded if needed
      * (a few seconds at most). If that fails, the rest still works.
      */
     private fun withNews(heard: String, base: String, answer: Reply.Answer?, speakNews: Boolean) {

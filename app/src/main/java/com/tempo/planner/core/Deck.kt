@@ -166,12 +166,12 @@ object Deck {
 
     // ---------- weather ----------
     /**
-     * Big and small line for the weather tile. With the hourly forecast: the temperature for this
-     * hour and the day's range, ("12°", "Cloudy · 9–15°") or ("12°", "Rain from 18:00"). Without it
+     * Big and small line for the weather tile. [now] is the current reading (Forecast.now); without it
+     * the hourly forecast is used. With either: the temperature now and the day's range, ("12°", "Cloudy · 9–15°") or ("12°", "Rain from 18:00"). Without it
      * (an older download): the day's high, ("14°", "Rain from 18:00") or ("21°", "Sunny").
      */
-    fun weatherTile(d: DayForecast, nowHour: Int, greek: Boolean = false): Pair<String, String> {
-        val hour = d.hourAt(nowHour)
+    fun weatherTile(d: DayForecast, nowHour: Int, greek: Boolean = false, now: HourWeather? = null): Pair<String, String> {
+        val hour = now ?: d.hourAt(nowHour)
         val big = "${Math.round(hour?.temp ?: d.max)}°"
         val rain = WeatherSpeech.rainFrom(d, nowHour)
         val small = when {

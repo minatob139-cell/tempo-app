@@ -10,7 +10,7 @@ import java.time.Instant
 
 class NewsTest {
     private val bbc = NewsSource("BBC", NewsTopic.ECONOMY, "https://feeds.bbci.co.uk/news/business/rss.xml")
-    private val dw = NewsSource("DW", NewsTopic.WORLD, "https://rss.dw.com/rdf/rss-en-world")
+    private val dw = NewsSource("DW", NewsTopic.TOP, "https://rss.dw.com/rdf/rss-en-world")
     private val now: Instant = Instant.parse("2026-12-04T07:30:00Z")
 
     private fun b(s: String) = s.toByteArray(Charsets.UTF_8)
@@ -137,7 +137,7 @@ class NewsTest {
 
     @Test fun sourcesAreBalanced() {
         val economy = NewsSources.all.filter { it.topic == NewsTopic.ECONOMY }
-        val world = NewsSources.all.filter { it.topic == NewsTopic.WORLD }
+        val world = NewsSources.all.filter { it.topic == NewsTopic.TOP }
         assertTrue(economy.size >= 3 && world.size >= 3)
         assertTrue(economy.map { it.name }.distinct().size == economy.size)
         assertTrue(world.map { it.name }.distinct().size == world.size)
@@ -152,20 +152,20 @@ class NewsTest {
         val all = listOf(
             h("BBC econ 1", "BBC", NewsTopic.ECONOMY), h("BBC econ 2", "BBC", NewsTopic.ECONOMY), h("BBC econ 3", "BBC", NewsTopic.ECONOMY),
             h("FT econ 1", "FT", NewsTopic.ECONOMY), h("CNBC econ 1", "CNBC", NewsTopic.ECONOMY),
-            h("BBC world 1", "BBC", NewsTopic.WORLD), h("BBC world 2", "BBC", NewsTopic.WORLD),
-            h("AJ world 1", "AJ", NewsTopic.WORLD),
+            h("BBC world 1", "BBC", NewsTopic.TOP), h("BBC world 2", "BBC", NewsTopic.TOP),
+            h("AJ world 1", "AJ", NewsTopic.TOP),
         )
         val p = NewsPicker.pick(all, now)
         assertEquals(listOf("BBC econ 1", "FT econ 1", "CNBC econ 1"), p.filter { it.topic == NewsTopic.ECONOMY }.map { it.title })
-        assertEquals(listOf("BBC world 1", "AJ world 1", "BBC world 2"), p.filter { it.topic == NewsTopic.WORLD }.map { it.title })
+        assertEquals(listOf("BBC world 1", "AJ world 1", "BBC world 2"), p.filter { it.topic == NewsTopic.TOP }.map { it.title })
     }
 
     @Test fun skipsOldStoriesAndRepeats() {
         val all = listOf(
-            h("Old news", "BBC", NewsTopic.WORLD, hoursAgo = 60),
-            h("Ceasefire agreed", "BBC", NewsTopic.WORLD),
-            h("Ceasefire agreed!", "AJ", NewsTopic.WORLD),
-            h("Undated story", "DW", NewsTopic.WORLD, hoursAgo = null),
+            h("Old news", "BBC", NewsTopic.TOP, hoursAgo = 60),
+            h("Ceasefire agreed", "BBC", NewsTopic.TOP),
+            h("Ceasefire agreed!", "AJ", NewsTopic.TOP),
+            h("Undated story", "DW", NewsTopic.TOP, hoursAgo = null),
         )
         assertEquals(listOf("Ceasefire agreed", "Undated story"), NewsPicker.pick(all, now).map { it.title })
     }
@@ -194,19 +194,19 @@ class NewsTest {
 
     @Test fun askingAgainGivesTheNextHeadlinesThenNone() {
         val pool = (1..4).flatMap { i ->
-            listOf(h("BBC econ $i", "BBC", NewsTopic.ECONOMY), h("FT econ $i", "FT", NewsTopic.ECONOMY), h("World $i", "AJ", NewsTopic.WORLD))
+            listOf(h("BBC econ $i", "BBC", NewsTopic.ECONOMY), h("FT econ $i", "FT", NewsTopic.ECONOMY), h("World $i", "AJ", NewsTopic.TOP))
         }
         val given = HashSet<String>()
         fun page() = NewsPicker.pick(pool, now, exclude = given).also { p -> p.forEach { given += NewsPicker.key(it.title) } }.map { it.title }
-        assertEquals(listOf("BBC econ 1", "FT econ 1", "BBC econ 2", "World 1", "World 2", "World 3"), page())
-        assertEquals(listOf("BBC econ 3", "FT econ 2", "BBC econ 4", "World 4"), page())
+        assertEquals(listOf("World 1", "World 2", "World 3", "BBC econ 1", "FT econ 1", "BBC econ 2"), page())
+        assertEquals(listOf("World 4", "BBC econ 3", "FT econ 2", "BBC econ 4"), page())
         assertEquals(listOf("FT econ 3", "FT econ 4"), page())
         assertTrue("nothing new left", page().isEmpty())
     }
 
     @Test fun aRepeatedStoryFromAFreshDownloadCountsAsAlreadyGiven() {
         val given = setOf(NewsPicker.key("Ceasefire agreed"))
-        val fresh = listOf(h("Ceasefire agreed!", "BBC", NewsTopic.WORLD), h("New story", "AJ", NewsTopic.WORLD))
+        val fresh = listOf(h("Ceasefire agreed!", "BBC", NewsTopic.TOP), h("New story", "AJ", NewsTopic.TOP))
         assertEquals(listOf("New story"), NewsPicker.pick(fresh, now, exclude = given).map { it.title })
     }
 
@@ -231,9 +231,88 @@ class NewsTest {
     }
 
     @Test fun speechListsHeadlinesByTopic() {
-        val s = NewsSpeech.speech(listOf(h("Rates held.", "BBC", NewsTopic.ECONOMY), h("Summit ends", "DW", NewsTopic.WORLD)), greek = false)
-        assertEquals("Here are the headlines. Economy: Rates held. World: Summit ends.", s)
+        val s = NewsSpeech.speech(listOf(h("Rates held.", "BBC", NewsTopic.ECONOMY), h("Summit ends", "DW", NewsTopic.TOP)), greek = false)
+        assertEquals("Here are the headlines. Top stories: Summit ends. Economy: Rates held.", s)
         assertEquals("", NewsSpeech.speech(emptyList(), greek = false))
-        assertNotNull(NewsSpeech.speech(listOf(h("x y z", "BBC", NewsTopic.WORLD)), greek = true))
+        assertNotNull(NewsSpeech.speech(listOf(h("x y z", "BBC", NewsTopic.TOP)), greek = true))
+    }
+
+    // ---------------- topics, region and count ----------------
+
+    @Test fun sourcesAreBalancedForEveryTopicAndRegion() {
+        for (topic in NewsTopic.values()) for (region in listOf(NewsRegion.GREECE, NewsRegion.WORLD)) {
+            val list = NewsSources.all.filter { it.topic == topic && it.region == region }
+            assertTrue("$topic $region", list.size >= 4)
+            assertEquals("$topic $region: one feed per outlet", list.size, list.map { it.name }.distinct().size)
+        }
+        assertEquals("no feed listed twice", NewsSources.all.size, NewsSources.all.map { it.url }.distinct().size)
+    }
+
+    @Test fun choiceDownloadsOnlyTheChosenFeeds() {
+        val c = NewsChoice(listOf(NewsTopic.SPORT), NewsRegion.GREECE, 5)
+        val src = c.sources()
+        assertTrue(src.isNotEmpty())
+        assertTrue(src.all { it.topic == NewsTopic.SPORT && it.region == NewsRegion.GREECE })
+        // Both regions: Greek and international outlets take turns.
+        val both = NewsChoice(listOf(NewsTopic.ECONOMY), NewsRegion.BOTH, 5).sources()
+        assertEquals(NewsRegion.GREECE, both[0].region)
+        assertEquals(NewsRegion.WORLD, both[1].region)
+        assertEquals(NewsSources.all.count { it.topic == NewsTopic.ECONOMY }, both.size)
+    }
+
+    @Test fun countIsSharedBetweenTopics() {
+        assertEquals(mapOf(NewsTopic.ECONOMY to 5), NewsChoice(listOf(NewsTopic.ECONOMY), count = 5).split())
+        assertEquals(listOf(NewsTopic.SPORT to 3, NewsTopic.ECONOMY to 2), NewsChoice(listOf(NewsTopic.SPORT, NewsTopic.ECONOMY), count = 5).split().toList())
+        assertEquals(mapOf(NewsTopic.TOP to 1, NewsTopic.ECONOMY to 1, NewsTopic.BUSINESS to 1), NewsChoice(listOf(NewsTopic.TOP, NewsTopic.ECONOMY, NewsTopic.BUSINESS, NewsTopic.SPORT), count = 3).split().filterValues { it > 0 })
+        assertEquals(8, NewsChoice(NewsTopic.values().toList(), count = 8).split().values.sum())
+    }
+
+    @Test fun pickFollowsThePlan() {
+        val all = (1..6).flatMap { i -> listOf(h("Eco A$i", "A", NewsTopic.ECONOMY), h("Eco B$i", "B", NewsTopic.ECONOMY), h("Sport $i", "C", NewsTopic.SPORT)) }
+        val p = NewsPicker.pick(all, now, plan = linkedMapOf(NewsTopic.ECONOMY to 5))
+        assertEquals(listOf("Eco A1", "Eco B1", "Eco A2", "Eco B2", "Eco A3"), p.map { it.title })
+        val two = NewsPicker.pick(all, now, plan = linkedMapOf(NewsTopic.SPORT to 2, NewsTopic.ECONOMY to 1))
+        assertEquals(listOf("Sport 1", "Sport 2", "Eco A1"), two.map { it.title })
+    }
+
+    @Test fun choiceSurvivesSavingAndBadValuesFallBack() {
+        val c = NewsChoice(listOf(NewsTopic.SPORT, NewsTopic.BUSINESS), NewsRegion.BOTH, 8)
+        assertEquals(c, NewsChoice.decode(c.encode()))
+        assertEquals(NewsChoice(), NewsChoice.decode(null))
+        assertEquals(NewsChoice(), NewsChoice.decode("garbage"))
+        assertEquals(NewsChoice.DEFAULT_COUNT, NewsChoice.decode("WORLD:SPORT:99").count)
+        assertEquals(NewsChoice.DEFAULT_TOPICS, NewsChoice.decode("GREECE:NOPE:5").topics)
+        // Headlines saved before topics existed called the top stories "WORLD".
+        assertEquals(NewsTopic.TOP, NewsTopic.parse("WORLD"))
+    }
+
+    @Test fun toggleKeepsAtLeastOneTopic() {
+        val one = NewsChoice(listOf(NewsTopic.ECONOMY))
+        assertEquals(one, one.toggle(NewsTopic.ECONOMY))
+        val two = one.toggle(NewsTopic.SPORT)
+        assertEquals(listOf(NewsTopic.ECONOMY, NewsTopic.SPORT), two.topics)
+        assertEquals(listOf(NewsTopic.SPORT), two.toggle(NewsTopic.ECONOMY).topics)
+    }
+
+    @Test fun eachVoiceReadsHeadlinesInItsOwnLanguage() {
+        val mixed = listOf(
+            h("Χρηματιστήριο: Άνοδος στο ταμπλό", "ΟΤ", NewsTopic.ECONOMY),
+            h("Rates held", "BBC", NewsTopic.ECONOMY),
+        )
+        assertTrue(mixed[0].greek)
+        assertFalse(mixed[1].greek)
+        assertTrue(h("ΔΕΗ: Νέα τιμολόγια από 1η Ιανουαρίου για 2026", "x", NewsTopic.TOP).greek)
+        val en = NewsSpeech.speech(mixed, greek = false)
+        assertEquals("Here are the headlines. Economy: Rates held. More headlines are on the screen.", en)
+        val el = NewsSpeech.speech(mixed, greek = true)
+        assertEquals("Οι τίτλοι ειδήσεων. Οικονομία: Χρηματιστήριο: Άνοδος στο ταμπλό. Περισσότεροι τίτλοι στην οθόνη.", el)
+        assertEquals("The headlines are on the screen.", NewsSpeech.speech(mixed.take(1), greek = false))
+    }
+
+    @Test fun greekFeedsAreAllowedAndSecure() {
+        NewsSources.all.filter { it.region == NewsRegion.GREECE }.forEach {
+            assertTrue(it.url, it.url.startsWith("https://"))
+            assertTrue(it.url, NewsSources.isAllowedFeedUrl(it.url))
+        }
     }
 }

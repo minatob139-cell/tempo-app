@@ -91,7 +91,7 @@ object Notifications {
         val ch = channel(ctx, AlertKind.BRIEFING)
         val style = NotificationCompat.InboxStyle()
         val gr = greek(ctx)
-        headlines.take(6).forEach { h -> style.addLine("${if (gr) h.topic.labelEl else h.topic.label} · ${h.title}") }
+        headlines.take(8).forEach { h -> style.addLine("${if (gr) h.topic.labelEl else h.topic.label} · ${h.title}") }
         val text = headlines.first().title
         val n = NotificationCompat.Builder(ctx, ch)
             .setSmallIcon(R.drawable.ic_notification)

@@ -10,9 +10,9 @@ object TileMotion {
     /** Wind from this speed (km/h) shows the wind scene when the sky is otherwise dry. */
     const val WINDY_KMH = 30.0
 
-    /** From the forecast for this hour: the sky right now. Rain expected this hour wins over a dry code. */
-    fun weatherScene(d: DayForecast, hour: Int): WeatherScene {
-        val h = d.hourAt(hour)
+    /** The sky right now: the current reading [now] if given, else this hour's forecast. Rain expected this hour wins over a dry code. */
+    fun weatherScene(d: DayForecast, hour: Int, now: HourWeather? = null): WeatherScene {
+        val h = now ?: d.hourAt(hour)
         val code = h?.code ?: d.code
         val night = hour >= 18 || hour < 7
         val wetNow = hour in d.wetHours
