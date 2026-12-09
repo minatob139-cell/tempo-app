@@ -65,6 +65,16 @@ class SmartPrefs(ctx: Context) {
         get() = sp.getLong("lastCarOffer", 0L)
         set(v) = sp.edit().putLong("lastCarOffer", v).apply()
 
+    /** Android Auto: show Vektor (Today list + mic) on the car screen. On by default. */
+    var autoEnabled: Boolean
+        get() = sp.getBoolean("autoScreen", true)
+        set(v) = sp.edit().putBoolean("autoScreen", v).apply()
+
+    /** Android Auto: say reminders through the car speakers when they fire. On by default. */
+    var autoSpeak: Boolean
+        get() = sp.getBoolean("autoSpeak", true)
+        set(v) = sp.edit().putBoolean("autoSpeak", v).apply()
+
     /** Early reminder for birthdays and anniversaries, in days. */
     var personalLeadDays: Int
         get() = sp.getInt("personalLead", PersonalDates.DEFAULT_LEAD_DAYS)

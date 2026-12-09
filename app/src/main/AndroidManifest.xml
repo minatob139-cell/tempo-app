@@ -47,6 +47,8 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- Android Auto's connection state (is the phone in the car?), for spoken reminders. -->
+        <provider android:authorities="androidx.car.app.connection" />
     </queries>
 
     <application
@@ -106,6 +108,22 @@
             android:name=".reminders.CarReadService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Android Auto: Vektor's car screen (Today list, mic). Only Android Auto can open it. -->
+        <service
+            android:name=".car.VektorCarService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.IOT" />
+            </intent-filter>
+        </service>
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <meta-data
+            android:name="androidx.car.app.minCarApiLevel"
+            android:value="1" />
 
         <receiver
             android:name=".location.GeofenceReceiver"

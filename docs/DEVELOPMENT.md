@@ -5,7 +5,7 @@ Technical notes for working on Vektor. The user-facing guide is the [README](../
 ## Build and release
 - **Pull requests into `main`** run `.github/workflows/check.yml`: unit tests, a debug build and the layout screenshots. No release.
 - **Every push to `main`** runs `.github/workflows/build.yml`: unit tests, a signed release APK and a new GitHub Release *Vektor (build N)*. So only merge to `main` when you want a new version on the phone. Pushes that change only Markdown files or `docs/` (README, screenshots) don't make a release.
-- **Every release** updates `README.md` (new user-facing features) and the README screenshots in `docs/screenshots/` (`deck.png`, `cover.png`, `repeat.png`, `promise.png`, `alert-sounds.png`, `deck-greek.png`, `language.png`, `settings.png`, `add.png`). They come from the layout screenshots (`main_default` / `cover_default` runs of `deck_home`, `cover_deck`, `overlay_repeat_scope_en`, `form_promise_filled`, `settings_alert_sounds`, `deck_home_el`, `settings_el`, `settings_menu`, `add_menu`); run `layout-shots.yml` by hand on the release branch to get them.
+- **Every release** updates `README.md` (new user-facing features) and the README screenshots in `docs/screenshots/` (`deck.png`, `cover.png`, `repeat.png`, `promise.png`, `alert-sounds.png`, `deck-greek.png`, `language.png`, `settings.png`, `add.png`, `welcome.png`, `whats-new.png`, `wide.png`). They come from the layout screenshots (`main_default` / `cover_default` runs of `deck_home`, `cover_deck`, `overlay_repeat_scope_en`, `form_promise_filled`, `settings_alert_sounds`, `deck_home_el`, `settings_el`, `settings_menu`, `add_menu`, `intro_welcome_1`, `intro_whats_new`; `wide.png` is `deck_home` in the `wide_fold` config); run `layout-shots.yml` by hand on the release branch to get them.
 - Local build: `./gradlew testDebugUnitTest assembleDebug` (needs the Android SDK). Layout screenshots: add `-PlayoutShots`; the images land in `app/build/reports/paparazzi/`.
 
 ## Signing key (never commit it)
@@ -32,12 +32,15 @@ app/src/main/java/com/tempo/planner/
   speech/     Dictation (in-app speech recognition), Speaker (text-to-speech)
   ui/         MainActivity, MainViewModel, Screens (main, cover, assistant), SettingsScreen,
               EntryForm, Components, ExtrasUi (Lists screen, weather/places/birthdays settings, permissions, Clock app), DayTimeline, DayExtras, QuickAddSheet, SwipeRow, NewsCard, PromisesScreen, SmartModesUi, BackupUi, AppLock, Theme
+  car/        Android Auto: VektorCarService/Session, CarScreens (Today, entry, voice), CarListener (car mic), CarLink (spoken reminders)
   widget/     TempoWidget (next appointment + mic)
 app/src/test/ Unit tests for core and data, plus LayoutSnapshots (screens at Flip6 sizes)
 ```
 Rule of thumb: new behaviour goes into `core/` with tests in `app/src/test`.
 
 Repeats: cancelling or changing one occurrence goes through `core/Series.kt` (scope THIS / FOLLOWING / ALL, each with its undo). "This and the following" ends the series with `Entry.until` (stored as `"until"` in EntryJson; entries and backups without it have no end) and, for a change, starts a new series from that day. Voice asks with `Reply.AskScope` unless the scope is said in the command.
+
+Welcome and What's new: `core/Intro.kt`. `Intro.decide()` picks what shows when the app opens: the welcome cards on a new install (installed, not updated, and no entries yet), the What's new card after an update, nothing otherwise. The versionCode whose card was last closed is kept in `introSeenVersion` (device-only, not in backups). The welcome examples come from `VoiceCommands`, so `VoiceCommandsTest` checks them. **With every release that has something to tell, add a `ReleaseNotes` entry at the top of `Intro.releases`** (its versionCode as in `app/build.gradle.kts`, a few short lines in English and Greek); `IntroTest` checks the list. Not shown when the app is opened for a voice command or from a notification; the notification permission is asked after the welcome cards close.
 
 New voice command? Add an example to `core/VoiceCommands.kt` (the in-app *Voice commands* list). `VoiceCommandsTest` checks that every example, in English and Greek, reaches the right intent, and fails if a command type has no example.
 
@@ -51,6 +54,15 @@ The layout is checked on the Flip6's tall main screen (about 393 × 960 dp) and 
 - On the cover screen the Type, mic and Today buttons always stay on screen; with very large fonts, Today shows just the count.
 - The Day view's day strip (DayTimeline, geometry in core/DayLine) is short, so it shows in landscape too. The news line uses NewsStore.top(): saved headlines, downloaded again at most every 2 hours, News on only.
 - Half-folded (Flex mode), the screen keeps its normal layout; the mic and the Add / EN-ΕΛ bar sit on the lower half, within thumb reach.
+
+### Big screens (Fold inner screen, tablets)
+
+`core/WideLayout.kt` decides the layout from the window size: **cover** (the old rule: under 560 dp tall and under 600 dp wide), **phone**, or **wide** (at least 600 dp wide *and* 480 dp tall). The Flip6 main screen is always *phone*, in portrait and landscape (about 960 × 393 dp is too short), so on the Flip6 nothing changes; `WideLayoutTest` checks every Flip6 size. On a wide screen only:
+- **Deck**: two columns, Next up and Today on the left, the small tiles on the right (`WideLayout.deckColumns`), at most 1200 dp wide; the dock stays 640 dp wide, centred.
+- **Settings**: the menu stays on the left (340 dp) and the open page shows beside it; Back leaves Settings in one step.
+- **Day / Week / Month, Promises, Lists, Voice commands, the assistant**: a readable width (720 dp), centred (`ReadableWidth` in `ui/Adaptive.kt`). Bottom sheets are at most 640 dp wide (Material default).
+
+Layout shots for big screens: configs `wide_fold` (710 × 830 dp), `wide_fold_landscape`, `wide_tablet` (800 × 1280 dp), `wide_tablet_landscape`. The Flip6 configs and their image names are unchanged, so before/after pictures can be compared one to one.
 
 ---
 
@@ -99,6 +111,20 @@ Voice routing order (MainViewModel.onUtterance, mirrored in VoiceCommandsTest): 
 - **Contact birthdays** (`ContactBirthdays` in `core/Places.kt`, `ContactBirthdaySync`): on by default, works once contacts are allowed (also used for calls). Entries get the id `contact-bday-<contactId>`, are updated when a date changes and removed when it disappears from contacts or the setting is turned off. Your own birthday entries are never touched, and duplicates (same day, same first name) are skipped. Synced when the app opens, at most every 6 hours.
 
 ---
+
+## Android Auto
+
+Car App Library (`androidx.car.app:app`), category **IOT** (Android Auto has no calendar/productivity category; IOT allows the List and Message templates used here). Templates only: `TodayScreen` (ListTemplate, rows from `CarPlan.rows`, list size from `ConstraintManager`), `EntryScreen` (MessageTemplate: Navigate via `CarContext.ACTION_NAVIGATE` + `geo:0,0?q=`, Call via `ACTION_CALL`/`ACTION_DIAL` + `tel:`, Done), `VoiceScreen` (MessageTemplate).
+
+- **Car voice** is `core/CarVoice.kt` (pure, `CarVoiceTest`): one turn in, a `CarTurn` out (speech, open question `CarAsk`, `CarAction`). It reuses the phone's parsers (Assistant, Calling, Messaging, Lists, Clock) in the same order as `MainViewModel.onUtterance`. Texts are always read back and sent only on a clear yes (`Messaging.isSendYes`) or Send. Weather, news, alarms and place reminders answer "use the phone".
+- **Template quota** (5 templates per task): each voice turn replaces the voice screen (pop + push), and a turn goes loading → result (a refresh), so a conversation never grows the stack. Answers to questions are listened for on the same template.
+- **Microphone:** `CarListener` streams `CarAudioRecord` (16 kHz mono PCM) into `SpeechRecognizer` through `EXTRA_AUDIO_SOURCE` (Android 13+, Car API 5+). If the speech service can't use it, it listens once with the phone's microphone. Audio focus: exclusive while listening, may-duck while speaking (`CarAudio`).
+- **Spoken reminders:** `ReminderReceiver` calls `CarLink.sayReminder`, which speaks through `CarReadService` (`ACTION_SPEAK`) only when Android Auto is connected (Vektor's car session is open, or the `androidx.car.app.connection` provider says projecting), *Read reminders aloud* is on and quiet mode isn't. `CarPlan.spokenReminder` gives only the time when details are hidden.
+- **Car notifications:** reminders carry a `CarAppExtender` (same hidden wording as the lock screen when asked).
+- **Timers in the car** are Vektor's own one-shot alarm (`Reminders.scheduleCarTimer`): the Clock app can't be opened from the car.
+- **Privacy:** `CarLink.hidesDetails` = Hide details on lock screen or App lock. Release builds accept only Google's Android Auto hosts (`hosts_allowlist_sample`); debug builds accept any host (Desktop Head Unit).
+- **Testing without a car:** Google's Desktop Head Unit (DHU) from the Android SDK, with Android Auto's developer settings → Start head unit server. Sideloaded builds need Android Auto developer settings → Unknown sources (steps in the README).
+- Settings keys: `autoScreen`, `autoSpeak` (SmartPrefs, backed up).
 
 ## How reminders work
 

@@ -9,9 +9,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import com.tempo.planner.core.WideLayout
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Face
@@ -119,19 +126,18 @@ fun SettingsScreen(
     val pad = if (compact) 12.dp else 20.dp
     var pickBriefing by remember { mutableStateOf(false) }
     var pickVoiceGreek by remember { mutableStateOf<Boolean?>(null) }
-    val page = vm.settingsPage
-    Column(Modifier.fillMaxSize().ambientGlow().safeDrawingPadding()) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
-            IconButton(onClick = { vm.back() }, modifier = Modifier.size(48.dp)) { Icon(Icons.Filled.ArrowBack, tr("Back", "Πίσω")) }
-            Text(page.title(UiLang.greek), style = MaterialTheme.typography.titleLarge)
-        }
+    // Big screen (Fold inner screen, tablet): the menu stays on the left and the open page shows
+    // beside it (list + detail). On a phone the menu and each page take the whole screen, as before.
+    val wide = isWideScreen(compact)
+    val page = if (wide && vm.settingsPage == SettingsPage.MENU) SettingsPage.GROUPS.first() else vm.settingsPage
+    val pageBody: @Composable (SettingsPage) -> Unit = { shown ->
         // Each page starts at its top.
-        key(page) { Column(
+        key(shown) { Column(
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = pad).padding(top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            when (page) {
-                SettingsPage.MENU -> SettingsMenuList(status) { vm.settingsPage = it }
+            when (shown) {
+                SettingsPage.MENU -> SettingsMenuList(status, onWelcome = vm::openWelcome, onWhatsNew = vm::openWhatsNew) { vm.settingsPage = it }
                 SettingsPage.VOICE -> {
                     Section(tr("Language", "Γλώσσα")) {
                         Label(tr("App language", "Γλώσσα εφαρμογής"))
@@ -151,6 +157,8 @@ fun SettingsScreen(
                     }
                     Section(tr("Assistant", "Βοηθός")) {
                         NavRow(tr("Voice commands", "Φωνητικές εντολές"), tr("Everything you can say, in English and Greek. Or just say “help”.", "Όλα όσα μπορείτε να πείτε, στα αγγλικά και στα ελληνικά. Ή απλώς πείτε «βοήθεια».")) { vm.openVoiceHelp(Screen.SETTINGS) }
+                        RowDivider()
+                        NavRow(tr("What Vektor can do", "Τι μπορεί να κάνει το Vektor"), tr("The welcome cards again, with examples to try.", "Ξανά οι κάρτες καλωσορίσματος, με παραδείγματα.")) { vm.openWelcome() }
                         RowDivider()
                         SwitchRow(tr("Auto-save clear commands", "Αυτόματη αποθήκευση σαφών εντολών"), tr("A spoken date and time with nothing unclear is saved at once, with Undo.", "Μια ημερομηνία και ώρα που ειπώθηκαν χωρίς ασάφεια αποθηκεύονται αμέσως, με Αναίρεση."), vm.autoSave, vm::changeAutoSave)
                         RowDivider()
@@ -248,6 +256,34 @@ fun SettingsScreen(
                 }
             }
         } }
+    }
+    if (wide) {
+        Row(Modifier.fillMaxSize().ambientGlow().safeDrawingPadding()) {
+            Column(Modifier.width(WideLayout.SETTINGS_MENU_DP.dp).fillMaxHeight()) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
+                    // Leaves Settings in one step: the menu is already on screen.
+                    IconButton(onClick = { vm.settingsPage = SettingsPage.MENU; vm.back() }, modifier = Modifier.size(48.dp)) { Icon(Icons.Filled.ArrowBack, tr("Back", "Πίσω")) }
+                    Text(SettingsPage.MENU.title(UiLang.greek), style = MaterialTheme.typography.titleLarge)
+                }
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()).padding(horizontal = pad).padding(top = 4.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) { SettingsMenuList(status, onWelcome = vm::openWelcome, onWhatsNew = vm::openWhatsNew, selected = page) { vm.settingsPage = it } }
+            }
+            VerticalDivider(color = Tempo.Line)
+            Column(Modifier.weight(1f).fillMaxHeight().wrapContentWidth(Alignment.Start).widthIn(max = WideLayout.READABLE_DP.dp)) {
+                Text(page.title(UiLang.greek), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = pad, end = pad, top = 16.dp, bottom = 8.dp))
+                pageBody(page)
+            }
+        }
+    } else {
+        Column(Modifier.fillMaxSize().ambientGlow().safeDrawingPadding()) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
+                IconButton(onClick = { vm.back() }, modifier = Modifier.size(48.dp)) { Icon(Icons.Filled.ArrowBack, tr("Back", "Πίσω")) }
+                Text(page.title(UiLang.greek), style = MaterialTheme.typography.titleLarge)
+            }
+            pageBody(page)
+        }
     }
     if (pickBriefing) {
         val st = rememberTimePickerState(vm.briefingTime.hour, vm.briefingTime.minute, true)
@@ -532,7 +568,13 @@ internal fun StatusRow(label: String, ok: Boolean, fix: String?, onFix: (() -> U
 
 /** The Settings menu: the phone-setup line, then one row per group. */
 @Composable
-private fun SettingsMenuList(status: SetupStatus, onOpen: (SettingsPage) -> Unit) {
+private fun SettingsMenuList(
+    status: SetupStatus,
+    onWelcome: () -> Unit,
+    onWhatsNew: () -> Unit,
+    selected: SettingsPage? = null,
+    onOpen: (SettingsPage) -> Unit,
+) {
     val greek = UiLang.greek
     val problems = listOf(status.notifications, status.exactAlarms, status.battery, status.microphone, status.speech).count { !it }
     val ok = problems == 0
@@ -540,7 +582,7 @@ private fun SettingsMenuList(status: SetupStatus, onOpen: (SettingsPage) -> Unit
         onClick = { onOpen(SettingsPage.PHONE) },
         shape = RoundedCornerShape(20.dp),
         color = if (ok) PhoneOkBg else PhoneWarnBg,
-        border = BorderStroke(1.dp, if (ok) PhoneOkLine else PhoneWarnLine),
+        border = BorderStroke(if (selected == SettingsPage.PHONE) 2.dp else 1.dp, if (selected == SettingsPage.PHONE) Tempo.Orange else if (ok) PhoneOkLine else PhoneWarnLine),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -558,7 +600,10 @@ private fun SettingsMenuList(status: SetupStatus, onOpen: (SettingsPage) -> Unit
             SettingsPage.GROUPS.forEachIndexed { i, g ->
                 if (i > 0) HorizontalDivider(color = Tempo.Line)
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable { onOpen(g) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                        // Wide Settings: the open page's row is lit, so it's clear which page is beside the menu.
+                        .then(if (g == selected) Modifier.background(Tempo.CardHigh) else Modifier)
+                        .clickable { onOpen(g) }.padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Tempo.CardHigh), contentAlignment = Alignment.Center) {
@@ -573,6 +618,30 @@ private fun SettingsMenuList(status: SetupStatus, onOpen: (SettingsPage) -> Unit
                 }
             }
         }
+    }
+    // Help: the welcome cards and the update notes, any time.
+    PremiumCard(modifier = Modifier.fillMaxWidth()) {
+        Column {
+            HelpRow(Icons.Filled.Info, tr("What Vektor can do", "Τι μπορεί να κάνει το Vektor"), tr("A quick tour with examples to try", "Μια γρήγορη ξενάγηση με παραδείγματα"), onWelcome)
+            HorizontalDivider(color = Tempo.Line)
+            HelpRow(Icons.Filled.Star, tr("What's new", "Τι νέο υπάρχει"), tr("Recent updates", "Πρόσφατες ενημερώσεις"), onWhatsNew)
+        }
+    }
+}
+
+@Composable
+private fun HelpRow(icon: ImageVector, title: String, sub: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = Tempo.Muted, modifier = Modifier.size(22.dp).padding(1.dp))
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(sub, style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted, maxLines = 2)
+        }
+        Icon(Icons.Filled.KeyboardArrowRight, null, tint = Tempo.Muted)
     }
 }
 

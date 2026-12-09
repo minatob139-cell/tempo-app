@@ -216,8 +216,14 @@ class Prefs(ctx: Context) {
         get() = sp.getLong(KEY_ALARM_WATERMARK, 0L)
         set(v) = sp.edit().putLong(KEY_ALARM_WATERMARK, v).apply()
 
+    /** versionCode whose welcome / What's new card was last closed on this phone (0 = never). */
+    var introSeenVersion: Int
+        get() = sp.getInt(KEY_INTRO_SEEN, 0)
+        set(v) = sp.edit().putInt(KEY_INTRO_SEEN, v).apply()
+
     companion object {
         const val KEY_ALARM_WATERMARK = "alarmWatermark"
+        const val KEY_INTRO_SEEN = "introSeenVersion"
         const val KEY_CALL_TOKEN = "callToken"
     }
 }

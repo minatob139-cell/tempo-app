@@ -3,6 +3,7 @@ package com.tempo.planner.reminders
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.tempo.planner.car.CarLink
 import com.tempo.planner.core.WeatherSpeech
 import com.tempo.planner.data.ExtrasPrefs
 import com.tempo.planner.data.NewsStore
@@ -27,6 +28,12 @@ class ReminderReceiver : BroadcastReceiver() {
             Reminders.ACTION_FIRE -> {
                 if (intent.getBooleanExtra(Reminders.EXTRA_TEST, false)) {
                     Notifications.showTest(ctx); return
+                }
+                if (intent.getBooleanExtra(Reminders.EXTRA_CAR_TIMER, false)) {
+                    val label = intent.getStringExtra(Reminders.EXTRA_LABEL)
+                    Notifications.showCarTimer(ctx, label)
+                    CarLink.sayTimerDone(ctx, label)
+                    return
                 }
                 if (intent.getBooleanExtra(Reminders.EXTRA_WRAP, false)) {
                     Reminders.scheduleWrap(ctx)
@@ -67,7 +74,11 @@ class ReminderReceiver : BroadcastReceiver() {
                     return
                 }
                 val e = Repo.get(id ?: return) ?: return
-                if (!e.isDoneOn(date)) Notifications.showReminder(ctx, e, date)
+                if (!e.isDoneOn(date)) {
+                    Notifications.showReminder(ctx, e, date)
+                    // Android Auto on: also said through the car speakers (Settings → Modes & places → Android Auto).
+                    runCatching { CarLink.sayReminder(ctx, e, date) }
+                }
                 TempoWidget.refresh(ctx)
                 if (!intent.getBooleanExtra(Reminders.EXTRA_SNOOZED, false)) {
                     // Chain the next occurrence (recurring entries). Never re-fire the same trigger.

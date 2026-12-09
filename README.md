@@ -1,6 +1,6 @@
 # Vektor: personal voice scheduler for the Galaxy Z Flip6
 
-Version 0.9.0 · Kotlin + Jetpack Compose · Android 8.0+ (made for Android 14–16 / One UI 6.1–8)
+Version 0.10.0 · Kotlin + Jetpack Compose · Android 8.0+ (made for Android 14–16 / One UI 6.1–8)
 
 Vektor (called Tempo until v0.2) is a private, voice-first planner. You talk to it in English or Greek, it writes the appointment or task, reminds you on time and reads your day back to you. It keeps its **own schedule on the phone** (no Google, Outlook or Samsung Calendar sync, no account) and is built for one person's daily use, not for sale.
 
@@ -21,6 +21,11 @@ The app's internal id stays `com.tempo.planner`, so every new version installs o
   <img src="docs/screenshots/settings.png" alt="Settings: phone status and six groups" width="240">
   <img src="docs/screenshots/add.png" alt="Add: appointment, task, promise, birthday, shopping item or note" width="240">
 </p>
+<p>
+  <img src="docs/screenshots/welcome.png" alt="Welcome card on a new install, with commands to try" width="240">
+  <img src="docs/screenshots/whats-new.png" alt="What's new card after an update" width="240">
+  <img src="docs/screenshots/wide.png" alt="The Deck in two columns on a foldable's inner screen" width="420">
+</p>
 
 ---
 
@@ -33,6 +38,13 @@ Every change that reaches the `main` branch is built automatically by GitHub Act
 3. To update later, do the same with the newer release. It installs over the current app; your schedule and settings stay.
 
 Updates install over each other only because every release is signed with the same permanent key. Never uninstall to "fix" an update: uninstalling deletes the schedule. Make a backup first (Settings → Privacy & backup).
+
+### New in 0.10.0
+- **Android Auto:** Vektor on the car's screen: today's list, the mic for voice commands (calls, texts, lists, adding and moving appointments) and reminders read aloud through the car speakers. Needs a one-time setup, see [In the car](#in-the-car-android-auto).
+- **Big screens:** on a foldable's inner screen (such as a Galaxy Z Fold) or a tablet, the home screen shows two columns and Settings keeps its menu beside the open page. On the Flip6 nothing changes.
+- **Welcome cards:** on a new install, four short cards show what Vektor can do, each with commands to try (tap one to hear it). Swipe through or tap **Skip**.
+- **What's new:** after an update, one card lists what changed, the first time you open the app. It never shows again for that version.
+- **Settings → What Vektor can do** and **What's new** open them again any time (also under Voice & language).
 
 ### New in 0.9.0
 - **Settings is a short menu:** a green line says the phone is set up for reminders (or what needs fixing), then six groups, each on its own page: Voice & language, Home screen, Reminders & sounds, Morning & evening, Modes & places, Privacy & backup.
@@ -123,7 +135,7 @@ Matte black, warm off-white text and one safety-orange signal colour, used only 
 - **App language** (Settings → Voice & language): show every screen, button, notification and the widget in **English** or **Ελληνικά**, or follow the phone's language. This is separate from the **Listening language** (the language you speak; Vektor answers out loud in that language), so you can read Vektor in Greek and talk to it in English, or the other way round. On Android 13 and later it also appears in the phone's Settings → Apps → Vektor → Language.
 
 ### Home screen: the Deck
-Vektor opens on a grid of live tiles: **Next up** (with **Running late**, **Directions** and, when the person is in your contacts, **Call**), **Weather** (the temperature now and today's range, with **↻** to refresh at once; updated every hour while the app is opens while the app is open), a running **Timer** (or 5 / 10 / 15 min to start one), **Today** with its day strip, your **Shopping list** (tick things off in the shop), **Promises**, the next **Birthday** and your two newest **Notes**. Each tile has a quiet motion, even on a quiet day (the sky on Weather, a stopwatch or draining ring on Timer, a gift or cake before a birthday, your newest note typing in); turn it off in Settings → Home screen → *Animated tiles*. Tap a tile to open it; the calendar button at the top opens Day / Week / Month. At the bottom, tap **+** to add something by hand, "Ask or tell Vektor…" to type a sentence, or the mic to talk.
+Vektor opens on a grid of live tiles: **Next up** (with **Running late**, **Directions** and, when the person is in your contacts, **Call**), **Weather** (the temperature now and today's range, with **↻** to refresh at once; updated every hour while the app is open), a running **Timer** (or 5 / 10 / 15 min to start one), **Today** with its day strip, your **Shopping list** (tick things off in the shop), **Promises**, the next **Birthday** and your two newest **Notes**. Each tile has a quiet motion, even on a quiet day (the sky on Weather, a stopwatch or draining ring on Timer, a gift or cake before a birthday, your newest note typing in); turn it off in Settings → Home screen → *Animated tiles*. Tap a tile to open it; the calendar button at the top opens Day / Week / Month. At the bottom, tap **+** to add something by hand, "Ask or tell Vektor…" to type a sentence, or the mic to talk.
 - **+ Add:** choose **Appointment**, **Task / reminder**, **Promise**, **Birthday / date**, **Shopping item** or **Note**, and fill it in yourself. Each opens a form set up for that kind (an appointment gets the next free hour and your default reminder; a birthday repeats every year). Typing a sentence still works from the same sheet.
 - **Only what matters today:** tiles with nothing to show step aside (no timer running, nothing to buy, no notes or open promises, no birthday soon) and come back by themselves. Turn it off in Settings → Home screen → *Hide empty tiles*.
 - **Running late** writes to the person in the appointment ("Lunch with Eleni", «Συνάντηση με τον Παπαδόπουλο»), read back first as always; with nobody named, Messages opens with the text ready and you pick who.
@@ -131,7 +143,7 @@ Vektor opens on a grid of live tiles: **Next up** (with **Running late**, **Dire
 - **Cover screen:** folded, the first three tiles that fit plus a big mic.
 
 ### Settings
-A short menu: a line at the top says whether the phone is set up for reminders (green) or what needs fixing (amber), then six groups that each open their own page: **Voice & language**, **Home screen**, **Reminders & sounds**, **Morning & evening** (briefing, news, weather, end-of-day wrap), **Modes & places** (quiet, car, home and work, birthdays) and **Privacy & backup**. Longer explanations, such as what the weather and news features send, sit behind a small ⓘ line: tap it to read.
+A short menu: a line at the top says whether the phone is set up for reminders (green) or what needs fixing (amber), then six groups that each open their own page: **Voice & language**, **Home screen**, **Reminders & sounds**, **Morning & evening** (briefing, news, weather, end-of-day wrap), **Modes & places** (quiet, car, home and work, birthdays) and **Privacy & backup**. Longer explanations, such as what the weather and news features send, sit behind a small ⓘ line: tap it to read. At the bottom, **What Vektor can do** shows the welcome cards again and **What's new** lists recent updates.
 
 ### Your day
 - **Day / Week / Month** views. The Week view shows each day as one row with a mini day strip.
@@ -161,6 +173,21 @@ Each kind of alert can have its own sound, so you know what it is without lookin
 - **Quiet mode** (off): reminders arrive silently while another appointment is on and/or at night (default 22:00–07:00).
 - **Car mode** (off): pick your car from paired Bluetooth devices. When the phone connects, a notification offers to read the day's plan through the car, at most once every 2 hours.
 
+### In the car (Android Auto)
+When the phone uses Android Auto, Vektor appears on the car's screen (wide or narrow screens alike; Android Auto lays it out for the car):
+- **Today:** the rest of today's appointments, then open tasks. Tap one to hear it, with **Navigate** (opens your maps app) when it has a place, **Call** for "Call Nikos" items, or **Done**. **Read** reads the whole day.
+- **Mic:** talk as on the phone: "What's next?", "Add lunch with Maria tomorrow at 1", "Move the dentist to Friday", "Cancel the 5 o'clock", "Call Nikos", "Text Maria that I'm running late" (always read back; sent only after "yes" or **Send**), "Add milk to the shopping list", "Set a timer for 10 minutes". Say "help" for the list. Weather, news, alarms and place reminders stay on the phone.
+- **Reminders read aloud** through the car speakers when they're due (Settings → Modes & places → Android Auto; quiet mode still applies). In the car, timers are Vektor's own and are said when they end.
+- **Privacy:** with *Hide details on lock screen* or *App lock* on, the car list and spoken reminders give only the time ("Appointment at 15:00"); tap an item to hear it. Only Android Auto itself can open Vektor's car screen. Nothing new goes online.
+- Car screens only allow simple, fixed layouts while driving, so there's no Deck, typing or scrolling notes there.
+
+**One-time setup** (Vektor isn't from the Play Store, so Android Auto needs to be told to show it):
+1. On the phone, open **Settings → Connected devices → Android Auto**.
+2. Scroll to the bottom and tap **Version** about 10 times, until it asks *Allow development settings?* Tap **OK**.
+3. Tap the **⋮** menu (top right) → **Developer settings**, and tick **Unknown sources**.
+4. Connect to the car. If Vektor isn't on the car screen, open Android Auto on the phone → **Customise launcher** and switch Vektor on.
+5. The first time you tap the mic in the car, allow the microphone on the phone if it asks.
+
 ### Birthdays and personal dates
 "Maria's birthday is on 12 March" / «Τα γενέθλια της Μαρίας είναι στις 12 Μαρτίου» repeats every year, with an early reminder 3 days before (Settings; "remind me a week before" changes it). Ask "Whose birthday is coming up?" / «Ποιος έχει γενέθλια;».
 
@@ -178,6 +205,8 @@ Each kind of alert can have its own sound, so you know what it is without lookin
 ## Made for the Flip6
 Checked on the tall main screen and the small cover screen, with display zoom in and out, large font sizes, landscape and long Greek titles. On the cover screen the Type, mic and Today buttons always fit. Half-folded (Flex mode), the mic and the bottom bar sit on the lower half, within thumb reach.
 
+**Bigger screens:** on a foldable's inner screen or a tablet (at least 600 dp wide and 480 dp tall), the Deck uses two columns (Next up and Today on the left, the small tiles on the right), Settings keeps its menu on the left with the open page beside it, and the calendar, Promises, Lists and Voice commands stay at a comfortable reading width. The Flip6, folded or open, in portrait or landscape, keeps exactly its own layout.
+
 ---
 
 ## Privacy and safety
@@ -188,6 +217,7 @@ Checked on the tall main screen and the small cover screen, with display zoom in
   - the **weather** (while *Weather in the briefing* is on, or when you ask): a forecast from Open-Meteo, a free weather service. Only a rough position (about 10 km) is sent.
   Turn both off and Vektor never goes online.
 - **Place reminders** use the phone's own location service to notice arriving or leaving. Your position never leaves the phone, and it's only watched while a place reminder is waiting.
+- **Android Auto:** the car screen shows what's on the phone and sends nothing anywhere. Car voice uses the same speech service as the phone (the car's microphone, or the phone's if the car's can't be used).
 - Lists, notes, timers and alarms stay on the phone (timers and alarms live in the phone's Clock app).
 - Backups are encrypted with your password; without it nobody can open them.
 - **First install:** the planner, reminders and voice work with Contacts, Phone, SMS and Location all denied. Each is asked only the first time you use the feature that needs it (calls, texts, weather, place reminders), and you can say no.

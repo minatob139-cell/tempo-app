@@ -4,6 +4,7 @@ import com.tempo.planner.core.AppLanguage
 import com.tempo.planner.widget.TempoWidget
 import com.tempo.planner.data.AlertSoundStore
 import com.tempo.planner.data.AppLang
+import com.tempo.planner.data.AppVersion
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -16,6 +17,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.tempo.planner.calls.PhoneCalls
 import com.tempo.planner.core.Assistant
+import com.tempo.planner.core.Intro
+import com.tempo.planner.core.IntroKind
+import com.tempo.planner.core.ReleaseNotes
 import com.tempo.planner.core.Briefing
 import com.tempo.planner.core.CallRequest
 import com.tempo.planner.core.AddKind
@@ -83,6 +87,17 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+/**
+ * An intro on screen. [version] is recorded as seen when it closes (0 when opened from Settings).
+ * [notes] are the versions listed on a What's new card.
+ */
+data class IntroState(
+    val kind: IntroKind,
+    val version: Int,
+    val notes: List<ReleaseNotes> = emptyList(),
+    val fromSettings: Boolean = false,
+)
 
 enum class Screen { HOME, TODAY_LIST, SETTINGS, PROMISES, VOICE_HELP, LISTS, CALENDAR }
 enum class ViewMode { DAY, WEEK, MONTH }
@@ -628,6 +643,57 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var settingsPage by mutableStateOf(SettingsPage.MENU)
 
     fun openSettings(page: SettingsPage = SettingsPage.MENU) { settingsPage = page; screen = Screen.SETTINGS }
+
+    // =====================================================================
+    // Welcome cards, "What's new" and "What Vektor can do"
+    // =====================================================================
+    /** The intro on screen, or null. */
+    var intro by mutableStateOf<IntroState?>(null)
+        private set
+
+    /**
+     * Once per app start: the welcome cards on a new install, or "What's new" after an update.
+     * [current] is this version's versionCode; [freshInstall] says the app was installed, not updated.
+     */
+    fun checkIntro(current: Int, freshInstall: Boolean) {
+        val seen = prefs.introSeenVersion
+        val fresh = freshInstall && entries.value.isEmpty()
+        when (Intro.decide(current, seen, fresh)) {
+            IntroKind.WELCOME -> intro = IntroState(IntroKind.WELCOME, current)
+            IntroKind.WHATS_NEW -> intro = IntroState(IntroKind.WHATS_NEW, current, notes = Intro.whatsNew(seen, current))
+            // Nothing to show: remember this version so a later update compares against it.
+            null -> if (seen < current) prefs.introSeenVersion = current
+        }
+    }
+
+    /** From Settings: the welcome cards again. */
+    fun openWelcome() { intro = IntroState(IntroKind.WELCOME, 0, fromSettings = true) }
+
+    /** From Settings: every version's notes, newest first. */
+    fun openWhatsNew() { intro = IntroState(IntroKind.WHATS_NEW, 0, notes = Intro.releases, fromSettings = true) }
+
+    /** Skip, Get started or Got it: the card never comes back for this version (Settings can still open it). */
+    fun closeIntro() {
+        val i = intro ?: return
+        if (i.version > prefs.introSeenVersion) prefs.introSeenVersion = i.version
+        intro = null
+    }
+
+    // Declared after [intro], so its state exists when this runs.
+    init {
+        // Welcome or What's new, once per start. Not when the app was opened for a voice command
+        // or from a notification: it shows the next time Vektor is opened normally.
+        val launchedForAction = LaunchSignals.voice || LaunchSignals.briefing || LaunchSignals.news ||
+            LaunchSignals.wrap || LaunchSignals.call != null
+        if (!launchedForAction) runCatching { checkIntro(AppVersion.code(getApplication()), AppVersion.freshInstall(getApplication())) }
+    }
+
+    /** "What Vektor can do" from the What's new card. */
+    fun introToWelcome() {
+        val i = intro ?: return
+        if (i.version > prefs.introSeenVersion) prefs.introSeenVersion = i.version
+        intro = IntroState(IntroKind.WELCOME, 0, fromSettings = true)
+    }
 
     // =====================================================================
     // "+" Add sheet
