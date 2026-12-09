@@ -1,6 +1,6 @@
 # Vektor: personal voice scheduler for the Galaxy Z Flip6
 
-Version 0.9.0 · Kotlin + Jetpack Compose · Android 8.0+ (made for Android 14–16 / One UI 6.1–8)
+Version 0.10.0 · Kotlin + Jetpack Compose · Android 8.0+ (made for Android 14–16 / One UI 6.1–8)
 
 Vektor (called Tempo until v0.2) is a private, voice-first planner. You talk to it in English or Greek, it writes the appointment or task, reminds you on time and reads your day back to you. It keeps its **own schedule on the phone** (no Google, Outlook or Samsung Calendar sync, no account) and is built for one person's daily use, not for sale.
 
@@ -33,6 +33,11 @@ Every change that reaches the `main` branch is built automatically by GitHub Act
 3. To update later, do the same with the newer release. It installs over the current app; your schedule and settings stay.
 
 Updates install over each other only because every release is signed with the same permanent key. Never uninstall to "fix" an update: uninstalling deletes the schedule. Make a backup first (Settings → Privacy & backup).
+
+### New in 0.10.0
+- **Welcome cards:** on a new install, four short cards show what Vektor can do, each with commands to try (tap one to hear it). Swipe through or tap **Skip**.
+- **What's new:** after an update, one card lists what changed, the first time you open the app. It never shows again for that version.
+- **Settings → What Vektor can do** and **What's new** open them again any time (also under Voice & language).
 
 ### New in 0.9.0
 - **Settings is a short menu:** a green line says the phone is set up for reminders (or what needs fixing), then six groups, each on its own page: Voice & language, Home screen, Reminders & sounds, Morning & evening, Modes & places, Privacy & backup.
@@ -123,7 +128,7 @@ Matte black, warm off-white text and one safety-orange signal colour, used only 
 - **App language** (Settings → Voice & language): show every screen, button, notification and the widget in **English** or **Ελληνικά**, or follow the phone's language. This is separate from the **Listening language** (the language you speak; Vektor answers out loud in that language), so you can read Vektor in Greek and talk to it in English, or the other way round. On Android 13 and later it also appears in the phone's Settings → Apps → Vektor → Language.
 
 ### Home screen: the Deck
-Vektor opens on a grid of live tiles: **Next up** (with **Running late**, **Directions** and, when the person is in your contacts, **Call**), **Weather** (the temperature now and today's range, with **↻** to refresh at once; updated every hour while the app is opens while the app is open), a running **Timer** (or 5 / 10 / 15 min to start one), **Today** with its day strip, your **Shopping list** (tick things off in the shop), **Promises**, the next **Birthday** and your two newest **Notes**. Each tile has a quiet motion, even on a quiet day (the sky on Weather, a stopwatch or draining ring on Timer, a gift or cake before a birthday, your newest note typing in); turn it off in Settings → Home screen → *Animated tiles*. Tap a tile to open it; the calendar button at the top opens Day / Week / Month. At the bottom, tap **+** to add something by hand, "Ask or tell Vektor…" to type a sentence, or the mic to talk.
+Vektor opens on a grid of live tiles: **Next up** (with **Running late**, **Directions** and, when the person is in your contacts, **Call**), **Weather** (the temperature now and today's range, with **↻** to refresh at once; updated every hour while the app is open), a running **Timer** (or 5 / 10 / 15 min to start one), **Today** with its day strip, your **Shopping list** (tick things off in the shop), **Promises**, the next **Birthday** and your two newest **Notes**. Each tile has a quiet motion, even on a quiet day (the sky on Weather, a stopwatch or draining ring on Timer, a gift or cake before a birthday, your newest note typing in); turn it off in Settings → Home screen → *Animated tiles*. Tap a tile to open it; the calendar button at the top opens Day / Week / Month. At the bottom, tap **+** to add something by hand, "Ask or tell Vektor…" to type a sentence, or the mic to talk.
 - **+ Add:** choose **Appointment**, **Task / reminder**, **Promise**, **Birthday / date**, **Shopping item** or **Note**, and fill it in yourself. Each opens a form set up for that kind (an appointment gets the next free hour and your default reminder; a birthday repeats every year). Typing a sentence still works from the same sheet.
 - **Only what matters today:** tiles with nothing to show step aside (no timer running, nothing to buy, no notes or open promises, no birthday soon) and come back by themselves. Turn it off in Settings → Home screen → *Hide empty tiles*.
 - **Running late** writes to the person in the appointment ("Lunch with Eleni", «Συνάντηση με τον Παπαδόπουλο»), read back first as always; with nobody named, Messages opens with the text ready and you pick who.
@@ -131,7 +136,7 @@ Vektor opens on a grid of live tiles: **Next up** (with **Running late**, **Dire
 - **Cover screen:** folded, the first three tiles that fit plus a big mic.
 
 ### Settings
-A short menu: a line at the top says whether the phone is set up for reminders (green) or what needs fixing (amber), then six groups that each open their own page: **Voice & language**, **Home screen**, **Reminders & sounds**, **Morning & evening** (briefing, news, weather, end-of-day wrap), **Modes & places** (quiet, car, home and work, birthdays) and **Privacy & backup**. Longer explanations, such as what the weather and news features send, sit behind a small ⓘ line: tap it to read.
+A short menu: a line at the top says whether the phone is set up for reminders (green) or what needs fixing (amber), then six groups that each open their own page: **Voice & language**, **Home screen**, **Reminders & sounds**, **Morning & evening** (briefing, news, weather, end-of-day wrap), **Modes & places** (quiet, car, home and work, birthdays) and **Privacy & backup**. Longer explanations, such as what the weather and news features send, sit behind a small ⓘ line: tap it to read. At the bottom, **What Vektor can do** shows the welcome cards again and **What's new** lists recent updates.
 
 ### Your day
 - **Day / Week / Month** views. The Week view shows each day as one row with a mini day strip.

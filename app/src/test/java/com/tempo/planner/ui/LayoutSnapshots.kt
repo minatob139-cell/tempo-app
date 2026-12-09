@@ -225,6 +225,35 @@ class LayoutSnapshots(private val c: Cfg) {
         title = "Maria's birthday", date = TODAY.plusDays(3).minusYears(30), recurrence = Recurrence.YEARLY, category = Category.PERSONAL, advanceDays = 3,
     )
 
+    /** Welcome cards (first launch), What's new (after an update) and the history from Settings, in English and Greek. */
+    @Test
+    fun intro() {
+        fun all(suffix: String) {
+            com.tempo.planner.core.Intro.welcome.indices.forEach { p ->
+                shot("intro_welcome_${p + 1}$suffix") {
+                    IntroOverlay(IntroState(com.tempo.planner.core.IntroKind.WELCOME, 16), c.cover, { _, _ -> }, {}, {}, startPage = p)
+                }
+            }
+            shot("intro_whats_new$suffix") {
+                IntroOverlay(
+                    IntroState(com.tempo.planner.core.IntroKind.WHATS_NEW, 16, notes = com.tempo.planner.core.Intro.whatsNew(0, 16)),
+                    c.cover, { _, _ -> }, {}, {},
+                )
+            }
+            shot("intro_whats_new_history$suffix") {
+                IntroOverlay(
+                    IntroState(com.tempo.planner.core.IntroKind.WHATS_NEW, 0, notes = com.tempo.planner.core.Intro.releases, fromSettings = true),
+                    c.cover, { _, _ -> }, {}, {},
+                )
+            }
+        }
+        all("")
+        if (c.landscape) return
+        paparazzi.unsafeUpdateConfig(deviceConfig = deviceFor(c.h).copy(locale = "el"))
+        UiLang.greek = true
+        try { all("_el") } finally { UiLang.greek = false }
+    }
+
     @Test
     fun deck() {
         val e = deckSample()

@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Face
@@ -131,7 +133,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             when (page) {
-                SettingsPage.MENU -> SettingsMenuList(status) { vm.settingsPage = it }
+                SettingsPage.MENU -> SettingsMenuList(status, onWelcome = vm::openWelcome, onWhatsNew = vm::openWhatsNew) { vm.settingsPage = it }
                 SettingsPage.VOICE -> {
                     Section(tr("Language", "Γλώσσα")) {
                         Label(tr("App language", "Γλώσσα εφαρμογής"))
@@ -151,6 +153,8 @@ fun SettingsScreen(
                     }
                     Section(tr("Assistant", "Βοηθός")) {
                         NavRow(tr("Voice commands", "Φωνητικές εντολές"), tr("Everything you can say, in English and Greek. Or just say “help”.", "Όλα όσα μπορείτε να πείτε, στα αγγλικά και στα ελληνικά. Ή απλώς πείτε «βοήθεια».")) { vm.openVoiceHelp(Screen.SETTINGS) }
+                        RowDivider()
+                        NavRow(tr("What Vektor can do", "Τι μπορεί να κάνει το Vektor"), tr("The welcome cards again, with examples to try.", "Ξανά οι κάρτες καλωσορίσματος, με παραδείγματα.")) { vm.openWelcome() }
                         RowDivider()
                         SwitchRow(tr("Auto-save clear commands", "Αυτόματη αποθήκευση σαφών εντολών"), tr("A spoken date and time with nothing unclear is saved at once, with Undo.", "Μια ημερομηνία και ώρα που ειπώθηκαν χωρίς ασάφεια αποθηκεύονται αμέσως, με Αναίρεση."), vm.autoSave, vm::changeAutoSave)
                         RowDivider()
@@ -532,7 +536,7 @@ internal fun StatusRow(label: String, ok: Boolean, fix: String?, onFix: (() -> U
 
 /** The Settings menu: the phone-setup line, then one row per group. */
 @Composable
-private fun SettingsMenuList(status: SetupStatus, onOpen: (SettingsPage) -> Unit) {
+private fun SettingsMenuList(status: SetupStatus, onWelcome: () -> Unit, onWhatsNew: () -> Unit, onOpen: (SettingsPage) -> Unit) {
     val greek = UiLang.greek
     val problems = listOf(status.notifications, status.exactAlarms, status.battery, status.microphone, status.speech).count { !it }
     val ok = problems == 0
@@ -573,6 +577,30 @@ private fun SettingsMenuList(status: SetupStatus, onOpen: (SettingsPage) -> Unit
                 }
             }
         }
+    }
+    // Help: the welcome cards and the update notes, any time.
+    PremiumCard(modifier = Modifier.fillMaxWidth()) {
+        Column {
+            HelpRow(Icons.Filled.Info, tr("What Vektor can do", "Τι μπορεί να κάνει το Vektor"), tr("A quick tour with examples to try", "Μια γρήγορη ξενάγηση με παραδείγματα"), onWelcome)
+            HorizontalDivider(color = Tempo.Line)
+            HelpRow(Icons.Filled.Star, tr("What's new", "Τι νέο υπάρχει"), tr("Recent updates", "Πρόσφατες ενημερώσεις"), onWhatsNew)
+        }
+    }
+}
+
+@Composable
+private fun HelpRow(icon: ImageVector, title: String, sub: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = Tempo.Muted, modifier = Modifier.size(22.dp).padding(1.dp))
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(sub, style = MaterialTheme.typography.bodyMedium, color = Tempo.Muted, maxLines = 2)
+        }
+        Icon(Icons.Filled.KeyboardArrowRight, null, tint = Tempo.Muted)
     }
 }
 

@@ -194,7 +194,9 @@ fun App(vm: MainViewModel = viewModel()) {
 
     // ---------- permissions ----------
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { statusTick++ }
-    LaunchedEffect(Unit) {
+    // Asked once the welcome cards are closed, so the dialog never covers them.
+    LaunchedEffect(vm.intro == null) {
+        if (vm.intro != null) return@LaunchedEffect
         val prefs = Prefs(ctx)
         if (Build.VERSION.SDK_INT >= 33 && !granted(ctx, Manifest.permission.POST_NOTIFICATIONS) && !prefs.askedNotifications) {
             prefs.askedNotifications = true
@@ -343,6 +345,7 @@ fun App(vm: MainViewModel = viewModel()) {
     BackHandler(enabled = vm.screen != Screen.HOME && vm.form == null) { vm.back() }
     BackHandler(enabled = vm.form != null && compact) { vm.dismissForm(); speaker.stop(); dictation.cancel() }
     BackHandler(enabled = vm.convo != null || ds != Dictation.State.Idle) { dictation.cancel(); speaker.stop(); vm.dismissConvo() }
+    BackHandler(enabled = vm.intro != null) { speaker.stop(); vm.closeIntro() }
 
     val today = vm.now.toLocalDate()
 
@@ -484,6 +487,16 @@ fun App(vm: MainViewModel = viewModel()) {
 
         if (vm.wrapOpen && form == null) WrapDialog(vm, entries)
         vm.scopeQuestion?.let { q -> SeriesScopeDialog(q, vm.uiGreek, vm::answerScope) }
+
+        // ---------- welcome cards / What's new (over everything) ----------
+        vm.intro?.let { i ->
+            IntroOverlay(
+                state = i, compact = compact,
+                onHear = { text, greek -> vm.speakExample(text, greek) },
+                onClose = { speaker.stop(); vm.closeIntro() },
+                onToWelcome = { vm.introToWelcome() },
+            )
+        }
 
         // HomeFull has its own snackbar above the bottom bar; everywhere else it floats here.
         val ownSnackbar = !compact && !showOverlay &&

@@ -39,6 +39,8 @@ Rule of thumb: new behaviour goes into `core/` with tests in `app/src/test`.
 
 Repeats: cancelling or changing one occurrence goes through `core/Series.kt` (scope THIS / FOLLOWING / ALL, each with its undo). "This and the following" ends the series with `Entry.until` (stored as `"until"` in EntryJson; entries and backups without it have no end) and, for a change, starts a new series from that day. Voice asks with `Reply.AskScope` unless the scope is said in the command.
 
+Welcome and What's new: `core/Intro.kt`. `Intro.decide()` picks what shows when the app opens: the welcome cards on a new install (installed, not updated, and no entries yet), the What's new card after an update, nothing otherwise. The versionCode whose card was last closed is kept in `introSeenVersion` (device-only, not in backups). The welcome examples come from `VoiceCommands`, so `VoiceCommandsTest` checks them. **With every release that has something to tell, add a `ReleaseNotes` entry at the top of `Intro.releases`** (its versionCode as in `app/build.gradle.kts`, a few short lines in English and Greek); `IntroTest` checks the list. Not shown when the app is opened for a voice command or from a notification; the notification permission is asked after the welcome cards close.
+
 New voice command? Add an example to `core/VoiceCommands.kt` (the in-app *Voice commands* list). `VoiceCommandsTest` checks that every example, in English and Greek, reaches the right intent, and fails if a command type has no example.
 
 ---
