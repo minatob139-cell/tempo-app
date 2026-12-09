@@ -78,10 +78,14 @@ object Intro {
         ReleaseNotes(
             16, "0.10.0",
             listOf(
+                "Android Auto: today's list on the car screen, the mic for voice commands and reminders read aloud while you drive.",
+                "Big screens: on a Fold's inner screen or a tablet, the home screen and Settings use two columns.",
                 "A short welcome for new installs, and this card after each update.",
                 "Settings → What Vektor can do: the welcome cards and recent updates, any time.",
             ),
             listOf(
+                "Android Auto: η λίστα της ημέρας στην οθόνη του αυτοκινήτου, μικρόφωνο για εντολές και υπενθυμίσεις φωναχτά.",
+                "Μεγάλες οθόνες: σε εσωτερική οθόνη Fold ή σε tablet, η αρχική οθόνη και οι Ρυθμίσεις έχουν δύο στήλες.",
                 "Ένα σύντομο καλωσόρισμα στην πρώτη εγκατάσταση, και αυτή η κάρτα μετά από κάθε ενημέρωση.",
                 "Ρυθμίσεις → Τι μπορεί να κάνει το Vektor: οι κάρτες καλωσορίσματος και οι πρόσφατες ενημερώσεις, όποτε θέλετε.",
             ),

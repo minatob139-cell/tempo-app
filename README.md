@@ -21,6 +21,11 @@ The app's internal id stays `com.tempo.planner`, so every new version installs o
   <img src="docs/screenshots/settings.png" alt="Settings: phone status and six groups" width="240">
   <img src="docs/screenshots/add.png" alt="Add: appointment, task, promise, birthday, shopping item or note" width="240">
 </p>
+<p>
+  <img src="docs/screenshots/welcome.png" alt="Welcome card on a new install, with commands to try" width="240">
+  <img src="docs/screenshots/whats-new.png" alt="What's new card after an update" width="240">
+  <img src="docs/screenshots/wide.png" alt="The Deck in two columns on a foldable's inner screen" width="420">
+</p>
 
 ---
 
@@ -35,6 +40,8 @@ Every change that reaches the `main` branch is built automatically by GitHub Act
 Updates install over each other only because every release is signed with the same permanent key. Never uninstall to "fix" an update: uninstalling deletes the schedule. Make a backup first (Settings → Privacy & backup).
 
 ### New in 0.10.0
+- **Android Auto:** Vektor on the car's screen: today's list, the mic for voice commands (calls, texts, lists, adding and moving appointments) and reminders read aloud through the car speakers. Needs a one-time setup, see [In the car](#in-the-car-android-auto).
+- **Big screens:** on a foldable's inner screen (such as a Galaxy Z Fold) or a tablet, the home screen shows two columns and Settings keeps its menu beside the open page. On the Flip6 nothing changes.
 - **Welcome cards:** on a new install, four short cards show what Vektor can do, each with commands to try (tap one to hear it). Swipe through or tap **Skip**.
 - **What's new:** after an update, one card lists what changed, the first time you open the app. It never shows again for that version.
 - **Settings → What Vektor can do** and **What's new** open them again any time (also under Voice & language).
@@ -197,6 +204,8 @@ When the phone uses Android Auto, Vektor appears on the car's screen (wide or na
 
 ## Made for the Flip6
 Checked on the tall main screen and the small cover screen, with display zoom in and out, large font sizes, landscape and long Greek titles. On the cover screen the Type, mic and Today buttons always fit. Half-folded (Flex mode), the mic and the bottom bar sit on the lower half, within thumb reach.
+
+**Bigger screens:** on a foldable's inner screen or a tablet (at least 600 dp wide and 480 dp tall), the Deck uses two columns (Next up and Today on the left, the small tiles on the right), Settings keeps its menu on the left with the open page beside it, and the calendar, Promises, Lists and Voice commands stay at a comfortable reading width. The Flip6, folded or open, in portrait or landscape, keeps exactly its own layout.
 
 ---
 

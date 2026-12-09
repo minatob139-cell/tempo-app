@@ -504,10 +504,13 @@ object Notifications {
         val gr = greek(ctx)
         val title = if (gr) "Το χρονόμετρο τελείωσε" else "Timer done"
         val ch = channel(ctx, AlertKind.REMINDER)
+        // The label is what the timer was for: kept off the lock screen and the car screen when details are hidden.
+        val sec = SecurityPrefs(ctx)
+        val shownLabel = label?.takeUnless { sec.hideOnLockScreen || sec.appLock }
         val n = NotificationCompat.Builder(ctx, ch)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
-            .apply { label?.let { setContentText(it) } }
+            .apply { shownLabel?.let { setContentText(it) } }
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -515,7 +518,7 @@ object Notifications {
             .setColor(0xFFFF5A1F.toInt())
             .setAutoCancel(true)
             .setContentIntent(openApp(ctx))
-            .forCar(ctx, title, label.orEmpty(), "")
+            .forCar(ctx, title, shownLabel.orEmpty(), "")
             .build()
         post(ctx, CAR_TIMER_ID, n)
     }
