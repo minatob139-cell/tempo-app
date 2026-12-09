@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import androidx.car.app.notification.CarAppExtender
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -235,6 +236,7 @@ object Notifications {
             .addAction(0, if (gr) "Αναβολή 10 λεπτά" else "Snooze 10 min", action(ctx, Reminders.ACTION_SNOOZE, e.id, date))
             .apply { callAction(ctx, e, date)?.let { addAction(0, if (gr) "Κλήση" else "Call", it) } }
             .hideDetailsIfAsked(ctx, ch, Privacy.reminderText(e.time, date, LocalDate.now(), startingNow, gr))
+            .forCar(ctx, (if (startingNow) "▶ " else cake) + e.title, text, Privacy.reminderText(e.time, date, LocalDate.now(), startingNow, gr))
             .build()
         post(ctx, notifId(e.id, date), n)
     }
@@ -398,12 +400,15 @@ object Notifications {
     fun cancelCarOffer(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(CAR_ID)
 
     /** Shown while the plan is being read in the car (required for reading with the screen off). */
-    fun readingNotification(ctx: Context, stop: PendingIntent): Notification {
+    fun readingNotification(ctx: Context, stop: PendingIntent, speaking: Boolean = false): Notification {
         ensureQuiet(ctx)
         val gr = greek(ctx)
         return NotificationCompat.Builder(ctx, QUIET_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(if (gr) "Διαβάζω το πρόγραμμά σας" else "Reading your plan")
+            .setContentTitle(
+                if (speaking) (if (gr) "Το Vektor μιλά στο αυτοκίνητο" else "Vektor is speaking in the car")
+                else if (gr) "Διαβάζω το πρόγραμμά σας" else "Reading your plan",
+            )
             .setColor(0xFFFF5A1F.toInt())
             .setOngoing(true)
             .setSilent(true)
@@ -414,6 +419,7 @@ object Notifications {
     const val WRAP_ID = 4345
     const val CAR_ID = 4346
     const val READING_ID = 4347
+    const val CAR_TIMER_ID = 4348
     const val RESTORE_FAILED_ID = 4349
 
     /** A restore could not save the settings; it stays pending and is retried at the next start. */
@@ -470,6 +476,48 @@ object Notifications {
             .setContentText(publicText)
             .setStyle(null)
             .setSubText(null)
+    }
+
+    /**
+     * Android Auto shows a car app's notification on the car screen only with a [CarAppExtender].
+     * The car gets the same privacy as the lock screen: with "Hide details on lock screen" or App lock on,
+     * only [hiddenText] ("Appointment at 15:00") is shown. Nothing is added when Vektor is off in Android Auto.
+     */
+    private fun NotificationCompat.Builder.forCar(ctx: Context, title: String, text: String, hiddenText: String): NotificationCompat.Builder {
+        if (!SmartPrefs(ctx).autoEnabled) return this
+        val sec = SecurityPrefs(ctx)
+        val hide = sec.hideOnLockScreen || sec.appLock
+        return runCatching {
+            extend(
+                CarAppExtender.Builder()
+                    .setContentTitle(if (hide) "Vektor" else title)
+                    .setContentText(if (hide) hiddenText else text)
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setImportance(NotificationManagerCompat.IMPORTANCE_HIGH)
+                    .build(),
+            )
+        }.getOrDefault(this)
+    }
+
+    /** Vektor's own timer (set by voice in the car) is done. */
+    fun showCarTimer(ctx: Context, label: String?) {
+        val gr = greek(ctx)
+        val title = if (gr) "Το χρονόμετρο τελείωσε" else "Timer done"
+        val ch = channel(ctx, AlertKind.REMINDER)
+        val n = NotificationCompat.Builder(ctx, ch)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .apply { label?.let { setContentText(it) } }
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setColor(0xFFFF5A1F.toInt())
+            .setAutoCancel(true)
+            .setContentIntent(openApp(ctx))
+            .forCar(ctx, title, label.orEmpty(), "")
+            .build()
+        post(ctx, CAR_TIMER_ID, n)
     }
 
     private fun post(ctx: Context, id: Int, n: Notification) {

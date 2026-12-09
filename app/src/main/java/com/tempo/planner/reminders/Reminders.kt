@@ -36,6 +36,8 @@ object Reminders {
     const val ACTION_WRAP_UNDO = "com.tempo.planner.action.WRAP_UNDO"
     const val EXTRA_IDS = "ids"
     const val EXTRA_DATES = "dates"
+    const val EXTRA_CAR_TIMER = "carTimer"
+    const val EXTRA_LABEL = "label"
 
     private fun intent(ctx: Context, kind: String, id: String) =
         Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_FIRE).setData(Uri.parse("tempo://$kind/$id"))
@@ -96,6 +98,21 @@ object Reminders {
             .putExtra(EXTRA_DATE, date.toString())
             .putExtra(EXTRA_SNOOZED, true)
         setAlarm(ctx, millis, i, alarmClock = true)
+    }
+
+    /**
+     * "Set a timer for 10 minutes" in the car: Vektor's own timer (the Clock app can't be opened from the
+     * car screen). One at a time; a new one replaces it. Rings as a reminder and is said in the car.
+     */
+    fun scheduleCarTimer(ctx: Context, seconds: Int, label: String?) {
+        val millis = System.currentTimeMillis() + seconds * 1000L
+        val i = intent(ctx, "cartimer", "car").putExtra(EXTRA_CAR_TIMER, true).putExtra(EXTRA_LABEL, label)
+        setAlarm(ctx, millis, i, alarmClock = true)
+    }
+
+    fun cancelCarTimer(ctx: Context) {
+        PendingIntent.getBroadcast(ctx, 0, intent(ctx, "cartimer", "car"), PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+            ?.let { am(ctx).cancel(it); it.cancel() }
     }
 
     /** A real alarm through the same path as normal reminders, for testing on the phone. */

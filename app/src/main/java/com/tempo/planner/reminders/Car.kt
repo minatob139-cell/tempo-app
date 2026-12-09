@@ -16,6 +16,7 @@ import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.tempo.planner.car.CarAudio
 import com.tempo.planner.core.Assistant
 import com.tempo.planner.core.PersonalDates
 import com.tempo.planner.core.Reply
@@ -59,6 +60,7 @@ class CarReceiver : BroadcastReceiver() {
 /** Reads the rest of today's plan aloud (through the car speakers), then stops. Started from the car notification. */
 class CarReadService : Service() {
     private var speaker: Speaker? = null
+    private var releaseFocus: (() -> Unit)? = null
     private val main = Handler(Looper.getMainLooper())
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -69,20 +71,31 @@ class CarReadService : Service() {
             this, 7, Intent(this, CarReadService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val n = Notifications.readingNotification(this, stop)
+        val speakOnly = intent?.action == ACTION_SPEAK
+        val n = Notifications.readingNotification(this, stop, speaking = speakOnly)
         runCatching {
             ServiceCompat.startForeground(
                 this, Notifications.READING_ID, n,
                 if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0,
             )
         }.onFailure { stopSelf(); return START_NOT_STICKY }
-        Notifications.cancelCarOffer(this)
-
-        Repo.init(this)
         val prefs = Prefs(this)
-        val greek = prefs.language == "el"
-        val text = plan(greek)
+        val greek: Boolean
+        val text: String
+        if (speakOnly) {
+            // A reminder or timer said in the car (Android Auto): the text was made by CarLink.
+            greek = intent?.getBooleanExtra(EXTRA_GREEK, false) == true
+            text = intent?.getStringExtra(EXTRA_TEXT).orEmpty()
+            if (text.isBlank()) { finish(); return START_NOT_STICKY }
+        } else {
+            Notifications.cancelCarOffer(this)
+            Repo.init(this)
+            greek = prefs.language == "el"
+            text = plan(greek)
+        }
         val sp = speaker ?: Speaker(this, prefs.voiceSettings).also { speaker = it }
+        releaseFocus?.invoke()
+        releaseFocus = CarAudio.duckOthers(this)
         sp.speak(text, greek) { finish() }
         // Safety net: never keep running for long.
         main.postDelayed({ finish() }, 3 * 60_000L)
@@ -104,6 +117,7 @@ class CarReadService : Service() {
     }
 
     private fun finish() {
+        releaseFocus?.invoke(); releaseFocus = null
         main.removeCallbacksAndMessages(null)
         speaker?.shutdown(); speaker = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -111,6 +125,7 @@ class CarReadService : Service() {
     }
 
     override fun onDestroy() {
+        releaseFocus?.invoke(); releaseFocus = null
         main.removeCallbacksAndMessages(null)
         speaker?.shutdown(); speaker = null
         super.onDestroy()
@@ -118,5 +133,8 @@ class CarReadService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.tempo.planner.action.STOP_READING"
+        const val ACTION_SPEAK = "com.tempo.planner.action.SPEAK_IN_CAR"
+        const val EXTRA_TEXT = "text"
+        const val EXTRA_GREEK = "greek"
     }
 }

@@ -32,6 +32,7 @@ app/src/main/java/com/tempo/planner/
   speech/     Dictation (in-app speech recognition), Speaker (text-to-speech)
   ui/         MainActivity, MainViewModel, Screens (main, cover, assistant), SettingsScreen,
               EntryForm, Components, ExtrasUi (Lists screen, weather/places/birthdays settings, permissions, Clock app), DayTimeline, DayExtras, QuickAddSheet, SwipeRow, NewsCard, PromisesScreen, SmartModesUi, BackupUi, AppLock, Theme
+  car/        Android Auto: VektorCarService/Session, CarScreens (Today, entry, voice), CarListener (car mic), CarLink (spoken reminders)
   widget/     TempoWidget (next appointment + mic)
 app/src/test/ Unit tests for core and data, plus LayoutSnapshots (screens at Flip6 sizes)
 ```
@@ -99,6 +100,20 @@ Voice routing order (MainViewModel.onUtterance, mirrored in VoiceCommandsTest): 
 - **Contact birthdays** (`ContactBirthdays` in `core/Places.kt`, `ContactBirthdaySync`): on by default, works once contacts are allowed (also used for calls). Entries get the id `contact-bday-<contactId>`, are updated when a date changes and removed when it disappears from contacts or the setting is turned off. Your own birthday entries are never touched, and duplicates (same day, same first name) are skipped. Synced when the app opens, at most every 6 hours.
 
 ---
+
+## Android Auto
+
+Car App Library (`androidx.car.app:app`), category **IOT** (Android Auto has no calendar/productivity category; IOT allows the List and Message templates used here). Templates only: `TodayScreen` (ListTemplate, rows from `CarPlan.rows`, list size from `ConstraintManager`), `EntryScreen` (MessageTemplate: Navigate via `CarContext.ACTION_NAVIGATE` + `geo:0,0?q=`, Call via `ACTION_CALL`/`ACTION_DIAL` + `tel:`, Done), `VoiceScreen` (MessageTemplate).
+
+- **Car voice** is `core/CarVoice.kt` (pure, `CarVoiceTest`): one turn in, a `CarTurn` out (speech, open question `CarAsk`, `CarAction`). It reuses the phone's parsers (Assistant, Calling, Messaging, Lists, Clock) in the same order as `MainViewModel.onUtterance`. Texts are always read back and sent only on a clear yes (`Messaging.isSendYes`) or Send. Weather, news, alarms and place reminders answer "use the phone".
+- **Template quota** (5 templates per task): each voice turn replaces the voice screen (pop + push), and a turn goes loading → result (a refresh), so a conversation never grows the stack. Answers to questions are listened for on the same template.
+- **Microphone:** `CarListener` streams `CarAudioRecord` (16 kHz mono PCM) into `SpeechRecognizer` through `EXTRA_AUDIO_SOURCE` (Android 13+, Car API 5+). If the speech service can't use it, it listens once with the phone's microphone. Audio focus: exclusive while listening, may-duck while speaking (`CarAudio`).
+- **Spoken reminders:** `ReminderReceiver` calls `CarLink.sayReminder`, which speaks through `CarReadService` (`ACTION_SPEAK`) only when Android Auto is connected (Vektor's car session is open, or the `androidx.car.app.connection` provider says projecting), *Read reminders aloud* is on and quiet mode isn't. `CarPlan.spokenReminder` gives only the time when details are hidden.
+- **Car notifications:** reminders carry a `CarAppExtender` (same hidden wording as the lock screen when asked).
+- **Timers in the car** are Vektor's own one-shot alarm (`Reminders.scheduleCarTimer`): the Clock app can't be opened from the car.
+- **Privacy:** `CarLink.hidesDetails` = Hide details on lock screen or App lock. Release builds accept only Google's Android Auto hosts (`hosts_allowlist_sample`); debug builds accept any host (Desktop Head Unit).
+- **Testing without a car:** Google's Desktop Head Unit (DHU) from the Android SDK, with Android Auto's developer settings → Start head unit server. Sideloaded builds need Android Auto developer settings → Unknown sources (steps in the README).
+- Settings keys: `autoScreen`, `autoSpeak` (SmartPrefs, backed up).
 
 ## How reminders work
 
