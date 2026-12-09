@@ -52,6 +52,15 @@ The layout is checked on the Flip6's tall main screen (about 393 × 960 dp) and 
 - The Day view's day strip (DayTimeline, geometry in core/DayLine) is short, so it shows in landscape too. The news line uses NewsStore.top(): saved headlines, downloaded again at most every 2 hours, News on only.
 - Half-folded (Flex mode), the screen keeps its normal layout; the mic and the Add / EN-ΕΛ bar sit on the lower half, within thumb reach.
 
+### Big screens (Fold inner screen, tablets)
+
+`core/WideLayout.kt` decides the layout from the window size: **cover** (the old rule: under 560 dp tall and under 600 dp wide), **phone**, or **wide** (at least 600 dp wide *and* 480 dp tall). The Flip6 main screen is always *phone*, in portrait and landscape (about 960 × 393 dp is too short), so on the Flip6 nothing changes; `WideLayoutTest` checks every Flip6 size. On a wide screen only:
+- **Deck**: two columns, Next up and Today on the left, the small tiles on the right (`WideLayout.deckColumns`), at most 1200 dp wide; the dock stays 640 dp wide, centred.
+- **Settings**: the menu stays on the left (340 dp) and the open page shows beside it; Back leaves Settings in one step.
+- **Day / Week / Month, Promises, Lists, Voice commands, the assistant**: a readable width (720 dp), centred (`ReadableWidth` in `ui/Adaptive.kt`). Bottom sheets are at most 640 dp wide (Material default).
+
+Layout shots for big screens: configs `wide_fold` (710 × 830 dp), `wide_fold_landscape`, `wide_tablet` (800 × 1280 dp), `wide_tablet_landscape`. The Flip6 configs and their image names are unchanged, so before/after pictures can be compared one to one.
+
 ---
 
 ## Morning headlines: how they stay safe

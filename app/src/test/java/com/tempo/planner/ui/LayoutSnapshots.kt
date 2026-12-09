@@ -67,6 +67,8 @@ class LayoutSnapshots(private val c: Cfg) {
     data class Cfg(
         val name: String, val w: Int, val h: Int, val density: Density, val font: Float,
         val cover: Boolean, val landscape: Boolean = false,
+        /** A big screen (Fold inner screen, tablet) that gets the wide layout. */
+        val wide: Boolean = false,
     ) {
         override fun toString() = name
     }
@@ -94,6 +96,11 @@ class LayoutSnapshots(private val c: Cfg) {
             Cfg("cover_default", 720, 748, Density.XHIGH, 1.0f, cover = true),
             Cfg("cover_font130", 720, 748, Density.XHIGH, 1.3f, cover = true),
             Cfg("cover_font200", 720, 748, Density.XHIGH, 2.0f, cover = true),
+            // Big screens (wide layout). Galaxy Z Fold inner screen ≈ 710 × 830 dp; a 10-11" tablet 800 × 1280 dp.
+            Cfg("wide_fold", 710 * 3, 830 * 3, Density.XXHIGH, 1.0f, cover = false, wide = true),
+            Cfg("wide_fold_landscape", 830 * 3, 710 * 3, Density.XXHIGH, 1.0f, cover = false, landscape = true, wide = true),
+            Cfg("wide_tablet", 800 * 2, 1280 * 2, Density.XHIGH, 1.0f, cover = false, wide = true),
+            Cfg("wide_tablet_landscape", 1280 * 2, 800 * 2, Density.XHIGH, 1.0f, cover = false, landscape = true, wide = true),
         )
 
         val NOW: LocalDateTime = LocalDateTime.of(2026, 12, 7, 10, 30) // a Monday
@@ -171,6 +178,17 @@ class LayoutSnapshots(private val c: Cfg) {
         }
     }
 
+    /** The one-column screens as the app shows them on a big screen: a readable width, centred (see App). */
+    @Composable
+    private fun framed(content: @Composable () -> Unit) = ReadableWidth(c.wide) { content() }
+
+    /** Bottom sheets (forms, quick add, + Add) are at most 640 dp wide on a big screen, like Material's sheet. */
+    @Composable
+    private fun sheet(content: @Composable () -> Unit) = ReadableWidth(c.wide, maxWidth = 640.dp) { content() }
+
+    /** Extra-tall screen for whole scrolling pages: a third as tall again on big screens, to keep the images small. */
+    private val tall get() = if (c.wide) 2 else 3
+
     private val status = SetupStatus(notifications = true, exactAlarms = true, battery = false, microphone = true, speech = true)
     private val okStatus = SetupStatus(notifications = true, exactAlarms = true, battery = true, microphone = true, speech = true)
     private val voiceUi = VoiceUi(
@@ -187,9 +205,9 @@ class LayoutSnapshots(private val c: Cfg) {
         } else {
             ViewMode.values().forEach { mode ->
                 val m = vm().withView(mode)
-                shot("home_${mode.name.lowercase()}") { HomeFull(m, e, SnackbarHostState(), OrbState.IDLE) {} }
+                shot("home_${mode.name.lowercase()}") { framed { HomeFull(m, e, SnackbarHostState(), OrbState.IDLE) {} } }
             }
-            shot("home_empty") { HomeFull(vm().withView(ViewMode.DAY), emptyList(), SnackbarHostState(), OrbState.IDLE) {} }
+            shot("home_empty") { framed { HomeFull(vm().withView(ViewMode.DAY), emptyList(), SnackbarHostState(), OrbState.IDLE) {} } }
         }
     }
 
@@ -259,14 +277,14 @@ class LayoutSnapshots(private val c: Cfg) {
                 shot("cover_deck_el") { DeckCover(deck, e, OrbState.IDLE) {} }
             } else {
                 shot("deck_home_el") { DeckHome(deck, e, OrbState.IDLE) {} }
-                shot("home_day_el") { HomeFull(day, sample(), SnackbarHostState(), OrbState.IDLE) {} }
+                shot("home_day_el") { framed { HomeFull(day, sample(), SnackbarHostState(), OrbState.IDLE) {} } }
                 // README language.png: the Voice & language page, which starts with the language choices.
                 plain.settingsPage = SettingsPage.VOICE
                 shot("settings_el") { SettingsScreen(plain, c.cover, status, voiceUi, {}, {}, {}, {}) }
                 plain.settingsPage = SettingsPage.MENU
                 shot("settings_menu_el") { SettingsScreen(plain, c.cover, okStatus, voiceUi, {}, {}, {}, {}) }
-                shot("add_menu_el") { AddMenuContent(compact = false, onPick = {}, onSentence = {}, onClose = {}) }
-                paparazzi.unsafeUpdateConfig(deviceConfig = deviceFor(c.h * 3).copy(locale = "el"))
+                shot("add_menu_el") { sheet { AddMenuContent(compact = false, onPick = {}, onSentence = {}, onClose = {}) } }
+                paparazzi.unsafeUpdateConfig(deviceConfig = deviceFor(c.h * tall).copy(locale = "el"))
                 SettingsPage.values().filter { it != SettingsPage.MENU }.forEach { p ->
                     plain.settingsPage = p
                     shot("settings_${p.name.lowercase()}_all_el") { SettingsScreen(plain, c.cover, status, voiceUi, {}, {}, {}, {}) }
@@ -280,7 +298,7 @@ class LayoutSnapshots(private val c: Cfg) {
     /** Every weather scene of the Deck's Weather tile, drawn as a still frame. */
     @Test
     fun weatherScenes() {
-        if (c.cover) return
+        if (c.cover || c.wide) return
         shot("weather_scenes") {
             androidx.compose.foundation.layout.Column(
                 androidx.compose.ui.Modifier.background(Tempo.Ink).padding(12.dp),
@@ -307,28 +325,28 @@ class LayoutSnapshots(private val c: Cfg) {
     @Test
     fun fullPages() {
         if (c.landscape) return
-        paparazzi.unsafeUpdateConfig(deviceConfig = deviceFor(c.h * 3))
+        paparazzi.unsafeUpdateConfig(deviceConfig = deviceFor(c.h * tall))
         val e = sample()
         // The menu, then every page of Settings in full.
         shot("settings_all") { SettingsScreen(vm(), c.cover, status, voiceUi, {}, {}, {}, {}) }
         SettingsPage.values().filter { it != SettingsPage.MENU }.forEach { p ->
             shot("settings_${p.name.lowercase()}_all") { SettingsScreen(vm().apply { settingsPage = p }, c.cover, status, voiceUi, {}, {}, {}, {}) }
         }
-        shot("voice_commands_all") { VoiceCommandsScreen(vm(), c.cover) }
-        shot("voice_commands_el_all") { VoiceCommandsScreen(vm(), c.cover, startGreek = true) }
+        shot("voice_commands_all") { framed { VoiceCommandsScreen(vm(), c.cover) } }
+        shot("voice_commands_el_all") { framed { VoiceCommandsScreen(vm(), c.cover, startGreek = true) } }
         if (c.cover) {
             shot("cover_today_all") { CoverToday(vm(), e) }
         } else {
             shot("deck_home_all") { DeckHome(deckVm(), deckSample(), OrbState.IDLE) {} }
-            shot("home_day_all") { HomeFull(vm().withView(ViewMode.DAY), e, SnackbarHostState(), OrbState.IDLE) {} }
-            shot("home_week_all") { HomeFull(vm().withView(ViewMode.WEEK), e, SnackbarHostState(), OrbState.IDLE) {} }
+            shot("home_day_all") { framed { HomeFull(vm().withView(ViewMode.DAY), e, SnackbarHostState(), OrbState.IDLE) {} } }
+            shot("home_week_all") { framed { HomeFull(vm().withView(ViewMode.WEEK), e, SnackbarHostState(), OrbState.IDLE) {} } }
         }
     }
 
     /** Settings rows that pair a hint or label with a button (permissions, places, phone setup). */
     @Test
     fun permissionRows() {
-        if (c.landscape) return
+        if (c.landscape || c.wide) return
         // The cover screen is short: render it taller so every row is in the picture.
         if (c.cover) paparazzi.unsafeUpdateConfig(deviceConfig = deviceFor(c.h * 3))
         val pad = if (c.cover) 12.dp else 20.dp
@@ -364,12 +382,12 @@ class LayoutSnapshots(private val c: Cfg) {
     @Test
     fun forms() {
         listOf("quick_add" to "Lunch with Eleni tomorrow 13:30", "quick_add_empty" to "").forEach { (name, text) ->
-            shot(name) {
+            shot(name) { sheet {
                 QuickAddContent(
                     initial = text, selectedDate = TODAY, now = NOW, defaultReminder = 15, taskReminderTime = LocalTime.of(9, 0),
                     onSave = {}, onMore = {}, autoFocus = false,
                 )
-            }
+            } }
         }
         val parsed = VoiceParser.parse("Meeting with the regional sales team on Tuesday at 5 about the new distribution contract", NOW)
         val greek = VoiceParser.parse("Συνάντηση με τον Παπαδόπουλο την Πέμπτη στις 11 στα γραφεία της Κηφισίας", NOW)
@@ -383,12 +401,12 @@ class LayoutSnapshots(private val c: Cfg) {
             "form_promise_new" to FormState(Commitments.newDraft(TODAY, LocalTime.of(9, 0))),
             "form_promise_filled" to FormState(Commitments.newDraft(TODAY, LocalTime.of(9, 0)).copy(title = "Send the Q4 numbers", promisedTo = "Maria", date = TODAY.plusDays(4))),
         ).forEach { (name, f) ->
-            shot(name) {
+            shot(name) { sheet {
                 Column(Modifier.fillMaxSize()) {
                     VoiceBar(OrbState.IDLE, "", 0f) {}
                     EntryForm(f, c.cover, TODAY, {}, { _, _ -> }, {}, {}, {}, if (f.existing != null) ({}) else null)
                 }
-            }
+            } }
         }
     }
 
@@ -398,8 +416,8 @@ class LayoutSnapshots(private val c: Cfg) {
             Entry(title = "Send the Q4 numbers for Maria", date = TODAY.plusDays(1), promise = true, promisedTo = "Maria", taskReminderTime = LocalTime.of(9, 0)),
             Entry(title = "Τα συμβόλαια για τον Νίκο", date = TODAY.plusDays(4), promise = true, promisedTo = "Νίκο", taskReminderTime = LocalTime.of(9, 0)),
         )
-        shot("promises") { PromisesScreen(vm(), open, c.cover) }
-        shot("promises_empty") { PromisesScreen(vm(), emptyList(), c.cover) }
+        shot("promises") { framed { PromisesScreen(vm(), open, c.cover) } }
+        shot("promises_empty") { framed { PromisesScreen(vm(), emptyList(), c.cover) } }
     }
 
     @Test
@@ -439,7 +457,7 @@ class LayoutSnapshots(private val c: Cfg) {
         shot("add_menu") {
             if (c.cover) AddMenuContent(compact = true, onPick = {}, onSentence = {}, onClose = {})
             else androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
-                androidx.compose.foundation.layout.Box(Modifier.background(Tempo.Card)) { AddMenuContent(compact = false, onPick = {}, onSentence = {}, onClose = {}) }
+                androidx.compose.foundation.layout.Box(Modifier.background(Tempo.Card)) { sheet { AddMenuContent(compact = false, onPick = {}, onSentence = {}, onClose = {}) } }
             }
         }
         shot("settings_alert_sounds") {
@@ -503,7 +521,7 @@ class LayoutSnapshots(private val c: Cfg) {
 
     @Test
     fun widget() {
-        if (c.landscape) return
+        if (c.landscape || c.wide) return
         // Widget sizes in dp: smallest allowed, typical home screen 3×2 / 4×2, and the cover-screen panel.
         listOf(180 to 110, 250 to 110, 340 to 160, 360 to 300).forEach { (w, h) ->
             val v = View.inflate(paparazzi.context, R.layout.widget_next, null)

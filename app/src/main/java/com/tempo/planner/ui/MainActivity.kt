@@ -48,6 +48,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import com.tempo.planner.core.WideLayout
+import com.tempo.planner.core.WindowKind
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -143,15 +145,11 @@ class MainActivity : FragmentActivity() {
     }
 }
 
-/** Folded Flip6 cover screen ≈ 360×370 dp; unfolded ≈ 412×1000 dp. */
+/** Folded Flip6 cover screen ≈ 360×370 dp; unfolded ≈ 412×1000 dp. Rule in core/WideLayout. */
 @Composable
 private fun isCompact(mode: String): Boolean {
     val c = LocalConfiguration.current
-    return when (mode) {
-        "compact" -> true
-        "full" -> false
-        else -> c.screenHeightDp < 560 && c.screenWidthDp < 600
-    }
+    return WideLayout.kind(c.screenWidthDp, c.screenHeightDp, mode) == WindowKind.COVER
 }
 
 private fun granted(ctx: Context, perm: String) =
@@ -340,7 +338,12 @@ fun App(vm: MainViewModel = viewModel()) {
     }
 
     // ---------- back navigation (last registered wins) ----------
-    BackHandler(enabled = vm.screen != Screen.HOME && vm.form == null) { vm.back() }
+    val wide = isWideScreen(compact)
+    BackHandler(enabled = vm.screen != Screen.HOME && vm.form == null) {
+        // Wide Settings shows the menu beside the page, so Back leaves Settings in one step.
+        if (wide && vm.screen == Screen.SETTINGS) vm.settingsPage = com.tempo.planner.core.SettingsPage.MENU
+        vm.back()
+    }
     BackHandler(enabled = vm.form != null && compact) { vm.dismissForm(); speaker.stop(); dictation.cancel() }
     BackHandler(enabled = vm.convo != null || ds != Dictation.State.Idle) { dictation.cancel(); speaker.stop(); vm.dismissConvo() }
 
@@ -377,18 +380,19 @@ fun App(vm: MainViewModel = viewModel()) {
                 },
                 onFixMic = { if (!granted(ctx, Manifest.permission.RECORD_AUDIO)) micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
             )
-            Screen.TODAY_LIST -> if (compact) CoverToday(vm, entries) else HomeFull(vm, entries, snackbar, orbState, onOrb)
-            Screen.PROMISES -> PromisesScreen(vm, entries, compact)
-            Screen.VOICE_HELP -> VoiceCommandsScreen(vm, compact)
-            Screen.LISTS -> ListsScreen(vm, compact)
+            // On a big screen (Fold inner screen, tablet) the one-column screens keep a readable width.
+            Screen.TODAY_LIST -> if (compact) CoverToday(vm, entries) else ReadableWidth(wide) { HomeFull(vm, entries, snackbar, orbState, onOrb) }
+            Screen.PROMISES -> ReadableWidth(wide) { PromisesScreen(vm, entries, compact) }
+            Screen.VOICE_HELP -> ReadableWidth(wide) { VoiceCommandsScreen(vm, compact) }
+            Screen.LISTS -> ReadableWidth(wide) { ListsScreen(vm, compact) }
             Screen.HOME -> when {
                 vm.deckHome && compact -> DeckCover(vm, entries, orbState, onOrb)
                 vm.deckHome -> DeckHome(vm, entries, orbState, onOrb)
                 compact -> HomeCover(vm, entries, orbState, onOrb)
-                else -> HomeFull(vm, entries, snackbar, orbState, onOrb)
+                else -> ReadableWidth(wide) { HomeFull(vm, entries, snackbar, orbState, onOrb) }
             }
             // Day / Week / Month, opened from the Deck. Folded, it's the cover's Today list.
-            Screen.CALENDAR -> if (compact) CoverToday(vm, entries) else HomeFull(vm, entries, snackbar, orbState, onOrb)
+            Screen.CALENDAR -> if (compact) CoverToday(vm, entries) else ReadableWidth(wide) { HomeFull(vm, entries, snackbar, orbState, onOrb) }
         }
 
         // ---------- confirm / edit ----------
