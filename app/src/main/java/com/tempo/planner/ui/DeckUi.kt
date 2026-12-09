@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -90,6 +92,7 @@ import com.tempo.planner.R
 import com.tempo.planner.core.DayLine
 import com.tempo.planner.core.Deck
 import com.tempo.planner.core.TileMotion
+import com.tempo.planner.core.WideLayout
 import com.tempo.planner.core.WeatherFreshness
 import com.tempo.planner.core.DeckTile
 import com.tempo.planner.core.Entry
@@ -163,8 +166,13 @@ fun DeckHome(vm: MainViewModel, entries: List<Entry>, orbState: OrbState, onOrb:
 
 @Composable
 private fun DeckHomeBody(vm: MainViewModel, data: DeckData, orbState: OrbState, onOrb: () -> Unit) {
+    // Big screen (Fold inner screen, tablet): the tiles in two columns, the dock centred.
+    // On the Flip6 this is always false and the Deck is laid out exactly as before.
+    val wide = isWideScreen()
+    val maxDeck = if (wide) Modifier.wrapContentWidth().widthIn(max = WideLayout.DECK_MAX_DP.dp) else Modifier
+    val maxDock = if (wide) Modifier.wrapContentWidth().widthIn(max = WideLayout.DOCK_MAX_DP.dp) else Modifier
     Box(Modifier.fillMaxSize().background(Tempo.Ink)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().then(maxDeck)) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 6.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -184,7 +192,7 @@ private fun DeckHomeBody(vm: MainViewModel, data: DeckData, orbState: OrbState, 
                     shopping = data.shopping.size, notes = data.notes.size, openPromises = data.promises.size, birthdaySoon = data.birthday != null,
                 )
                 val shown = vm.deckLayout.visible.filter { it !in empty }
-                Deck.rows(shown).forEach { row ->
+                val tileRow: @Composable (List<DeckTile>) -> Unit = { row ->
                     if (row.size == 2) {
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             row.forEach { t -> DeckTileView(t, vm, data, compact = false, Modifier.weight(1f).fillMaxHeight()) }
@@ -192,6 +200,16 @@ private fun DeckHomeBody(vm: MainViewModel, data: DeckData, orbState: OrbState, 
                     } else {
                         DeckTileView(row[0], vm, data, compact = false, Modifier.fillMaxWidth())
                     }
+                }
+                if (wide) {
+                    // Next up and Today on the left, the glance tiles on the right (core/WideLayout).
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        WideLayout.deckColumns(shown).forEach { rows ->
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) { rows.forEach { tileRow(it) } }
+                        }
+                    }
+                } else {
+                    Deck.rows(shown).forEach { tileRow(it) }
                 }
                 vm.headline?.let { h -> HeadlineCard(h) }
                 if (vm.deckLayout.visible.isEmpty()) {
@@ -209,7 +227,7 @@ private fun DeckHomeBody(vm: MainViewModel, data: DeckData, orbState: OrbState, 
             // A soft fade behind the dock, so tiles scrolling under it don't show between the buttons.
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .background(Brush.verticalGradient(0f to Color.Transparent, 0.35f to Tempo.Ink.copy(alpha = 0.92f), 1f to Tempo.Ink))
-                .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp),
+                .navigationBarsPadding().then(maxDock).padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {

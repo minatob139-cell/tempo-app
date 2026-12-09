@@ -18,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -563,10 +564,13 @@ fun AssistantOverlay(
     onCancelMessage: () -> Unit = {},
     onOpenLists: () -> Unit = {},
     onScope: (com.tempo.planner.core.SeriesAsk, com.tempo.planner.core.SeriesScope) -> Unit = { _, _ -> },
+    /** Big screen (Fold inner screen, tablet): the conversation stays a readable width, centred. */
+    wide: Boolean = isWideScreen(compact),
 ) {
     Surface(Modifier.fillMaxSize(), color = Tempo.Ink.copy(alpha = 0.97f)) {
         Column(
-            Modifier.fillMaxSize().ambientGlow().safeDrawingPadding().padding(if (compact) 12.dp else 24.dp),
+            Modifier.fillMaxSize().ambientGlow().safeDrawingPadding().padding(if (compact) 12.dp else 24.dp)
+                .then(if (wide) Modifier.wrapContentWidth().widthIn(max = com.tempo.planner.core.WideLayout.READABLE_DP.dp) else Modifier),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
