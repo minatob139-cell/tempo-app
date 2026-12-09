@@ -64,6 +64,8 @@ dependencies {
     // Fingerprint / face / screen-lock prompt (app lock)
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.fragment:fragment-ktx:1.8.5")
+    // Android Auto car screen (templates only; idle unless the phone is connected to a car)
+    implementation("androidx.car.app:app:1.7.0")
     // Place reminders: the phone's own geofencing (on-device, free, no account)
     implementation("com.google.android.gms:play-services-location:21.3.0")
     debugImplementation("androidx.compose.ui:ui-tooling")

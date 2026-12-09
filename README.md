@@ -166,6 +166,21 @@ Each kind of alert can have its own sound, so you know what it is without lookin
 - **Quiet mode** (off): reminders arrive silently while another appointment is on and/or at night (default 22:00–07:00).
 - **Car mode** (off): pick your car from paired Bluetooth devices. When the phone connects, a notification offers to read the day's plan through the car, at most once every 2 hours.
 
+### In the car (Android Auto)
+When the phone uses Android Auto, Vektor appears on the car's screen (wide or narrow screens alike; Android Auto lays it out for the car):
+- **Today:** the rest of today's appointments, then open tasks. Tap one to hear it, with **Navigate** (opens your maps app) when it has a place, **Call** for "Call Nikos" items, or **Done**. **Read** reads the whole day.
+- **Mic:** talk as on the phone: "What's next?", "Add lunch with Maria tomorrow at 1", "Move the dentist to Friday", "Cancel the 5 o'clock", "Call Nikos", "Text Maria that I'm running late" (always read back; sent only after "yes" or **Send**), "Add milk to the shopping list", "Set a timer for 10 minutes". Say "help" for the list. Weather, news, alarms and place reminders stay on the phone.
+- **Reminders read aloud** through the car speakers when they're due (Settings → Modes & places → Android Auto; quiet mode still applies). In the car, timers are Vektor's own and are said when they end.
+- **Privacy:** with *Hide details on lock screen* or *App lock* on, the car list and spoken reminders give only the time ("Appointment at 15:00"); tap an item to hear it. Only Android Auto itself can open Vektor's car screen. Nothing new goes online.
+- Car screens only allow simple, fixed layouts while driving, so there's no Deck, typing or scrolling notes there.
+
+**One-time setup** (Vektor isn't from the Play Store, so Android Auto needs to be told to show it):
+1. On the phone, open **Settings → Connected devices → Android Auto**.
+2. Scroll to the bottom and tap **Version** about 10 times, until it asks *Allow development settings?* Tap **OK**.
+3. Tap the **⋮** menu (top right) → **Developer settings**, and tick **Unknown sources**.
+4. Connect to the car. If Vektor isn't on the car screen, open Android Auto on the phone → **Customise launcher** and switch Vektor on.
+5. The first time you tap the mic in the car, allow the microphone on the phone if it asks.
+
 ### Birthdays and personal dates
 "Maria's birthday is on 12 March" / «Τα γενέθλια της Μαρίας είναι στις 12 Μαρτίου» repeats every year, with an early reminder 3 days before (Settings; "remind me a week before" changes it). Ask "Whose birthday is coming up?" / «Ποιος έχει γενέθλια;».
 
@@ -193,6 +208,7 @@ Checked on the tall main screen and the small cover screen, with display zoom in
   - the **weather** (while *Weather in the briefing* is on, or when you ask): a forecast from Open-Meteo, a free weather service. Only a rough position (about 10 km) is sent.
   Turn both off and Vektor never goes online.
 - **Place reminders** use the phone's own location service to notice arriving or leaving. Your position never leaves the phone, and it's only watched while a place reminder is waiting.
+- **Android Auto:** the car screen shows what's on the phone and sends nothing anywhere. Car voice uses the same speech service as the phone (the car's microphone, or the phone's if the car's can't be used).
 - Lists, notes, timers and alarms stay on the phone (timers and alarms live in the phone's Clock app).
 - Backups are encrypted with your password; without it nobody can open them.
 - **First install:** the planner, reminders and voice work with Contacts, Phone, SMS and Location all denied. Each is asked only the first time you use the feature that needs it (calls, texts, weather, place reminders), and you can say no.

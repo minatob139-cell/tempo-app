@@ -88,6 +88,8 @@ fun SmartModesSettings(compact: Boolean, parts: Set<SmartPart> = SmartPart.value
     var car by remember { mutableStateOf(p.carEnabled) }
     var carName by remember { mutableStateOf(p.carName) }
     var lead by remember { mutableStateOf(p.personalLeadDays) }
+    var auto by remember { mutableStateOf(p.autoEnabled) }
+    var autoSpeak by remember { mutableStateOf(p.autoSpeak) }
     var pickTime by remember { mutableStateOf<TimePick?>(null) }
     var pickCar by remember { mutableStateOf(false) }
     var btDenied by remember { mutableStateOf(false) }
@@ -149,6 +151,28 @@ fun SmartModesSettings(compact: Boolean, parts: Set<SmartPart> = SmartPart.value
             }) {
                 TextButton(onClick = { pickCar = true }) { Text(if (carName == null) tr("Choose", "Επιλογή") else tr("Change", "Αλλαγή"), maxLines = 1, softWrap = false) }
             }
+        }
+    }
+
+    if (SmartPart.CAR in parts) SmartCard("Android Auto") {
+        SmartSwitch(
+            tr("Vektor on the car screen", "Το Vektor στην οθόνη του αυτοκινήτου"),
+            tr("Today's plan and the mic on your car's screen when the phone uses Android Auto. Nothing runs until you're in the car.",
+                "Το πρόγραμμα της ημέρας και το μικρόφωνο στην οθόνη του αυτοκινήτου, όταν το τηλέφωνο χρησιμοποιεί Android Auto. Τίποτα δεν τρέχει πριν μπείτε στο αυτοκίνητο."),
+            auto,
+        ) { auto = it; p.autoEnabled = it }
+        if (auto) {
+            SmartDivider()
+            SmartSwitch(
+                tr("Read reminders aloud in the car", "Ανάγνωση υπενθυμίσεων στο αυτοκίνητο"),
+                tr("When a reminder is due, Vektor says it through the car speakers. Quiet mode still applies.",
+                    "Όταν έρθει η ώρα μιας υπενθύμισης, το Vektor τη λέει από τα ηχεία του αυτοκινήτου. Η αθόρυβη λειτουργία ισχύει κανονικά."),
+                autoSpeak,
+            ) { autoSpeak = it; p.autoSpeak = it }
+            SmartHint(tr("With “Hide details on lock screen” or App lock on, the car screen and spoken reminders give only the time. Tap an item to hear it.",
+                "Με την «Απόκρυψη λεπτομερειών στην οθόνη κλειδώματος» ή το κλείδωμα εφαρμογής, η οθόνη του αυτοκινήτου και οι υπενθυμίσεις λένε μόνο την ώρα. Πατήστε ένα στοιχείο για να το ακούσετε."))
+            SmartHint(tr("Vektor isn't from the Play Store, so turn on “Unknown sources” in Android Auto's developer settings once. Steps are in the README.",
+                "Το Vektor δεν είναι από το Play Store, οπότε ενεργοποιήστε μία φορά τις «Άγνωστες πηγές» στις ρυθμίσεις προγραμματιστή του Android Auto. Τα βήματα είναι στο README."))
         }
     }
 
